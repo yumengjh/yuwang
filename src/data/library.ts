@@ -4,7 +4,7 @@ import { toast } from "../ui/Toast";
 import { indexedDBRepository } from "./indexeddb";
 import { createStore } from "./store";
 import { daysLeft } from "./dates";
-import type { Note, Notebook, NotebookColor, NoteDocument, Repository } from "./types";
+import type { Note, Notebook, NoteDocument, Repository } from "./types";
 
 /** The one place that decides where notes are kept. */
 const repository: Repository = indexedDBRepository;
@@ -66,13 +66,13 @@ export async function loadLibrary() {
 		const { notebooks, notes } = await repository.load();
 		if (!notebooks.length) {
 			const now = Date.now();
-			const first: [string, NotebookColor][] = [
-				["随手记", "blue"],
-				["工作", "purple"],
-				["生活", "green"],
+			const first = [
+				["随手记", "📝"],
+				["工作", "💼"],
+				["生活", "🌿"],
 			];
-			first.forEach(([name, color], i) => {
-				notebooks.push({ id: newId(), name, color, createdAt: now + i });
+			first.forEach(([name, emoji], i) => {
+				notebooks.push({ id: newId(), name, emoji, createdAt: now + i });
 			});
 			await Promise.all(notebooks.map((each) => repository.putNotebook(each)));
 		}
@@ -122,14 +122,14 @@ async function completeNotes(notes: Note[]) {
 
 /* ------------------------------ notebooks ------------------------------ */
 
-export function addNotebook(name: string, color: NotebookColor) {
-	const notebook: Notebook = { id: newId(), name, color, createdAt: Date.now() };
+export function addNotebook(name: string, emoji: string) {
+	const notebook: Notebook = { id: newId(), name, emoji, createdAt: Date.now() };
 	change({ notebooks: [...library.get().notebooks, notebook] });
 	void keep(repository.putNotebook(notebook));
 	return notebook;
 }
 
-export function updateNotebook(id: string, part: Pick<Notebook, "name" | "color">) {
+export function updateNotebook(id: string, part: Pick<Notebook, "name" | "emoji">) {
 	const old = library.get().notebooks.find((each) => each.id === id);
 	if (!old) return;
 	const next = { ...old, ...part };

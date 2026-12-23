@@ -123,6 +123,11 @@ html .folio-layer[data-theme] {
 .folio-layer .fo-dock svg {
 	stroke-width: 1.7;
 }
+/* As large as in the iPhone's Notes; the editor draws them at 22px. */
+.folio-layer .fo-dock-items svg {
+	width: 27px;
+	height: 27px;
+}
 /* Being on is a tint, not a second filled button. */
 .folio-layer .fo-dock .fo-icon-btn.on {
 	background: var(--ui-tint);

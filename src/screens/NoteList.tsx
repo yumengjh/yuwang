@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { emojiOf } from "../data/emoji";
 import { type NoteGroup, shortDate } from "../data/dates";
 import { splitMatches } from "../data/search";
 import type { Note, Notebook } from "../data/types";
@@ -44,7 +45,7 @@ export function NoteList(props: Props) {
 					const when = props.when?.(note) ?? shortDate(note.updatedAt);
 					const place = home ? (
 						<span className="note-home">
-							<i className="cover small" data-color={home.color} />
+							<span className="emoji small">{emojiOf(home)}</span>
 							<span>{home.name}</span>
 						</span>
 					) : null;

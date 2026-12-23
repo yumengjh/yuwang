@@ -56,11 +56,13 @@ export function Popover({ anchor, label, children }: { anchor: Anchor; label: st
 			const { offsetWidth: w, offsetHeight: h } = el;
 			const point = !t.width;
 			const gap = point ? 4 : 12;
-			const up = t.top - gap;
+			// Not under the clock, which a page reaches up to.
+			const clear = (Number.parseFloat(getComputedStyle(el).getPropertyValue("--top")) || 0) + EDGE;
+			const up = t.top - gap - clear;
 			const down = screen.height - t.top - t.height - gap;
 			const below = down >= up || (point && down >= h + EDGE);
 			const left = Math.max(EDGE, Math.min(point ? t.left : t.left + t.width / 2 - w / 2, screen.width - w - EDGE));
-			const top = Math.max(EDGE, Math.min(below ? t.top + t.height + gap : up - h, screen.height - h - EDGE));
+			const top = Math.max(clear, Math.min(below ? t.top + t.height + gap : t.top - gap - h, screen.height - h - EDGE));
 			el.style.left = `${left}px`;
 			el.style.top = `${top}px`;
 			const away = gap + t.height / 2;
@@ -86,7 +88,8 @@ export function Popover({ anchor, label, children }: { anchor: Anchor; label: st
 		const el = root.current;
 		return () => {
 			button.removeAttribute("aria-expanded");
-			if (el?.contains(document.activeElement)) button.focus();
+			// Without the ring that typing a name would leave on it.
+			if (el?.contains(document.activeElement)) button.focus({ focusVisible: false } as FocusOptions);
 		};
 	}, [open, anchor]);
 
@@ -128,8 +131,8 @@ export function Popover({ anchor, label, children }: { anchor: Anchor; label: st
 export interface MenuItem {
 	label: string;
 	icon?: IconName;
-	/** The color of a notebook, shown as its cover. */
-	cover?: string;
+	/** In front of the label: a notebook's. */
+	emoji?: string;
 	checked?: boolean;
 	danger?: boolean;
 	disabled?: boolean;
@@ -163,7 +166,7 @@ export function Menu(props: {
 								disabled={item.disabled}
 								onClick={() => (item.opens ? item.run() : closeOverlay(item.run))}
 							>
-								{item.cover ? <i className="cover small" data-color={item.cover} /> : null}
+								{item.emoji ? <i className="emoji small">{item.emoji}</i> : null}
 								<span>{item.label}</span>
 								{item.checked ? <Icon name="check" size={20} /> : item.icon ? <Icon name={item.icon} size={20} /> : null}
 							</button>

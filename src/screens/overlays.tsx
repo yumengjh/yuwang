@@ -2,26 +2,16 @@ import { type FormEvent, useEffect, useRef, useState } from "react";
 import { closeOverlay, showOverlay } from "../app/router";
 import { addNotebook, deleteNotebook, deleteNotes, eraseNotes, moveNotes, pinNotes, updateNotebook } from "../data/library";
 import { DELETED_DAYS } from "../data/dates";
-import { NOTEBOOK_COLORS, type Note, type Notebook, type NotebookColor } from "../data/types";
+import { emojiOf, NOTEBOOK_EMOJIS } from "../data/emoji";
+import type { Note, Notebook } from "../data/types";
 import { Icon } from "../ui/Icon";
 import { type Anchor, Confirm, Menu, Popover } from "../ui/Overlay";
 import type { RowAction } from "../ui/SwipeRow";
 import { toast } from "../ui/Toast";
 
-const COLOR_NAMES: Record<NotebookColor, string> = {
-	orange: "橙色",
-	yellow: "黄色",
-	green: "绿色",
-	teal: "青色",
-	blue: "蓝色",
-	purple: "紫色",
-	pink: "粉色",
-	gray: "灰色",
-};
-
 function NotebookPanel({ anchor, notebook, taken }: { anchor: Anchor; notebook?: Notebook; taken: string[] }) {
 	const [name, setName] = useState(notebook?.name ?? "");
-	const [color, setColor] = useState<NotebookColor>(notebook?.color ?? NOTEBOOK_COLORS[taken.length % 8]);
+	const [emoji, setEmoji] = useState(notebook ? emojiOf(notebook) : NOTEBOOK_EMOJIS[0]);
 	const input = useRef<HTMLInputElement>(null);
 	useEffect(() => input.current?.focus(), []);
 	const clean = name.trim();
@@ -29,17 +19,20 @@ function NotebookPanel({ anchor, notebook, taken }: { anchor: Anchor; notebook?:
 	const submit = (e: FormEvent) => {
 		e.preventDefault();
 		if (!clean || exists) return;
-		closeOverlay(() => (notebook ? updateNotebook(notebook.id, { name: clean, color }) : addNotebook(clean, color)));
+		closeOverlay(() => (notebook ? updateNotebook(notebook.id, { name: clean, emoji }) : addNotebook(clean, emoji)));
 	};
-	const pick = (next: NotebookColor) => {
-		setColor(next);
+	const pick = (next: string) => {
+		setEmoji(next);
 		// Seen at once on the notebook itself.
-		if (notebook) updateNotebook(notebook.id, { name: notebook.name, color: next });
+		if (notebook) updateNotebook(notebook.id, { name: notebook.name, emoji: next });
 	};
 	return (
 		<Popover anchor={anchor} label={notebook ? "编辑本子" : "新建本子"}>
 			<form className="ui-panel" onSubmit={submit}>
 				<div className="name">
+					<span className="emoji" aria-hidden="true">
+						{emoji}
+					</span>
 					<input
 						ref={input}
 						value={name}
@@ -54,18 +47,11 @@ function NotebookPanel({ anchor, notebook, taken }: { anchor: Anchor; notebook?:
 					</button>
 				</div>
 				{exists ? <p className="ui-danger">已经有同名的本子，换一个名称</p> : null}
-				<div className="ui-swatches">
-					{NOTEBOOK_COLORS.map((each) => (
-						<button
-							key={each}
-							type="button"
-							className="ui-swatch"
-							aria-pressed={each === color}
-							aria-label={COLOR_NAMES[each]}
-							title={COLOR_NAMES[each]}
-							data-color={each}
-							onClick={() => pick(each)}
-						/>
+				<div className="ui-emojis" role="group" aria-label="图标">
+					{NOTEBOOK_EMOJIS.map((each) => (
+						<button key={each} type="button" aria-pressed={each === emoji} aria-label={each} onClick={() => pick(each)}>
+							{each}
+						</button>
 					))}
 				</div>
 			</form>
@@ -106,7 +92,7 @@ export function pickNotebook(
 			groups={[
 				notebooks.map((each) => ({
 					label: each.name,
-					cover: each.color,
+					emoji: emojiOf(each),
 					checked: each.id === current,
 					run: () => run(each.id),
 				})),

@@ -1,4 +1,5 @@
 import { push } from "../app/router";
+import { emojiOf } from "../data/emoji";
 import { newId, useLibrary } from "../data/library";
 import { useSettings } from "../data/settings";
 import type { Notebook } from "../data/types";
@@ -70,7 +71,7 @@ export function Home() {
 								]}
 							>
 								<span className="row-icon">
-									<i className="cover" data-color={notebook.color} />
+									<span className="emoji">{emojiOf(notebook)}</span>
 								</span>
 								<span className="row-label">{notebook.name}</span>
 								<span className="row-value">{count}</span>

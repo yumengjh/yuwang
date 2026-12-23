@@ -17,6 +17,8 @@ export interface EditorHandle {
 	markdown(): string;
 	/** Open the find panel. */
 	find(): void;
+	/** Select the whole note, to copy or delete it. */
+	selectAll(): void;
 	/** Save now what was just written. */
 	flush(): void;
 }
@@ -57,6 +59,7 @@ export function NoteEditor(props: {
 			document: () => editor.current?.getBlocks() ?? [],
 			markdown: () => editor.current?.getMarkdown() ?? "",
 			find: () => editor.current?.openFind(),
+			selectAll: () => editor.current?.selectAll(),
 			flush,
 		}),
 		[flush],

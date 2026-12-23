@@ -30,6 +30,7 @@
 	/* For what travels far: the same spring would swing out too widely. */
 	--ui-glide: cubic-bezier(0.34, 1.2, 0.42, 1);
 	--ui-push: cubic-bezier(0.32, 0.72, 0, 1);
+	--ui-emoji: "Apple Color Emoji", "Noto Color Emoji", "Segoe UI Emoji", sans-serif;
 	--ui-font:
 		-apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Helvetica Neue", "Segoe UI",
 		"Microsoft YaHei", "Noto Sans SC", sans-serif;
@@ -97,16 +98,6 @@
 		--ui-blur: none;
 	}
 }
-/* Notebooks are content: they may have a color. */
-[data-color="orange"] { --ui-color: #ff9500; }
-[data-color="yellow"] { --ui-color: #ffcc00; }
-[data-color="green"] { --ui-color: #34c759; }
-[data-color="teal"] { --ui-color: #00c7be; }
-[data-color="blue"] { --ui-color: #007aff; }
-[data-color="purple"] { --ui-color: #af52de; }
-[data-color="pink"] { --ui-color: #ff2d55; }
-[data-color="gray"] { --ui-color: #8e8e93; }
-
 /* --------------------------------- base ------------------------------- */
 
 * {
@@ -359,7 +350,7 @@ body {
 .ui-popover {
 	position: absolute;
 	max-width: calc(100% - 16px);
-	max-height: calc(100% - 16px);
+	max-height: calc(100% - 16px - var(--top));
 	overflow: auto;
 	overscroll-behavior: contain;
 	border-radius: 22px;
@@ -468,35 +459,38 @@ body {
 .ui-panel input::placeholder {
 	color: var(--ui-soft);
 }
-.ui-swatches {
+/* Eight in a row, two rows and a half in sight: there is more below. */
+.ui-emojis {
 	display: grid;
-	grid-template-columns: repeat(8, 28px);
-	gap: 10px;
-	justify-content: center;
+	grid-template-columns: repeat(8, 1fr);
+	max-height: 212px;
+	margin: 0 -6px -14px;
+	padding-bottom: 12px;
+	overflow-y: auto;
+	overscroll-behavior: contain;
+	scrollbar-width: none;
 }
-#root .ui-swatch {
-	position: relative;
-	height: 28px;
-	border-radius: 50%;
-	background: var(--ui-color);
-	box-shadow: inset 0 0 0 0.5px rgb(0 0 0 / 0.22);
+/* The keyboard is up: short enough to fit under the button. */
+@media (max-height: 600px) {
+	.ui-emojis {
+		max-height: 150px;
+	}
+}
+.ui-emojis::-webkit-scrollbar {
+	display: none;
+}
+#root .ui-emojis button {
+	height: 40px;
+	border-radius: 11px;
+	font: 400 24px / 1 var(--ui-emoji);
 	transition: scale 0.35s var(--ui-spring);
 }
-/* A finger needs more than the circle. */
-.ui-swatch::before {
-	position: absolute;
-	inset: -8px -5px;
-	content: "";
-}
-#root .ui-swatch:active {
+#root .ui-emojis button:active {
 	scale: 0.86;
 }
-.ui-swatch[aria-pressed="true"]::after {
-	position: absolute;
-	inset: -3.5px;
-	border: 2px solid var(--ui-accent);
-	border-radius: 50%;
-	content: "";
+#root .ui-emojis button[aria-pressed="true"] {
+	background: var(--ui-fill);
+	box-shadow: inset 0 0 0 2px var(--ui-accent);
 }
 
 .overlay {
@@ -844,33 +838,24 @@ mark {
 .card.with-icons {
 	--indent: 50px;
 }
-/* A notebook, seen from the front. */
-.cover {
-	position: relative;
+/* A notebook's picture. */
+.emoji {
 	flex: none;
-	display: block;
-	width: 20px;
-	height: 26px;
-	border-radius: 4px 6px 6px 4px;
-	background: var(--ui-color);
-	box-shadow: inset 0 0 0 0.5px rgb(0 0 0 / 0.14);
+	font: 400 22px / 1 var(--ui-emoji);
 }
-.cover::before {
-	position: absolute;
-	inset: 0 auto 0 4px;
-	width: 1.5px;
-	background: rgb(255 255 255 / 0.6);
-	content: "";
+.emoji.small {
+	font-size: 13px;
 }
-.cover.small {
-	width: 11px;
-	height: 14px;
-	border-radius: 2px 4px 4px 2px;
+.ui-item .emoji.small {
+	font-size: 18px;
 }
-.cover.small::before {
-	left: 2px;
-	width: 1px;
+.ui-panel .name .emoji {
+	align-self: center;
+	width: 36px;
+	font-size: 28px;
+	text-align: center;
 }
+
 .note-row {
 	flex: 1;
 	display: grid;

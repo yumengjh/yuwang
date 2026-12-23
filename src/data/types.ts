@@ -1,12 +1,11 @@
 export interface Notebook {
 	id: string;
 	name: string;
-	color: NotebookColor;
+	/** Missing in notebooks from when they had a color: see `emojiOf`. */
+	emoji?: string;
+	color?: string;
 	createdAt: number;
 }
-
-export const NOTEBOOK_COLORS = ["blue", "teal", "green", "yellow", "orange", "pink", "purple", "gray"] as const;
-export type NotebookColor = (typeof NOTEBOOK_COLORS)[number];
 
 /** What a note can be searched for besides its text. */
 export const NOTE_PARTS = ["todo", "image", "board", "attachment"] as const;

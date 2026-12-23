@@ -1,4 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
-<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
-    <gradient android:angle="270" android:startColor="#3D9BFF" android:endColor="#0A6CFF" />
-</shape>
+<!-- The paper of assets/icon.svg. A launcher shows the middle 1024 of 1536. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="1536"
+    android:viewportHeight="1536">
+    <path android:fillColor="#FCFCFE" android:pathData="M0,0H1536V1536H0z" />
+    <group android:translateX="256" android:translateY="256">
+        <path android:pathData="M-256,-256H1280V256H-256z">
+            <aapt:attr name="android:fillColor">
+                <gradient android:type="linear" android:startX="0" android:startY="0" android:endX="0" android:endY="256" android:startColor="#4AA8FF" android:endColor="#0A6CFF" />
+            </aapt:attr>
+        </path>
+        <path android:fillColor="#B9BEC8" android:pathData="M-228,318a10,10 0,1 0,20 0a10,10 0,1 0,-20 0zM-166,318a10,10 0,1 0,20 0a10,10 0,1 0,-20 0zM-104,318a10,10 0,1 0,20 0a10,10 0,1 0,-20 0zM-42,318a10,10 0,1 0,20 0a10,10 0,1 0,-20 0zM20,318a10,10 0,1 0,20 0a10,10 0,1 0,-20 0zM82,318a10,10 0,1 0,20 0a10,10 0,1 0,-20 0zM144,318a10,10 0,1 0,20 0a10,10 0,1 0,-20 0zM206,318a10,10 0,1 0,20 0a10,10 0,1 0,-20 0zM268,318a10,10 0,1 0,20 0a10,10 0,1 0,-20 0zM330,318a10,10 0,1 0,20 0a10,10 0,1 0,-20 0zM392,318a10,10 0,1 0,20 0a10,10 0,1 0,-20 0zM454,318a10,10 0,1 0,20 0a10,10 0,1 0,-20 0zM516,318a10,10 0,1 0,20 0a10,10 0,1 0,-20 0zM578,318a10,10 0,1 0,20 0a10,10 0,1 0,-20 0zM640,318a10,10 0,1 0,20 0a10,10 0,1 0,-20 0zM702,318a10,10 0,1 0,20 0a10,10 0,1 0,-20 0zM764,318a10,10 0,1 0,20 0a10,10 0,1 0,-20 0zM826,318a10,10 0,1 0,20 0a10,10 0,1 0,-20 0zM888,318a10,10 0,1 0,20 0a10,10 0,1 0,-20 0zM950,318a10,10 0,1 0,20 0a10,10 0,1 0,-20 0zM1012,318a10,10 0,1 0,20 0a10,10 0,1 0,-20 0zM1074,318a10,10 0,1 0,20 0a10,10 0,1 0,-20 0zM1136,318a10,10 0,1 0,20 0a10,10 0,1 0,-20 0zM1198,318a10,10 0,1 0,20 0a10,10 0,1 0,-20 0z" />
+        <path android:strokeColor="#D5D9E1" android:strokeWidth="8" android:pathData="M-256,520H1280M-256,700H1280M-256,880H1280" />
+    </group>
+</vector>

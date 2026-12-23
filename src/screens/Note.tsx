@@ -104,6 +104,7 @@ export function NoteScreen({ noteId, notebookId, fresh }: { noteId: string; note
 							run: () => pinNotes([noteId], !note.pinned),
 						},
 						{ label: "在笔记中查找", icon: "search", run: () => editor.current?.find() },
+						{ label: "全选", icon: "selectAll", run: () => editor.current?.selectAll() },
 						{
 							label: "移到其他本子…",
 							icon: "move",

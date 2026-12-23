@@ -11,10 +11,19 @@ png $svg "$tmp/ios.png" 1024
 sips -s format jpeg -s formatOptions 100 "$tmp/ios.png" --out "$tmp/ios.jpg" >/dev/null
 png "$tmp/ios.jpg" "ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png" 1024
 
-# Android: the fish alone, small enough for any mask; and whole icons for old versions.
-sed -e 's/viewBox="0 0 1024 1024"/viewBox="-256 -256 1536 1536"/' -e '/id="ground"/d' $svg > "$tmp/fish.svg"
-sed -e 's/id="ground"/rx="220"/' $svg > "$tmp/square.svg"
-sed -e 's/id="ground"/rx="512"/' -e 's/<g id="fish">/<g transform="translate(92 82) scale(.82)">/' $svg > "$tmp/round.svg"
+# Android: the fish alone, over the paper in drawable/ic_launcher_background.xml
+# (drawn there once more: change both); and whole icons for old versions.
+python3 - "$svg" "$tmp" <<'PY'
+import re, sys
+svg, tmp = open(sys.argv[1]).read(), sys.argv[2]
+edge = '<rect id="edge" width="1024" height="1024"'
+paper = re.compile(r'<g id="paper">.*?</g>\s*<path[^>]*/>\s*</g>', re.S)
+assert edge in svg and paper.search(svg)
+fish = paper.sub("", svg).replace('viewBox="0 0 1024 1024"', 'viewBox="-256 -256 1536 1536"')
+open(tmp + "/fish.svg", "w").write(fish)
+for name, corner in ("square", 220), ("round", 512):
+    open(f"{tmp}/{name}.svg", "w").write(svg.replace(edge, f'{edge} rx="{corner}"'))
+PY
 for size in mdpi:48:108 hdpi:72:162 xhdpi:96:216 xxhdpi:144:324 xxxhdpi:192:432; do
 	IFS=: read -r name whole layer <<< "$size"
 	to=android/app/src/main/res/mipmap-$name

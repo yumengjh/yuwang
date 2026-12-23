@@ -1,14 +1,22 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
   <defs>
-    <linearGradient id="water" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#3d9bff"/>
+    <linearGradient id="band" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#4aa8ff"/>
       <stop offset="1" stop-color="#0a6cff"/>
     </linearGradient>
+    <clipPath id="shape"><rect id="edge" width="1024" height="1024"/></clipPath>
   </defs>
-  <rect id="ground" width="1024" height="1024" fill="url(#water)"/>
-  <g id="fish">
-    <circle cx="586" cy="512" r="232" fill="#ffffff"/>
-    <path d="M254 384V640L420 512Z" fill="#ffffff" stroke="#ffffff" stroke-width="72" stroke-linejoin="round"/>
-    <circle cx="676" cy="456" r="38" fill="#1f7ff5"/>
+  <g clip-path="url(#shape)">
+    <g id="paper">
+      <rect width="1024" height="1024" fill="#fcfcfe"/>
+      <rect width="1024" height="256" fill="url(#band)"/>
+      <g fill="#b9bec8"><circle cx="-218" cy="318" r="10"/><circle cx="-156" cy="318" r="10"/><circle cx="-94" cy="318" r="10"/><circle cx="-32" cy="318" r="10"/><circle cx="30" cy="318" r="10"/><circle cx="92" cy="318" r="10"/><circle cx="154" cy="318" r="10"/><circle cx="216" cy="318" r="10"/><circle cx="278" cy="318" r="10"/><circle cx="340" cy="318" r="10"/><circle cx="402" cy="318" r="10"/><circle cx="464" cy="318" r="10"/><circle cx="526" cy="318" r="10"/><circle cx="588" cy="318" r="10"/><circle cx="650" cy="318" r="10"/><circle cx="712" cy="318" r="10"/><circle cx="774" cy="318" r="10"/><circle cx="836" cy="318" r="10"/><circle cx="898" cy="318" r="10"/><circle cx="960" cy="318" r="10"/><circle cx="1022" cy="318" r="10"/><circle cx="1084" cy="318" r="10"/><circle cx="1146" cy="318" r="10"/><circle cx="1208" cy="318" r="10"/></g>
+      <path d="M0 520H1024M0 700H1024M0 880H1024" stroke="#d5d9e1" stroke-width="8"/>
+    </g>
+    <g id="fish" transform="translate(66.5 169.7) scale(.86)">
+      <circle cx="586" cy="512" r="232" fill="#0a7cff"/>
+      <path d="M254 384V640L420 512Z" fill="#0a7cff" stroke="#0a7cff" stroke-width="72" stroke-linejoin="round"/>
+      <circle cx="676" cy="456" r="38" fill="#ffffff"/>
+    </g>
   </g>
 </svg>
