@@ -117,6 +117,8 @@ body {
 	background: var(--ui-paper);
 	color: var(--ui-ink);
 	font: 400 15px / 1.35 var(--ui-font);
+	/* Chinese next to Latin letters: titles look as they do in the note. */
+	text-autospace: normal;
 	-webkit-font-smoothing: antialiased;
 	-webkit-text-size-adjust: 100%;
 }
@@ -136,7 +138,8 @@ body {
 #root button:disabled {
 	opacity: 0.3;
 }
-#root :is(button, input):focus-visible {
+/* Fields inside a note are text being written: the caret is enough. */
+#root :is(button, input:not(.fo-attachment-name, .fo-caption)):focus-visible {
 	outline: 2.5px solid var(--ui-accent);
 	outline-offset: 1px;
 }
@@ -247,7 +250,7 @@ body {
 	background: var(--ui-fill);
 }
 #root .ui-segment {
-	flex: 1;
+	flex: 1 1 auto;
 	min-width: 48px;
 	height: 32px;
 	padding: 0 9px;

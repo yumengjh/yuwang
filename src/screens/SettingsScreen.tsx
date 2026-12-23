@@ -20,7 +20,7 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
 
 export function SettingsScreen() {
 	const { notebooks, notes } = useLibrary();
-	const { theme, glass, font, textSize, defaultNotebook } = useSettings();
+	const { theme, glass, pullDown, font, textSize, defaultNotebook } = useSettings();
 	const home = startingNotebook(notebooks, defaultNotebook);
 	return (
 		<Screen title="设置" canGoBack>
@@ -68,6 +68,18 @@ export function SettingsScreen() {
 					</span>
 				</div>
 			</div>
+			<h2>键盘</h2>
+			<div className="card">
+				<Row label="下拉收起">
+					<Segments
+						label="下拉收起"
+						value={pullDown ? "on" : "off"}
+						options={[["on", "打开"], ["off", "关闭"]] as const}
+						onChange={(next) => changeSettings({ pullDown: next === "on" })}
+					/>
+				</Row>
+			</div>
+			<p className="hint">按住键盘上方的工具栏往下拖，收起键盘。工具栏最右边的按钮也可以收起。</p>
 			<h2>笔记</h2>
 			<div className="card">
 				<Row label="排序">

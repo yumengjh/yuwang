@@ -20,7 +20,7 @@ export function NoteEditor(props: {
 	autoFocus?: boolean;
 	onSave(document: NoteDocument): void;
 }) {
-	const { theme, font, textSize } = useSettings();
+	const { theme, font, textSize, pullDown } = useSettings();
 	const editor = useRef<FolioAPI | null>(null);
 	const onSave = useRef(props.onSave);
 	onSave.current = props.onSave;
@@ -66,6 +66,7 @@ export function NoteEditor(props: {
 				modes={["wysiwyg"]}
 				touchZoom={false}
 				keyboardPanels="popover"
+				keyboardPullDown={pullDown}
 				onChange={later}
 				onReady={(api) => {
 					editor.current = api;

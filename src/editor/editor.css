@@ -58,8 +58,8 @@ html .folio-layer[data-theme] {
 
 /* --------------------------- keyboard toolbar ------------------------- */
 
-/* Three islands: insert, the tools, and putting the keyboard away. They travel
-   with the keyboard, and fade without moving on their own. */
+/* One island with every tool. It travels with the keyboard, and fades without
+   moving on its own; pulled down, it puts the keyboard away. */
 .folio-layer .fo-dock {
 	--gap: 10px;
 	--under: max(14px, var(--bottom));
@@ -80,15 +80,17 @@ html .folio-layer[data-theme] {
 		visibility 0.16s;
 }
 .folio-layer .fo-dock > :not(.fo-dock-popover) {
-	transition: opacity 0.16s;
+	transition:
+		opacity 0.16s,
+		transform 0.25s var(--ui-push);
 }
 .folio-layer .fo-dock:not([data-open]) > * {
 	opacity: 0;
 }
 .folio-layer .fo-dock-bar {
-	gap: 8px;
+	border-radius: 24px;
 }
-.folio-layer :is(.fo-dock-bar > *, .fo-dock-panel, .fo-dock-popover) {
+.folio-layer :is(.fo-dock-bar, .fo-dock-panel, .fo-dock-popover) {
 	border: 0;
 	background: var(--ui-glass);
 	box-shadow:
@@ -98,7 +100,7 @@ html .folio-layer[data-theme] {
 	-webkit-backdrop-filter: var(--ui-blur);
 	backdrop-filter: var(--ui-blur);
 }
-.folio-layer .fo-dock[data-open] :is(.fo-dock-bar > *, .fo-dock-panel, .fo-dock-popover, .fo-dock-backdrop) {
+.folio-layer .fo-dock[data-open] :is(.fo-dock-bar, .fo-dock-panel, .fo-dock-popover, .fo-dock-backdrop) {
 	pointer-events: auto;
 }
 .folio-layer .fo-dock-items {
@@ -112,13 +114,11 @@ html .folio-layer[data-theme] {
 		background 0.18s,
 		scale 0.4s var(--ui-spring);
 }
+/* As wide as leaves half a button at the end of most phones: there is more. */
 .folio-layer .fo-dock-items .fo-icon-btn {
+	min-width: 48px;
 	height: 40px;
 	border-radius: 20px;
-}
-.folio-layer .fo-dock-bar > .fo-icon-btn {
-	border: 0;
-	border-radius: 24px;
 }
 .folio-layer .fo-dock svg {
 	stroke-width: 1.7;
@@ -133,9 +133,6 @@ html .folio-layer[data-theme] {
 	background: var(--ui-fill);
 	color: var(--ui-accent);
 }
-.folio-layer .fo-dock-bar > .fo-icon-btn[aria-expanded="true"] {
-	background: linear-gradient(var(--ui-fill), var(--ui-fill)), var(--ui-glass);
-}
 .folio-layer .fo-dock .fo-icon-btn:active:not(:disabled) {
 	scale: 0.9;
 }
@@ -147,15 +144,15 @@ html .folio-layer[data-theme] {
 }
 
 /* "+" turns into "×" while its panel is open: the same button closes it. */
-.folio-layer .fo-dock-bar > .fo-icon-btn:first-child svg {
+.folio-layer .fo-dock-items > .fo-icon-btn:first-child svg {
 	transition: transform 0.46s var(--ui-glide);
 }
-.folio-layer .fo-dock-bar > .fo-icon-btn[aria-expanded="true"]:first-child svg {
+.folio-layer .fo-dock-items > .fo-icon-btn[aria-expanded="true"]:first-child svg {
 	transform: rotate(45deg);
 }
 
 /* Panels grow out of their button, like the app's menus. The keyboard and the
-   islands stay where they are. */
+   toolbar stay where they are. */
 .folio-layer .fo-dock-popover {
 	--edge: 12;
 	width: min(100% - 24px, 372px);
@@ -186,7 +183,7 @@ html .folio-layer[data-theme] {
 }
 
 /* On a phone held sideways: in the place of the keyboard and as tall, so the
-   islands above stay put. */
+   toolbar above stays put. */
 .folio-layer .fo-dock-panel {
 	height: calc(var(--fo-panel, 300px) + var(--gap) - 8px - var(--under));
 	margin-top: 8px;
