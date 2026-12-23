@@ -14,8 +14,8 @@ export interface Platform {
 	shareFile(file: File): Promise<void>;
 	/** Offer some text to other apps. */
 	shareText(text: string): Promise<void>;
-	/** Find the subject of a picture: a PNG of the same size, the rest transparent. */
-	cutout?(image: Blob): Promise<Blob>;
+	/** Find the subject of a picture: a PNG of the same size, the rest transparent; null without one. */
+	cutout?(image: Blob): Promise<Blob | null>;
 	/** Android's back button. `goBack` says false when there is nothing to go back to. */
 	onBackButton?(goBack: () => boolean): void;
 }

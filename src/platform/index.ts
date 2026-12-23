@@ -30,7 +30,13 @@ const ios: Platform = {
 	name: "ios",
 	edgeSwipeBack: true,
 	async cutout(image) {
-		const { data } = await Cutout.subject({ data: await base64(image) });
+		const answer = await Cutout.subject({ data: await base64(image) }).catch((error: Error) => {
+			// The plugin's words for a picture with nothing in it: not a failure.
+			if (error.message === "No subject") return null;
+			throw error;
+		});
+		if (!answer) return null;
+		const { data } = answer;
 		return (await fetch(`data:image/png;base64,${data}`)).blob();
 	},
 	shareFile,
