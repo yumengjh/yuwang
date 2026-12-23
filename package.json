@@ -1,0 +1,35 @@
+{
+  "name": "yuwanglu",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "dev": "vite --host --port 8900",
+    "check": "tsc --noEmit",
+    "build": "tsc --noEmit && vite build",
+    "sync": "npm run build && cap sync",
+    "ios": "cap open ios",
+    "android": "cap open android"
+  },
+  "dependencies": {
+    "@capacitor/android": "8.7.1",
+    "@capacitor/app": "8.1.2",
+    "@capacitor/core": "8.7.1",
+    "@capacitor/ios": "8.7.1",
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/view": "^6.44.2",
+    "@yumg/yueditor": "file:vendor/yumg-yueditor.tgz",
+    "react": "19.2.8",
+    "react-dom": "19.2.8"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "8.7.1",
+    "@types/node": "^24.0.0",
+    "@types/react": "19.2.18",
+    "@types/react-dom": "19.2.4",
+    "@vitejs/plugin-react": "6.0.5",
+    "typescript": "6.0.3",
+    "vite": "8.2.1"
+  }
+}

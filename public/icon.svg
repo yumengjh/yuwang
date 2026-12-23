@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="water" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ff9155"/>
+      <stop offset="1" stop-color="#e0541c"/>
+    </linearGradient>
+  </defs>
+  <rect id="ground" width="1024" height="1024" fill="url(#water)"/>
+  <g id="fish">
+    <g fill="#fffaf4" stroke="#fffaf4" stroke-width="36" stroke-linejoin="round">
+      <path d="M322 540C422 368 692 338 842 540C692 742 422 712 322 540Z"/>
+      <path d="M352 540C282 498 232 438 182 400C216 488 216 592 182 680C232 642 282 582 352 540Z"/>
+    </g>
+    <circle cx="718" cy="500" r="27" fill="#e0541c"/>
+    <path d="M444 504H612M444 580H566" stroke="#e8622a" stroke-width="32" stroke-linecap="round"/>
+    <g fill="#fffaf4">
+      <circle cx="790" cy="300" r="26"/>
+      <circle cx="846" cy="232" r="16"/>
+    </g>
+  </g>
+</svg>

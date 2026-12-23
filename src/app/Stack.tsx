@@ -1,0 +1,152 @@
+import { type ReactNode, useEffect, useRef, useState } from "react";
+import { platform } from "../platform";
+import { back, type Route, usePlace } from "./router";
+
+const LEAVE_MS = 450;
+const EDGE = 24;
+
+interface Page {
+	key: number;
+	route: Route;
+	leaving: boolean;
+	/** Slides in; the pages the app starts with are simply there. */
+	entering: boolean;
+}
+
+let keys = 0;
+const same = (a: Route, b: Route) => JSON.stringify(a) === JSON.stringify(b);
+
+/** Keep the pages still on the stack, add new ones, and let the others leave. */
+function merge(pages: Page[], stack: Route[], dragged: boolean): Page[] {
+	const staying = pages.filter((page) => !page.leaving);
+	const kept = stack.findIndex((route, i) => !staying[i] || !same(staying[i].route, route));
+	const common = kept < 0 ? stack.length : kept;
+	const next = [
+		...staying.slice(0, common),
+		...stack.slice(common).map((route) => ({ key: keys++, route, leaving: false, entering: pages.length > 0 })),
+	];
+	const gone = common === stack.length && !dragged ? staying.slice(common) : [];
+	return [...next, ...gone.map((page) => ({ ...page, leaving: true }))];
+}
+
+export function Stack({ render }: { render(route: Route): ReactNode }) {
+	const { stack, overlay, dragged } = usePlace();
+	const [seen, setSeen] = useState(stack);
+	const [pages, setPages] = useState(() => merge([], stack, false));
+	const root = useRef<HTMLDivElement>(null);
+	if (seen !== stack) {
+		setSeen(stack);
+		setPages(merge(pages, stack, dragged));
+	}
+
+	const leaving = pages.some((page) => page.leaving);
+	useEffect(() => {
+		if (!leaving) return;
+		const timer = window.setTimeout(() => setPages((all) => all.filter((page) => !page.leaving)), LEAVE_MS);
+		return () => window.clearTimeout(timer);
+	}, [leaving]);
+
+	const swipes = platform.edgeSwipeBack && stack.length > 1 && !overlay;
+	useEffect(() => {
+		if (swipes && root.current) return followEdge(root.current);
+	}, [swipes]);
+
+	const top = stack.length - 1;
+	return (
+		<div ref={root} className="stack">
+			{pages.map((page, i) => (
+				<section
+					key={page.key}
+					className="page"
+					data-place={page.leaving ? "leaving" : i === top ? "top" : "under"}
+					data-entering={page.entering || undefined}
+					inert={i !== top || overlay !== null}
+				>
+					{render(page.route)}
+				</section>
+			))}
+		</div>
+	);
+}
+
+/** Drag the top page away from the left edge, with the one under it in view. */
+function followEdge(root: HTMLElement) {
+	let start: { x: number; y: number; at: number } | null = null;
+	let pages: { top: HTMLElement; under: HTMLElement } | null = null;
+	let x = 0;
+
+	const move = (dx: number, smooth: boolean) => {
+		if (!pages) return;
+		const part = dx / root.clientWidth;
+		const transition = smooth ? "transform .28s cubic-bezier(.2,.8,.2,1)" : "none";
+		for (const [el, to] of [
+			[pages.top, `translateX(${dx}px)`],
+			[pages.under, `translateX(${-28 * (1 - part)}%)`],
+		] as const) {
+			el.style.animation = "none";
+			el.style.transition = transition;
+			el.style.transform = to;
+		}
+	};
+	const reset = () => {
+		if (!pages) return;
+		for (const el of [pages.top, pages.under]) {
+			el.style.transition = "";
+			el.style.transform = "";
+		}
+		root.removeAttribute("data-dragging");
+		pages = null;
+	};
+
+	const onStart = (e: TouchEvent) => {
+		const touch = e.touches[0];
+		const target = e.target as Element;
+		start = null;
+		if (pages || e.touches.length !== 1 || touch.clientX > EDGE) return;
+		// The handle of a text selection may be there: that one is for the text.
+		if (!getSelection()?.isCollapsed || target.closest(".fo-range-grip")) return;
+		start = { x: touch.clientX, y: touch.clientY, at: e.timeStamp };
+	};
+	const onMove = (e: TouchEvent) => {
+		if (!start) return;
+		const touch = e.touches[0];
+		x = Math.max(0, touch.clientX - start.x);
+		if (!pages) {
+			if (Math.abs(touch.clientY - start.y) > Math.max(8, x)) {
+				start = null;
+				return;
+			}
+			if (x < 8) return;
+			const top = root.querySelector<HTMLElement>('[data-place="top"]');
+			const under = top?.previousElementSibling as HTMLElement | null;
+			if (!top || !under) return;
+			(document.activeElement as HTMLElement | null)?.blur();
+			pages = { top, under };
+			root.setAttribute("data-dragging", "");
+		}
+		e.preventDefault();
+		move(x, false);
+	};
+	const onEnd = (e: TouchEvent) => {
+		if (!start || !pages) return;
+		const speed = x / Math.max(1, e.timeStamp - start.at);
+		const goes = e.type === "touchend" && (x > root.clientWidth * 0.4 || (speed > 0.5 && x > 30));
+		start = null;
+		move(goes ? root.clientWidth : 0, true);
+		window.setTimeout(() => {
+			if (goes) back({ dragged: true });
+			// Going back is not immediate; hold the page out of sight until then.
+			window.setTimeout(reset, goes ? 60 : 0);
+		}, 280);
+	};
+	root.addEventListener("touchstart", onStart, { passive: true });
+	root.addEventListener("touchmove", onMove, { passive: false });
+	root.addEventListener("touchend", onEnd);
+	root.addEventListener("touchcancel", onEnd);
+	return () => {
+		root.removeEventListener("touchstart", onStart);
+		root.removeEventListener("touchmove", onMove);
+		root.removeEventListener("touchend", onEnd);
+		root.removeEventListener("touchcancel", onEnd);
+	};
+}

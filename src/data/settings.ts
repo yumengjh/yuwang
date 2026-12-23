@@ -1,0 +1,32 @@
+import { createStore } from "./store";
+
+export interface Settings {
+	theme: "auto" | "light" | "dark";
+	font: "sans" | "serif";
+	textSize: "small" | "medium" | "large";
+	sort: "updated" | "created" | "title";
+	/** Where notes started from "all notes" go; the first notebook when unset. */
+	defaultNotebook: string | null;
+}
+
+const KEY = "yuwanglu:settings";
+const defaults: Settings = { theme: "auto", font: "sans", textSize: "medium", sort: "updated", defaultNotebook: null };
+
+function read(): Settings {
+	try {
+		return { ...defaults, ...JSON.parse(localStorage.getItem(KEY) ?? "{}") };
+	} catch {
+		return defaults;
+	}
+}
+
+export const settings = createStore(read());
+export const useSettings = settings.use;
+export function changeSettings(part: Partial<Settings>) {
+	settings.set({ ...settings.get(), ...part });
+	try {
+		localStorage.setItem(KEY, JSON.stringify(settings.get()));
+	} catch {
+		// Private mode or a full disk: the choice holds until the app closes.
+	}
+}

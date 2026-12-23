@@ -1,0 +1,27 @@
+/* Round, floating buttons, and rows with deeper corners. */
+:root[data-platform="ios"] {
+	--radius: 22px;
+}
+[data-platform="ios"] :is(.icon-button, .back-button):not(.strong) {
+	border: 0.5px solid var(--line);
+	background: var(--card);
+	box-shadow: 0 2px 10px rgb(60 45 30 / 0.07);
+}
+[data-platform="ios"] :is(.icon-button, .back-button):active {
+	transform: scale(1.08);
+}
+[data-platform="ios"] .bar {
+	padding-inline: var(--side);
+}
+[data-platform="ios"] .bar.bottom {
+	padding-bottom: max(12px, calc(var(--bottom) - 8px));
+}
+[data-platform="ios"] .bar.bottom::after {
+	display: none;
+}
+
+/* The keyboard's toolbar is laid out in its final place at once: let it travel
+   there with the keyboard. */
+[data-platform="ios"] .fo-dock:not([data-lg-leaving]) {
+	transition: transform 0.25s cubic-bezier(0.38, 0.7, 0.125, 1);
+}

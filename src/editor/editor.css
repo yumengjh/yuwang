@@ -1,0 +1,54 @@
+/* The editor in the app's colors, through the variables it publishes. */
+html .folio[data-theme],
+html .folio-layer[data-theme] {
+	--fo-bg: var(--paper);
+	--fo-text: var(--text);
+	--fo-primary: var(--accent);
+	--fo-primary-hover: var(--accent);
+	--fo-accent-soft: var(--accent-soft);
+	--fo-cell-sel: var(--accent-soft);
+	--fo-cell-sel-border: var(--accent-line);
+	/* Of the glass skin; nothing without it. */
+	--lg-halo: var(--accent-soft);
+}
+
+.note-editor {
+	flex: 1;
+	min-height: 0;
+	--note-text: 17px;
+}
+.note-editor[data-text-size="small"] {
+	--note-text: 16px;
+}
+.note-editor[data-text-size="large"] {
+	--note-text: 20px;
+}
+.note-editor .folio {
+	height: 100%;
+}
+.note-editor .folio .fo-workspace {
+	font-size: var(--note-text);
+}
+.note-editor .folio .fo-page {
+	padding-top: 0.75rem;
+}
+
+/* The editor's sizes for a phone and for headings need Chrome 105. Android
+   phones that do not get WebView updates stay below that. */
+@supports not selector(:has(a)) {
+	.note-editor .folio .fo-workspace {
+		--gutter: 1.25rem;
+	}
+	.note-editor .fo-blk-gutter {
+		display: none;
+	}
+	.note-editor .folio .fo-blk-heading .h1 {
+		font-size: 1.95em;
+	}
+	.note-editor .folio .fo-blk-heading .h2 {
+		font-size: 1.5em;
+	}
+	.note-editor .folio .fo-blk-heading .h3 {
+		font-size: 1.22em;
+	}
+}
