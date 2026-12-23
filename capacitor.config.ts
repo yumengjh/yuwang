@@ -9,7 +9,7 @@ const live = process.env.LIVE_URL;
 
 const config: CapacitorConfig = {
 	appId: "cn.yumg.yuwanglu",
-	appName: "鱼忘录",
+	appName: "鱼忘",
 	webDir: "dist",
 	...(live ? { server: { url: live, cleartext: true } } : {}),
 };

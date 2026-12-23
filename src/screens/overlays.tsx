@@ -1,9 +1,11 @@
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { closeOverlay, showOverlay } from "../app/router";
-import { addNotebook, deleteNotebook, moveNote, updateNotebook } from "../data/library";
+import { addNotebook, deleteNotebook, deleteNotes, eraseNotes, moveNotes, pinNotes, updateNotebook } from "../data/library";
+import { DELETED_DAYS } from "../data/dates";
 import { NOTEBOOK_COLORS, type Note, type Notebook, type NotebookColor } from "../data/types";
 import { Icon } from "../ui/Icon";
 import { type Anchor, Confirm, Menu, Popover } from "../ui/Overlay";
+import type { RowAction } from "../ui/SwipeRow";
 import { toast } from "../ui/Toast";
 
 const COLOR_NAMES: Record<NotebookColor, string> = {
@@ -79,11 +81,11 @@ export function askDeleteNotebook(notebook: Notebook, count: number, then?: () =
 	showOverlay(
 		<Confirm
 			title={`删除“${notebook.name}”？`}
-			text={count ? `里面的 ${count} 篇笔记会一起删除，无法恢复。` : "这个本子是空的。"}
+			text={count ? `里面的 ${count} 篇笔记会移到“最近删除”，保留 ${DELETED_DAYS} 天。` : "这个本子是空的。"}
 			action="删除"
 			onAction={() => {
 				then?.();
-				deleteNotebook(notebook.id);
+				void deleteNotebook(notebook.id);
 			}}
 		/>,
 		{ modal: true },
@@ -113,10 +115,47 @@ export function pickNotebook(
 	);
 }
 
-export function askMoveNote(anchor: Anchor, note: Note, notebooks: Notebook[]) {
-	pickNotebook(anchor, "移到本子", notebooks, note.notebookId, (id) => {
-		if (id === note.notebookId) return;
-		moveNote(note.id, id);
+/** `current`: the notebook all of them are in now, if it is one. */
+export function askMoveNotes(anchor: Anchor, ids: string[], current: string | undefined, notebooks: Notebook[], then?: () => void) {
+	pickNotebook(anchor, "移到本子", notebooks, current, (id) => {
+		then?.();
+		if (id === current) return;
+		moveNotes(ids, id);
 		toast(`已移到“${notebooks.find((each) => each.id === id)?.name}”`);
 	});
 }
+
+/** The only deleting that cannot be taken back. */
+export function askErase(ids: string[], then?: () => void) {
+	showOverlay(
+		<Confirm
+			title={ids.length > 1 ? `永久删除 ${ids.length} 篇笔记？` : "永久删除这篇笔记？"}
+			text="删除后无法恢复。"
+			action="永久删除"
+			onAction={() => {
+				then?.();
+				void eraseNotes(ids);
+			}}
+		/>,
+		{ modal: true },
+	);
+}
+
+/** What a note in a list offers. */
+export const noteActions = (note: Note, notebooks: Notebook[]): RowAction[] => [
+	{
+		icon: "move",
+		label: "移到其他本子…",
+		short: "移动",
+		opens: true,
+		run: (anchor) => askMoveNotes(anchor, [note.id], note.notebookId, notebooks),
+	},
+	{ icon: "trash", label: "删除", short: "删除", danger: true, run: () => void deleteNotes([note.id]) },
+];
+
+export const pinAction = (note: Note): RowAction => ({
+	icon: note.pinned ? "unpin" : "pin",
+	label: note.pinned ? "取消置顶" : "置顶",
+	short: note.pinned ? "取消" : "置顶",
+	run: () => pinNotes([note.id], !note.pinned),
+});

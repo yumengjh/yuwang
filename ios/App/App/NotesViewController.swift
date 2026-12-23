@@ -46,6 +46,7 @@ private class WebViewController: CAPBridgeViewController {
     }
 
     override func capacitorDidLoad() {
+        bridge?.registerPluginInstance(ShareFilePlugin())
         if UIScreen.main.maximumFramesPerSecond > 60 {
             webView?.addGestureRecognizer(HighFrameRate())
         }

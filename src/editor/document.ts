@@ -1,31 +1,62 @@
-import type { Block } from "@yumg/yueditor/react";
-import type { NoteDocument } from "../data/types";
+import { type Block, listOrdinals, plainTextOf } from "@yumg/yueditor/react";
+import type { Summary } from "../data/library";
+import { NOTE_PARTS, type NoteDocument, type NotePart } from "../data/types";
+import type { Picture } from "./thumb";
 
-/** The only file, with NoteEditor, that knows what a document is made of. */
+/** The only files that know what a document is made of are in this folder. */
 
 export const emptyDocument = (): NoteDocument => [
 	{ id: crypto.getRandomValues(new Uint32Array(2)).join("-"), type: "heading", props: { level: 1 }, content: [] },
 ];
 
-const NAMES: Record<string, string> = { image: "图片", table: "表格", divider: "", attachment: "附件", code: "代码" };
+const NAMES: Record<string, string> = { image: "图片", table: "表格", attachment: "附件", code: "代码", board: "画板" };
+const isPart = (type: string): type is NotePart => (NOTE_PARTS as readonly string[]).includes(type);
 
-function lineOf(block: Block) {
-	const text = (block.content ?? []).map((run) => run.text).join("");
-	if (text.trim()) return text.trim();
-	const { code, name } = block.props as { code?: string; name?: string };
-	const line = (code ?? name ?? "").trim().split("\n")[0];
-	return line || (NAMES[block.type] ? `[${NAMES[block.type]}]` : "");
+function pictureOf(block: Block): Picture | undefined {
+	const { src, data } = block.props as { src?: string; data?: object };
+	if (block.type === "image" && src) return { src };
+	if (block.type === "board" && data) return { board: data };
 }
 
 /** The first line is the title, the next ones the preview; null when there is nothing. */
-export function summarize(document: NoteDocument) {
+export function summarize(document: NoteDocument): Summary | null {
+	const shown: string[] = [];
 	const lines: string[] = [];
+	const has = new Set<NotePart>();
+	let picture: Picture | undefined;
 	for (const block of document as Block[]) {
-		const line = lineOf(block);
-		if (line) lines.push(line);
-		if (lines.length > 3) break;
+		const text = plainTextOf(block).trim();
+		if (text) lines.push(text);
+		if (shown.length < 4) {
+			const line = block.type === "code" ? text.split("\n")[0] : text.replace(/\s*\n\s*/g, " ");
+			const name = NAMES[block.type];
+			if (line || name) shown.push(line || `[${name}]`);
+		}
+		if (isPart(block.type)) has.add(block.type);
+		picture ??= pictureOf(block);
 	}
-	if (!lines.length) return null;
-	const [title, ...rest] = lines;
-	return { title: title.slice(0, 120), preview: rest.join(" ").slice(0, 160) };
+	if (!shown.length) return null;
+	const [title, ...rest] = shown;
+	return {
+		title: title.slice(0, 120),
+		preview: rest.join(" ").slice(0, 160),
+		text: lines.join("\n"),
+		has: [...has],
+		picture,
+	};
+}
+
+/** For other apps: the text as it looks, without any marks of Markdown. */
+export function toPlainText(document: NoteDocument) {
+	const blocks = document as Block[];
+	const ordinals = listOrdinals(blocks);
+	return blocks
+		.map((block, i) => {
+			const text = plainTextOf(block);
+			const { indent = 0, checked } = block.props as { indent?: number; checked?: boolean };
+			const mark = { bulleted: "• ", numbered: `${ordinals[i]}. `, todo: checked ? "☑ " : "☐ " }[block.type];
+			return mark ? "  ".repeat(indent) + mark + text : text || (NAMES[block.type] ? `[${NAMES[block.type]}]` : "");
+		})
+		.join("\n")
+		.trim();
 }

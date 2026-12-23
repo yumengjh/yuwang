@@ -26,13 +26,13 @@ export function IconButton(props: {
 }
 
 /** What floats over a page: back at the left, and one island at the right. */
-export function Islands({ canGoBack, children }: { canGoBack?: boolean; children?: ReactNode }) {
+export function Islands({ canGoBack, left, children }: { canGoBack?: boolean; left?: ReactNode; children?: ReactNode }) {
 	return (
 		<div className="ui-layer">
 			<div className="edge" />
-			{canGoBack ? (
+			{left || canGoBack ? (
 				<div className="ui-glass ui-top-left">
-					<IconButton icon="back" label="返回" onClick={() => back()} />
+					{left ?? <IconButton icon="back" label="返回" onClick={() => back()} />}
 				</div>
 			) : null}
 			{children ? <div className="ui-glass ui-top-right">{children}</div> : null}
@@ -40,13 +40,32 @@ export function Islands({ canGoBack, children }: { canGoBack?: boolean; children
 	);
 }
 
-/** The one filled button of a page. */
-export function WriteButton({ onClick }: { onClick(): void }) {
+/** A button with words, for an island or a bar. */
+export function TextButton(props: {
+	label: string;
+	icon?: IconName;
+	danger?: boolean;
+	disabled?: boolean;
+	onClick(button: HTMLButtonElement): void;
+}) {
 	return (
-		<div className="ui-layer">
-			<button type="button" className="ui-done write" aria-label="写笔记" title="写笔记" onClick={onClick}>
-				<Icon name="write" size={26} />
-			</button>
+		<button
+			type="button"
+			className={`ui-btn ui-text${props.danger ? " ui-danger" : ""}`}
+			disabled={props.disabled}
+			onClick={(e) => props.onClick(e.currentTarget)}
+		>
+			{props.icon ? <Icon name={props.icon} size={22} /> : null}
+			{props.label}
+		</button>
+	);
+}
+
+/** The islands at the bottom of a page: they stay above the keyboard. */
+export function BottomBar({ children }: { children: ReactNode }) {
+	return (
+		<div className="ui-layer bottom">
+			<div className="bottom-bar">{children}</div>
 		</div>
 	);
 }
@@ -57,6 +76,8 @@ export function Screen(props: {
 	/** A line under the title. */
 	note?: string;
 	canGoBack?: boolean;
+	/** In place of the way back. */
+	left?: ReactNode;
 	actions?: ReactNode;
 	children: ReactNode;
 }) {
@@ -67,7 +88,9 @@ export function Screen(props: {
 				{props.note ? <p className="title-note">{props.note}</p> : null}
 				{props.children}
 			</main>
-			<Islands canGoBack={props.canGoBack}>{props.actions}</Islands>
+			<Islands canGoBack={props.canGoBack} left={props.left}>
+				{props.actions}
+			</Islands>
 		</div>
 	);
 }

@@ -9,6 +9,7 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(NightModePlugin.class);
+        registerPlugin(ShareFilePlugin.class);
         super.onCreate(savedInstanceState);
         // Until the page is drawn, the window's own background shows.
         getBridge().getWebView().setBackgroundColor(Color.TRANSPARENT);

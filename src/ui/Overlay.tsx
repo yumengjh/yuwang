@@ -4,7 +4,8 @@ import { Icon, type IconName } from "./Icon";
 
 /** Draws what is open over the pages, and keeps it for its way out. */
 export function OverlayHost() {
-	const { overlay } = usePlace();
+	const now = usePlace().overlay;
+	const overlay = now?.leave ? null : now;
 	const [shown, setShown] = useState(overlay);
 	if (overlay && overlay !== shown) setShown(overlay);
 	useEffect(() => {

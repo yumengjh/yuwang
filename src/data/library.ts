@@ -1,6 +1,9 @@
+import { summarize } from "../editor/document";
+import { keyOf, makeThumb, type Picture } from "../editor/thumb";
 import { toast } from "../ui/Toast";
 import { indexedDBRepository } from "./indexeddb";
 import { createStore } from "./store";
+import { daysLeft } from "./dates";
 import type { Note, Notebook, NotebookColor, NoteDocument, Repository } from "./types";
 
 /** The one place that decides where notes are kept. */
@@ -9,15 +12,42 @@ const repository: Repository = indexedDBRepository;
 interface Library {
 	status: "loading" | "ready" | "failed";
 	notebooks: Notebook[];
+	/** Without the deleted ones. */
 	notes: Note[];
+	/** Recently deleted, the last one first. */
+	deleted: Note[];
 }
 
-const library = createStore<Library>({ status: "loading", notebooks: [], notes: [] });
+const library = createStore<Library>({ status: "loading", notebooks: [], notes: [], deleted: [] });
 export const useLibrary = library.use;
 export const newId = () => crypto.getRandomValues(new Uint32Array(3)).reduce((id, n) => id + n.toString(36), "");
 
 const change = (part: Partial<Library>) => library.set({ ...library.get(), ...part });
 const byAge = (a: Notebook, b: Notebook) => a.createdAt - b.createdAt;
+
+/** Every note, deleted or not, into the two lists. */
+function sorted(all: Note[]): Pick<Library, "notes" | "deleted"> {
+	return {
+		notes: all.filter((note) => !note.deletedAt),
+		deleted: all.filter((note) => note.deletedAt).sort((a, b) => (b.deletedAt ?? 0) - (a.deletedAt ?? 0)),
+	};
+}
+const everything = () => [...library.get().notes, ...library.get().deleted];
+
+/** Change some notes, in the lists and in the store. */
+function changeNotes(ids: string[], part: (note: Note) => Partial<Note>) {
+	const chosen = new Set(ids);
+	const next: Note[] = [];
+	const all = everything().map((note) => {
+		if (!chosen.has(note.id)) return note;
+		const changed = { ...note, ...part(note) };
+		next.push(changed);
+		return changed;
+	});
+	if (!next.length) return Promise.resolve(true);
+	change(sorted(all));
+	return keep(repository.putNotes(next));
+}
 
 /** Lists change at once; a write that fails is said, never swallowed. */
 async function keep(writing: Promise<void>) {
@@ -46,10 +76,47 @@ export async function loadLibrary() {
 			});
 			await Promise.all(notebooks.map((each) => repository.putNotebook(each)));
 		}
-		library.set({ status: "ready", notebooks: notebooks.sort(byAge), notes });
+		const old = notes.filter((note) => note.deletedAt && daysLeft(note.deletedAt) <= 0).map((note) => note.id);
+		library.set({
+			status: "ready",
+			notebooks: notebooks.sort(byAge),
+			...sorted(notes.filter((note) => !old.includes(note.id))),
+		});
+		if (old.length) void repository.deleteNotes(old).catch(console.error);
+		void completeNotes(notes.filter((note) => note.text === undefined && !old.includes(note.id)));
 	} catch (error) {
 		console.error(error);
 		change({ status: "failed" });
+	}
+}
+
+/** Notes from before the search get their text and picture, a few at a time. */
+async function completeNotes(notes: Note[]) {
+	for (let i = 0; i < notes.length; i += 20) {
+		const found = new Map<string, Partial<Note>>();
+		for (const { id } of notes.slice(i, i + 20)) {
+			try {
+				const document = await repository.readDocument(id);
+				const summary = document && summarize(document);
+				if (!summary) {
+					found.set(id, { text: "", has: [] });
+					continue;
+				}
+				const { text, has, picture } = summary;
+				found.set(id, {
+					text,
+					has,
+					...(picture ? { thumb: await makeThumb(picture), thumbOf: keyOf(picture) } : {}),
+				});
+			} catch (error) {
+				console.error(error);
+			}
+		}
+		// One that was written in the meantime has them already.
+		await changeNotes(
+			[...found.keys()].filter((id) => findAny(id)?.text === undefined),
+			(note) => found.get(note.id) ?? {},
+		);
 	}
 }
 
@@ -70,63 +137,71 @@ export function updateNotebook(id: string, part: Pick<Notebook, "name" | "color"
 	void keep(repository.putNotebook(next));
 }
 
-/** Deletes a notebook and the notes in it. The last one stays: notes need a place. */
-export function deleteNotebook(id: string) {
+/** Deletes a notebook; its notes go to "recently deleted". The last one stays: notes need a place. */
+export async function deleteNotebook(id: string) {
 	const { notebooks, notes } = library.get();
 	if (notebooks.length < 2) return;
+	change({ notebooks: notebooks.filter((each) => each.id !== id) });
 	const inside = notes.filter((note) => note.notebookId === id).map((note) => note.id);
-	change({
-		notebooks: notebooks.filter((each) => each.id !== id),
-		notes: notes.filter((note) => note.notebookId !== id),
-	});
-	void keep(repository.deleteNotebook(id, inside));
+	// The notes first: the notebook may only go once they are safe.
+	if (await changeNotes(inside, () => ({ deletedAt: Date.now() }))) void keep(repository.deleteNotebook(id));
 }
 
 /* -------------------------------- notes -------------------------------- */
 
 export const findNote = (id: string) => library.get().notes.find((note) => note.id === id);
+const findAny = (id: string) => everything().find((note) => note.id === id);
 export const readDocument = (id: string) => repository.readDocument(id);
 
+export type Summary = Pick<Note, "title" | "preview" | "text" | "has"> & { picture?: Picture };
+
 /** Writes a note's text; the first time, this adds the note. */
-export function saveNote(
-	id: string,
-	notebookId: string,
-	document: NoteDocument,
-	summary: Pick<Note, "title" | "preview">,
-) {
+export async function saveNote(id: string, notebookId: string, document: NoteDocument, summary: Summary) {
 	const now = Date.now();
+	const { picture, ...lines } = summary;
 	const old = findNote(id);
 	const note: Note = old
-		? { ...old, ...summary, updatedAt: now }
-		: { id, notebookId, ...summary, createdAt: now, updatedAt: now };
+		? { ...old, ...lines, updatedAt: now }
+		: { id, notebookId, ...lines, createdAt: now, updatedAt: now };
+	const key = picture && keyOf(picture);
+	if (!picture) {
+		note.thumb = undefined;
+		note.thumbOf = undefined;
+	}
 	const { notes } = library.get();
 	change({ notes: old ? notes.map((each) => (each.id === id ? note : each)) : [...notes, note] });
-	return keep(repository.putNote(note, document));
+	await keep(repository.putNote(note, document));
+	if (!picture || key === note.thumbOf) return;
+	const thumb = await makeThumb(picture);
+	void changeNotes([id], () => ({ thumb, thumbOf: key }));
 }
 
-export function moveNote(id: string, notebookId: string) {
-	const old = findNote(id);
-	if (!old || old.notebookId === notebookId) return;
-	const note = { ...old, notebookId };
-	change({ notes: library.get().notes.map((each) => (each.id === id ? note : each)) });
-	void keep(repository.putNote(note));
-}
+export const pinNotes = (ids: string[], pinned: boolean) => void changeNotes(ids, () => ({ pinned }));
 
-/** Deletes a note; the message that says so can bring it back. */
-export async function deleteNote(id: string, { silent = false } = {}) {
-	const note = findNote(id);
-	if (!note) return;
-	change({ notes: library.get().notes.filter((each) => each.id !== id) });
-	const document = silent ? null : await repository.readDocument(id).catch(() => null);
-	if (!(await keep(repository.deleteNote(id))) || silent) return;
-	toast("已删除笔记", {
+export const moveNotes = (ids: string[], notebookId: string) => void changeNotes(ids, () => ({ notebookId }));
+
+/** Into "recently deleted"; the message that says so can bring them back at once. */
+export async function deleteNotes(ids: string[]) {
+	if (!(await changeNotes(ids, () => ({ deletedAt: Date.now() })))) return;
+	toast(ids.length > 1 ? `已删除 ${ids.length} 篇笔记` : "已删除笔记", {
 		label: "撤销",
-		run: () => {
-			const { notebooks, notes } = library.get();
-			const home = notebooks.some((each) => each.id === note.notebookId) ? note.notebookId : notebooks[0].id;
-			const back = { ...note, notebookId: home };
-			change({ notes: [...notes, back] });
-			void keep(repository.putNote(back, document ?? []));
-		},
+		run: () => restoreNotes(ids),
 	});
+}
+
+export function restoreNotes(ids: string[]) {
+	const { notebooks } = library.get();
+	const homes = new Set(notebooks.map((each) => each.id));
+	void changeNotes(ids, (note) => ({
+		deletedAt: undefined,
+		// Its notebook may be gone.
+		notebookId: homes.has(note.notebookId) ? note.notebookId : notebooks[0].id,
+	}));
+}
+
+/** For good. */
+export function eraseNotes(ids: string[]) {
+	const gone = new Set(ids);
+	change(sorted(everything().filter((note) => !gone.has(note.id))));
+	return keep(repository.deleteNotes(ids));
 }

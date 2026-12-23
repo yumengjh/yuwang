@@ -1,0 +1,126 @@
+import type { ReactNode } from "react";
+import { type NoteGroup, shortDate } from "../data/dates";
+import { splitMatches } from "../data/search";
+import type { Note, Notebook } from "../data/types";
+import { Icon } from "../ui/Icon";
+import { type RowAction, SwipeRow } from "../ui/SwipeRow";
+
+interface Props {
+	groups: NoteGroup[];
+	view?: "list" | "gallery";
+	/** Where each note is, when they are from several notebooks. */
+	notebooks?: Notebook[];
+	/** Notes are being chosen: a tap adds or takes away. */
+	chosen?: ReadonlySet<string> | null;
+	onOpen(note: Note): void;
+	actions(note: Note): RowAction[];
+	lead?(note: Note): RowAction;
+	/** Instead of when it was written. */
+	when?(note: Note): string;
+	/** Instead of how it goes on. */
+	line?(note: Note): string;
+	/** Words to mark. */
+	query?: string;
+}
+
+const Marked = ({ text, query }: { text: string; query?: string }) =>
+	query
+		? splitMatches(text, query).map((piece, i) =>
+				// biome-ignore lint/suspicious/noArrayIndexKey: pieces have no other name
+				i % 2 ? <mark key={i}>{piece}</mark> : piece,
+			)
+		: text;
+
+/** Notes as rows or as a gallery; everywhere the same. */
+export function NoteList(props: Props) {
+	const { groups, view = "list", notebooks, chosen, query } = props;
+	const gallery = view === "gallery";
+	return groups.map((group) => (
+		<section key={group.label}>
+			{group.label ? <h2>{group.label}</h2> : null}
+			<div className={gallery ? "gallery" : "card"}>
+				{group.notes.map((note) => {
+					const home = notebooks?.find((each) => each.id === note.notebookId);
+					const when = props.when?.(note) ?? shortDate(note.updatedAt);
+					const place = home ? (
+						<span className="note-home">
+							<i className="cover small" data-color={home.color} />
+							<span>{home.name}</span>
+						</span>
+					) : null;
+					const body = gallery ? (
+						<>
+							<Sheet note={note} />
+							<strong>{note.title}</strong>
+							<time>{when}</time>
+							{place}
+						</>
+					) : (
+						<>
+							<span className="note-row">
+								<strong>
+									<Marked text={note.title} query={query} />
+								</strong>
+								<span className="note-line">
+									<time>{when}</time>
+									<span>
+										<Marked text={props.line?.(note) || note.preview || "没有更多内容"} query={query} />
+									</span>
+								</span>
+								{place}
+							</span>
+							{note.thumb ? <img className="thumb" src={note.thumb} alt="" /> : null}
+						</>
+					);
+					return chosen ? (
+						<Choice key={note.id} on={chosen.has(note.id)} tile={gallery} onClick={() => props.onOpen(note)}>
+							{body}
+						</Choice>
+					) : (
+						<SwipeRow
+							key={note.id}
+							label={note.title}
+							tile={gallery}
+							onClick={() => props.onOpen(note)}
+							actions={props.actions(note)}
+							lead={props.lead?.(note)}
+						>
+							{body}
+						</SwipeRow>
+					);
+				})}
+			</div>
+		</section>
+	));
+}
+
+/** A note as a small page. */
+function Sheet({ note }: { note: Note }) {
+	const text = note.text ?? `${note.title}\n${note.preview}`;
+	return (
+		<span className="sheet" data-picture={note.thumb ? "" : undefined}>
+			{note.thumb ? <img src={note.thumb} alt="" /> : <span>{text.slice(0, 300)}</span>}
+		</span>
+	);
+}
+
+function Choice(props: { on: boolean; tile: boolean; onClick(): void; children: ReactNode }) {
+	const mark = (
+		<span className="choice">
+			<Icon name="check" size={16} />
+		</span>
+	);
+	return (
+		<div className={props.tile ? "swipe tile" : "swipe"}>
+			<button
+				type="button"
+				className={props.tile ? "tile-body" : "row"}
+				aria-pressed={props.on}
+				onClick={props.onClick}
+			>
+				{mark}
+				{props.children}
+			</button>
+		</div>
+	);
+}

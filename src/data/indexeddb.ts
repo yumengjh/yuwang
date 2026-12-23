@@ -1,5 +1,6 @@
 import type { Note, Notebook, NoteDocument, Repository } from "./types";
 
+/** From the app's first name, 鱼忘录. It stays: another name would be another, empty store. */
 const NAME = "yuwanglu";
 const VERSION = 1;
 type Store = "notebooks" | "notes" | "documents";
@@ -68,22 +69,21 @@ export const indexedDBRepository: Repository = {
 		return found?.document ?? null;
 	},
 	putNotebook: (notebook) => write(["notebooks"], (tx) => tx.objectStore("notebooks").put(notebook)),
-	deleteNotebook: (id, noteIds) =>
-		write(["notebooks", "notes", "documents"], (tx) => {
-			tx.objectStore("notebooks").delete(id);
-			for (const noteId of noteIds) {
-				tx.objectStore("notes").delete(noteId);
-				tx.objectStore("documents").delete(noteId);
-			}
-		}),
+	deleteNotebook: (id) => write(["notebooks"], (tx) => tx.objectStore("notebooks").delete(id)),
 	putNote: (note, document) =>
 		write(["notes", "documents"], (tx) => {
 			tx.objectStore("notes").put(note);
-			if (document) tx.objectStore("documents").put({ id: note.id, document });
+			tx.objectStore("documents").put({ id: note.id, document });
 		}),
-	deleteNote: (id) =>
+	putNotes: (notes) =>
+		write(["notes"], (tx) => {
+			for (const note of notes) tx.objectStore("notes").put(note);
+		}),
+	deleteNotes: (ids) =>
 		write(["notes", "documents"], (tx) => {
-			tx.objectStore("notes").delete(id);
-			tx.objectStore("documents").delete(id);
+			for (const id of ids) {
+				tx.objectStore("notes").delete(id);
+				tx.objectStore("documents").delete(id);
+			}
 		}),
 };

@@ -1,5 +1,6 @@
 import { type MouseEvent, type PointerEvent, type ReactNode, useEffect, useRef } from "react";
 import { showOverlay } from "../app/router";
+import { platform } from "../platform";
 import { Icon } from "./Icon";
 import { type Anchor, at, from, Menu, type MenuItem } from "./Overlay";
 
@@ -7,6 +8,10 @@ const WIDTH = 68;
 const LONG_PRESS_MS = 500;
 /** Farther than this a finger is dragging. */
 const SLOP = 8;
+/** Pulled to the right as far as this, letting go does it. */
+const LEAD = 64;
+/** At the left edge iOS goes back a page. */
+const EDGE = 28;
 let close: (() => void) | null = null;
 
 export interface RowAction extends Omit<MenuItem, "run"> {
@@ -16,7 +21,16 @@ export interface RowAction extends Omit<MenuItem, "run"> {
 }
 
 /** A row that shows its actions when pushed to the left, or as a menu on a long press. */
-export function SwipeRow(props: { label: string; actions: RowAction[]; onClick(): void; children: ReactNode }) {
+export function SwipeRow(props: {
+	label: string;
+	actions: RowAction[];
+	/** Done by pulling the row to the right; also the first one in the menu. */
+	lead?: RowAction;
+	/** One of a grid: it has the menu, and does not slide. */
+	tile?: boolean;
+	onClick(): void;
+	children: ReactNode;
+}) {
 	const row = useRef<HTMLDivElement>(null);
 	const drag = useRef<{ x: number; y: number; from: number; on: boolean } | null>(null);
 	const offset = useRef(0);
@@ -31,6 +45,8 @@ export function SwipeRow(props: { label: string; actions: RowAction[]; onClick()
 		if (!el) return;
 		el.toggleAttribute("data-sliding", !smooth);
 		el.toggleAttribute("data-open", to < 0);
+		el.toggleAttribute("data-lead", to > 0);
+		el.toggleAttribute("data-ready", to >= LEAD);
 		el.style.setProperty("--slide-by", `${to}px`);
 	};
 	const shut = () => {
@@ -43,7 +59,8 @@ export function SwipeRow(props: { label: string; actions: RowAction[]; onClick()
 		moved.current = true;
 		drag.current = null;
 		const anchor = at(x, y);
-		const groups = [props.actions.filter((a) => !a.danger), props.actions.filter((a) => a.danger)];
+		const all = props.lead ? [props.lead, ...props.actions] : props.actions;
+		const groups = [all.filter((a) => !a.danger), all.filter((a) => a.danger)];
 		showOverlay(
 			<Menu
 				anchor={anchor}
@@ -79,18 +96,27 @@ export function SwipeRow(props: { label: string; actions: RowAction[]; onClick()
 		if (!now.on) {
 			if (Math.hypot(dx, dy) > SLOP) window.clearTimeout(press.current);
 			if (Math.abs(dx) < SLOP || Math.abs(dx) < Math.abs(dy)) return;
+			// A list scrolls up and down; in a grid that is all there is.
+			if (props.tile) return;
 			now.on = true;
 			moved.current = true;
 			e.currentTarget.setPointerCapture(e.pointerId);
 		}
-		const to = Math.min(0, now.from + dx);
-		slide(to < -full ? -full + (to + full) / 4 : to, false);
+		const leads = props.lead && !(platform.edgeSwipeBack && now.x < EDGE);
+		const to = leads ? now.from + dx : Math.min(0, now.from + dx);
+		slide(to < -full ? -full + (to + full) / 4 : to > LEAD ? LEAD + (to - LEAD) / 4 : to, false);
 	};
-	const onUp = () => {
+	const onUp = (e: PointerEvent) => {
 		window.clearTimeout(press.current);
 		const now = drag.current;
 		drag.current = null;
 		if (!now?.on) return;
+		if (offset.current > 0) {
+			const pulled = offset.current >= LEAD && e.type === "pointerup";
+			shut();
+			if (pulled) props.lead?.run(at(e.clientX, e.clientY));
+			return;
+		}
 		if (offset.current > (now.from < 0 ? -full * 0.75 : -full * 0.35)) return shut();
 		slide(-full, true);
 		close = shut;
@@ -103,7 +129,12 @@ export function SwipeRow(props: { label: string; actions: RowAction[]; onClick()
 	};
 
 	return (
-		<div ref={row} className="swipe">
+		<div ref={row} className={props.tile ? "swipe tile" : "swipe"}>
+			{props.lead?.icon ? (
+				<div className="swipe-lead" aria-hidden="true">
+					<Icon name={props.lead.icon} size={22} />
+				</div>
+			) : null}
 			<div className="swipe-actions">
 				{props.actions.map((action) => (
 					<button
@@ -124,7 +155,7 @@ export function SwipeRow(props: { label: string; actions: RowAction[]; onClick()
 			</div>
 			<button
 				type="button"
-				className="row"
+				className={props.tile ? "tile-body" : "row"}
 				onPointerDown={onDown}
 				onPointerMove={onMove}
 				onPointerUp={onUp}

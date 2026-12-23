@@ -11,12 +11,13 @@ const weekday = format({ weekday: "long" });
 const day = format({ year: "numeric", month: "numeric", day: "numeric" });
 const monthDay = format({ month: "long", day: "numeric" });
 
-/** "14:05", "昨天", "星期二", "2026/11/3" */
+/** "14:05", "昨天", "星期二", "11月3日", "2025/11/3" */
 export function shortDate(time: number) {
 	const ago = daysAgo(time);
 	if (ago <= 0) return clock.format(time);
 	if (ago === 1) return "昨天";
-	return ago < 7 ? weekday.format(time) : day.format(time);
+	if (ago < 7) return weekday.format(time);
+	return new Date(time).getFullYear() === new Date().getFullYear() ? monthDay.format(time) : day.format(time);
 }
 
 /** "今天 14:05", "11月3日 14:05" */
@@ -36,18 +37,33 @@ function period(time: number) {
 	return date.getFullYear() === new Date().getFullYear() ? `${date.getMonth() + 1}月` : `${date.getFullYear()}年`;
 }
 
-/** Notes in the chosen order, under headings by time (none when by title). */
-export function groupNotes(notes: Note[], sort: Settings["sort"]) {
-	if (sort === "title") {
-		const sorted = [...notes].sort((a, b) => a.title.localeCompare(b.title, "zh-CN"));
-		return sorted.length ? [{ label: "", notes: sorted }] : [];
-	}
+/** How long deleted notes are kept. */
+export const DELETED_DAYS = 30;
+export const daysLeft = (deletedAt: number) => DELETED_DAYS - daysAgo(deletedAt);
+
+export interface NoteGroup {
+	label: string;
+	pinned?: boolean;
+	notes: Note[];
+}
+
+/** Notes in the chosen order: the pinned ones first, the others under headings by time. */
+export function groupNotes(all: Note[], { sort, groupByDate, view }: Pick<Settings, "sort" | "groupByDate" | "view">) {
 	const time = (note: Note) => (sort === "created" ? note.createdAt : note.updatedAt);
-	const groups: { label: string; notes: Note[] }[] = [];
-	for (const note of [...notes].sort((a, b) => time(b) - time(a))) {
-		const label = period(time(note));
+	const order =
+		sort === "title"
+			? (a: Note, b: Note) => a.title.localeCompare(b.title, "zh-CN")
+			: (a: Note, b: Note) => time(b) - time(a);
+	const groups: NoteGroup[] = [];
+	const pinned = all.filter((note) => note.pinned).sort(order);
+	if (pinned.length) groups.push({ label: "置顶", pinned: true, notes: pinned });
+	// In the gallery a heading for every day would leave most rows half empty.
+	const byDate = groupByDate && sort !== "title" && view === "list";
+	for (const note of all.filter((each) => !each.pinned).sort(order)) {
+		// Something has to say where the pinned ones end.
+		const label = byDate ? period(time(note)) : pinned.length ? "笔记" : "";
 		const last = groups.at(-1);
-		if (last?.label === label) last.notes.push(note);
+		if (last && !last.pinned && last.label === label) last.notes.push(note);
 		else groups.push({ label, notes: [note] });
 	}
 	return groups;

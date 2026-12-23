@@ -4,9 +4,10 @@ import { useSettings } from "../data/settings";
 import type { Notebook } from "../data/types";
 import { Icon } from "../ui/Icon";
 import { from } from "../ui/Overlay";
-import { IconButton, Screen, WriteButton } from "../ui/Screen";
+import { IconButton, Screen } from "../ui/Screen";
 import { SwipeRow } from "../ui/SwipeRow";
 import { askDeleteNotebook, editNotebook } from "./overlays";
+import { Searchable } from "./Searchable";
 
 /** Where a note goes that is not started inside a notebook. */
 export function startingNotebook(notebooks: Notebook[], preferred: string | null) {
@@ -14,16 +15,16 @@ export function startingNotebook(notebooks: Notebook[], preferred: string | null
 }
 
 export function Home() {
-	const { notebooks, notes } = useLibrary();
+	const { notebooks, notes, deleted } = useLibrary();
 	const { defaultNotebook } = useSettings();
 	const counts = new Map<string, number>();
 	for (const { notebookId } of notes) counts.set(notebookId, (counts.get(notebookId) ?? 0) + 1);
 	const write = () =>
 		push({ screen: "note", noteId: newId(), notebookId: startingNotebook(notebooks, defaultNotebook), fresh: true });
 	return (
-		<>
+		<Searchable onWrite={write}>
 			<Screen
-				title="鱼忘录"
+				title="鱼忘"
 				actions={<IconButton icon="settings" label="设置" onClick={() => push({ screen: "settings" })} />}
 			>
 				<div className="card with-icons">
@@ -78,8 +79,19 @@ export function Home() {
 						);
 					})}
 				</div>
+				{deleted.length ? (
+					<div className="card with-icons apart">
+						<button type="button" className="row" onClick={() => push({ screen: "deleted" })}>
+							<span className="row-icon">
+								<Icon name="trash" />
+							</span>
+							<span className="row-label">最近删除</span>
+							<span className="row-value">{deleted.length}</span>
+							<Icon name="next" size={16} />
+						</button>
+					</div>
+				) : null}
 			</Screen>
-			<WriteButton onClick={write} />
-		</>
+		</Searchable>
 	);
 }

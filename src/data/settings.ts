@@ -9,12 +9,26 @@ export interface Settings {
 	font: "sans" | "serif";
 	textSize: "small" | "medium" | "large";
 	sort: "updated" | "created" | "title";
+	/** Headings such as "昨天" between the notes. */
+	groupByDate: boolean;
+	view: "list" | "gallery";
 	/** Where notes started from "all notes" go; the first notebook when unset. */
 	defaultNotebook: string | null;
 }
 
+/** From the app's first name; it stays, or the settings would be lost. */
 const KEY = "yuwanglu:settings";
-const defaults: Settings = { theme: "auto", glass: true, pullDown: true, font: "sans", textSize: "medium", sort: "updated", defaultNotebook: null };
+const defaults: Settings = {
+	theme: "auto",
+	glass: true,
+	pullDown: true,
+	font: "sans",
+	textSize: "medium",
+	sort: "updated",
+	groupByDate: true,
+	view: "list",
+	defaultNotebook: null,
+};
 
 function read(): Settings {
 	try {

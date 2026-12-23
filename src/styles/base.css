@@ -1,6 +1,6 @@
 /*
  * docs/float-glass-ui.md, for this app. Values are the document's; what is
- * different: --ui-solid, --ui-veil, --ui-tint and --ui-glide are added, and pages have no dots behind them, as they are read.
+ * different: --ui-solid, --ui-veil, --ui-tint, --ui-glide, --ui-strong and --sheet are added, and pages have no dots behind them, as they are read.
  */
 
 /* ------------------------------- tokens ------------------------------- */
@@ -33,13 +33,20 @@
 	--ui-font:
 		-apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Helvetica Neue", "Segoe UI",
 		"Microsoft YaHei", "Noto Sans SC", sans-serif;
+	--sheet: #fff;
+	--ui-strong: 600;
 	--card: linear-gradient(var(--ui-fill), var(--ui-fill)), var(--ui-paper);
 	/* Android's come from Capacitor, iOS's from the browser. */
 	--top: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
 	--bottom: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
 }
+/* Its Chinese font has a regular and a bold, and shows 600 as the regular. */
+:root[data-platform="android"] {
+	--ui-strong: 700;
+}
 :root[data-theme="dark"] {
 	color-scheme: dark;
+	--sheet: #2c2c2e;
 	--ui-paper: #1c1c1e;
 	--ui-ink: #fff;
 	--ui-soft: #a1a1a8;
@@ -60,6 +67,7 @@
 @media (prefers-color-scheme: dark) {
 	:root[data-theme="auto"] {
 		color-scheme: dark;
+		--sheet: #2c2c2e;
 		--ui-paper: #1c1c1e;
 		--ui-ink: #fff;
 		--ui-soft: #a1a1a8;
@@ -204,7 +212,7 @@ body {
 	background: var(--ui-accent);
 	box-shadow: var(--ui-shadow);
 	color: #fff;
-	font-weight: 600;
+	font-weight: var(--ui-strong);
 	font-size: 16px;
 	transition:
 		filter 0.18s,
@@ -214,16 +222,100 @@ body {
 	filter: brightness(0.9);
 	scale: 0.95;
 }
-#root .write {
+/* A button with words has no round shape of its own. */
+#root .ui-text {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 7px;
+	width: auto;
+	padding: 0 15px;
+	font-size: 16px;
+}
+
+/* At the bottom, where the thumb is; with the keyboard up, right above it. */
+.ui-layer.bottom {
+	z-index: 4;
+}
+.bottom-bar {
 	position: absolute;
-	right: 18px;
-	bottom: calc(14px + var(--bottom));
+	right: 16px;
+	bottom: max(14px, var(--bottom));
+	left: 16px;
+	display: flex;
+	gap: 10px;
+	max-width: 640px;
+	margin-inline: auto;
+	pointer-events: none;
+}
+.bottom-bar > * {
+	pointer-events: auto;
+}
+#root .write,
+.leave-search {
+	flex: none;
 	display: grid;
 	place-items: center;
-	width: 58px;
-	height: 58px;
+	width: 50px;
+	height: 50px;
 	padding: 0;
-	border-radius: 29px;
+	border-radius: 25px;
+}
+#root .leave-search .ui-btn {
+	width: 50px;
+	height: 50px;
+	border-radius: 25px;
+}
+.search {
+	flex: 1;
+	position: relative;
+	min-width: 0;
+	height: 50px;
+	border-radius: 25px;
+}
+.search svg {
+	position: absolute;
+	top: 15px;
+	left: 16px;
+	color: var(--ui-soft);
+	pointer-events: none;
+}
+/* All of the island is the field. */
+#root .search input {
+	width: 100%;
+	height: 100%;
+	padding: 0 18px 0 44px;
+	border: 0;
+	border-radius: 25px;
+	outline: 0;
+	background: none;
+	color: inherit;
+	font: 400 17px / 1.35 var(--ui-font);
+	caret-color: var(--ui-accent);
+	-webkit-appearance: none;
+	appearance: none;
+}
+/* The caret says enough, in an island of its own. */
+#root .bottom-bar .search input:focus {
+	outline: 0;
+}
+.search input::placeholder {
+	color: var(--ui-soft);
+	opacity: 1;
+}
+.choosing {
+	flex: 1;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	height: 50px;
+	padding: 0 3px;
+	border-radius: 25px;
+}
+.choosing > span {
+	padding-inline: 16px;
+	color: var(--ui-soft);
+	font-variant-numeric: tabular-nums;
 }
 .ui-top-left,
 .ui-top-right {
@@ -416,7 +508,9 @@ body {
 	position: absolute;
 	inset: 0;
 }
+/* Positioned, to lie over the backdrop: without glass nothing else lifts it. */
 .overlay-place {
+	position: relative;
 	display: grid;
 	place-items: center;
 	height: 100%;
@@ -453,11 +547,12 @@ body {
 }
 .confirm strong {
 	font-size: 16px;
-	font-weight: 600;
+	font-weight: var(--ui-strong);
 	overflow-wrap: anywhere;
 }
 .confirm p {
 	margin: 0 0 10px;
+	text-wrap: balance;
 	color: var(--ui-soft);
 	font-size: 14px;
 }
@@ -483,7 +578,8 @@ body {
 .toast-place {
 	position: fixed;
 	z-index: 1500;
-	inset: calc(70px + var(--top)) 16px auto;
+	/* Between the page's round buttons, where nothing is covered. */
+	inset: calc(12px + var(--top)) 64px auto;
 	display: flex;
 	justify-content: center;
 	pointer-events: none;
@@ -492,9 +588,9 @@ body {
 .ui-toast {
 	display: flex;
 	align-items: center;
-	min-height: 40px;
-	padding: 0 18px;
-	border-radius: 20px;
+	min-height: 44px;
+	padding: 4px 18px;
+	border-radius: 22px;
 	background: rgb(44 44 46 / 0.92);
 	color: #fff;
 	font-size: 14px;
@@ -511,10 +607,11 @@ body {
 }
 #root .ui-toast button {
 	position: relative;
-	height: 40px;
-	margin: 0 -18px 0 4px;
+	flex: none;
+	height: 44px;
+	margin: -4px -18px -4px 4px;
 	padding: 0 18px;
-	font-weight: 600;
+	font-weight: var(--ui-strong);
 }
 
 /* -------------------------------- pages ------------------------------- */
@@ -624,6 +721,68 @@ h2 {
 	font-size: 13px;
 }
 
+/* What was found, over the page it was searched from. */
+.under-search {
+	height: 100%;
+}
+.results {
+	position: absolute;
+	z-index: 3;
+	inset: 0;
+	padding-top: calc(16px + var(--top));
+	background: var(--ui-paper);
+	animation: fade 0.18s;
+}
+.results > .ui-segments {
+	margin-bottom: 12px;
+}
+.results > .ui-segments .ui-segment {
+	flex: 1 1 0;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+.results h2 {
+	margin-top: 18px;
+}
+.chips {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+#root .chips button {
+	position: relative;
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	height: 36px;
+	padding: 0 14px 0 11px;
+	border-radius: 18px;
+	background: var(--ui-fill);
+	font-size: 14px;
+	transition:
+		background 0.18s,
+		scale 0.4s var(--ui-spring);
+}
+/* A finger needs more than what is drawn. */
+.chips button::before {
+	position: absolute;
+	inset: -4px;
+	content: "";
+}
+#root .chips button[aria-pressed="true"] {
+	background: var(--ui-tint);
+	color: var(--ui-accent);
+}
+#root .chips button:active {
+	scale: 0.95;
+}
+mark {
+	background: none;
+	color: var(--ui-accent);
+	font-weight: var(--ui-strong);
+}
+
 /* Lists are solid: glass is for what floats. */
 .card {
 	overflow: hidden;
@@ -679,6 +838,9 @@ h2 {
 	background: var(--ui-line);
 	content: "";
 }
+.card.apart {
+	margin-top: 24px;
+}
 .card.with-icons {
 	--indent: 50px;
 }
@@ -712,6 +874,7 @@ h2 {
 .note-row {
 	flex: 1;
 	display: grid;
+	grid-template-columns: minmax(0, 1fr);
 	gap: 2px;
 	min-width: 0;
 	padding: 2px 0;
@@ -721,7 +884,7 @@ h2 {
 	text-overflow: ellipsis;
 	white-space: nowrap;
 	font-size: 16px;
-	font-weight: 600;
+	font-weight: var(--ui-strong);
 }
 .note-line {
 	display: flex;
@@ -747,9 +910,149 @@ h2 {
 	font-size: 13px;
 }
 
+.note-home > span {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.thumb {
+	flex: none;
+	width: 48px;
+	height: 48px;
+	border-radius: 10px;
+	box-shadow: 0 0 0 0.5px var(--ui-line);
+	object-fit: cover;
+}
+
+/* Notes as small pages. */
+.gallery {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(148px, 1fr));
+	gap: 20px 14px;
+}
+.tile-body {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	justify-items: center;
+	width: 100%;
+	text-align: center;
+}
+.tile-body > * {
+	max-width: 100%;
+}
+.tile-body > strong {
+	margin-top: 9px;
+	padding: 0 4px;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	font-size: 15px;
+	font-weight: var(--ui-strong);
+}
+.tile-body > time {
+	color: var(--ui-soft);
+	font-size: 13px;
+	font-variant-numeric: tabular-nums;
+}
+.tile-body > .note-home {
+	margin-top: 1px;
+}
+.sheet {
+	display: block;
+	width: 100%;
+	padding: 13px 13px 0;
+	overflow: hidden;
+	aspect-ratio: 1 / 1.12;
+	border-radius: 16px;
+	background: var(--sheet);
+	box-shadow:
+		0 0 0 0.5px var(--ui-line),
+		0 2px 10px rgb(20 25 45 / 0.06);
+	text-align: start;
+	transition: transform 0.4s var(--ui-spring);
+}
+.tile-body:active .sheet {
+	transform: scale(0.97);
+}
+.sheet > span {
+	display: block;
+	height: 100%;
+	overflow: hidden;
+	color: var(--ui-soft);
+	font-size: 11px;
+	line-height: 1.5;
+	white-space: pre-line;
+	overflow-wrap: anywhere;
+}
+.sheet > span::first-line {
+	color: var(--ui-ink);
+	font-weight: var(--ui-strong);
+}
+.sheet[data-picture] {
+	padding: 0;
+}
+.sheet img {
+	display: block;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+
+/* Choosing several. */
+.choice {
+	flex: none;
+	display: grid;
+	place-items: center;
+	width: 24px;
+	height: 24px;
+	border-radius: 50%;
+	box-shadow: inset 0 0 0 1.5px var(--ui-soft);
+	color: transparent;
+	transition: background 0.18s;
+}
+[aria-pressed="true"] > .choice {
+	background: var(--ui-accent);
+	box-shadow: none;
+	color: #fff;
+}
+.tile-body > .choice {
+	position: absolute;
+	z-index: 1;
+	top: 8px;
+	right: 8px;
+}
+.tile-body[aria-pressed="false"] > .choice {
+	background: var(--ui-solid);
+}
+
 .swipe {
 	position: relative;
 	overflow: hidden;
+}
+.swipe.tile {
+	min-width: 0;
+	overflow: visible;
+}
+/* Pulled to the right: what letting go will do. */
+.swipe-lead {
+	position: absolute;
+	inset: 6px auto 6px 6px;
+	display: grid;
+	place-items: center;
+	width: 52px;
+	border-radius: 13px;
+	background: var(--ui-press);
+	visibility: hidden;
+	transition:
+		background 0.18s,
+		color 0.18s;
+}
+.swipe[data-lead] .swipe-lead {
+	visibility: visible;
+}
+.swipe[data-ready] .swipe-lead {
+	background: var(--ui-accent);
+	color: #fff;
 }
 .swipe > .row {
 	transform: translateX(var(--slide-by, 0));

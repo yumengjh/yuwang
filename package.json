@@ -19,6 +19,7 @@
     "@capacitor/ios": "8.7.1",
     "@codemirror/state": "^6.7.6",
     "@codemirror/view": "^6.44.2",
+    "@yumg/yueboard": "file:vendor/yumg-yueboard.tgz",
     "@yumg/yueditor": "file:vendor/yumg-yueditor.tgz",
     "react": "19.2.8",
     "react-dom": "19.2.8"

@@ -1,10 +1,12 @@
-import type { ReactNode } from "react";
+import { createContext, type ReactNode, useContext, useEffect, useRef } from "react";
 import { createStore } from "../data/store";
 
 export type Route =
 	| { screen: "home" }
 	/** The notes of a notebook, or all of them. */
 	| { screen: "notes"; notebookId: string | null }
+	/** Recently deleted. */
+	| { screen: "deleted" }
 	/** `fresh`: just started, the keyboard should come up. */
 	| { screen: "note"; noteId: string; notebookId: string; fresh?: boolean }
 	| { screen: "settings" };
@@ -19,6 +21,8 @@ export interface Overlay {
 	node: ReactNode;
 	/** Nothing below can be used until it is answered. */
 	modal: boolean;
+	/** Draws itself, outside the app's pages; called when the user goes back. */
+	leave?: () => void;
 }
 interface Place {
 	stack: Route[];
@@ -44,6 +48,7 @@ window.addEventListener("popstate", (e) => {
 	const { overlay } = place.get();
 	place.set({ stack: entry.stack, overlay: entry.overlay ? overlay : null, dragged });
 	dragged = false;
+	if (!entry.overlay) overlay?.leave?.();
 	const next = afterClose;
 	afterClose = null;
 	next?.();
@@ -80,6 +85,56 @@ export function showOverlay(node: ReactNode, { modal = false } = {}) {
 		history.pushState({ stack: now.stack, overlay: true } satisfies Entry, "");
 	}
 	place.set({ ...now, overlay: { id: overlays++, node, modal } });
+}
+
+/**
+ * Something covers the screen that the app does not draw, such as a board:
+ * going back leaves it. Returns what to call once it closed, in any way; that
+ * says whether it was still there.
+ */
+export function coverScreen(leave: () => void) {
+	const now = place.get();
+	const id = overlays++;
+	// Coming back from a page that was opened on top, the entry is still there.
+	if (!now.overlay && !(history.state as Entry | null)?.overlay) {
+		history.pushState({ stack: now.stack, overlay: true } satisfies Entry, "");
+	}
+	place.set({ ...now, overlay: { id, node: null, modal: false, leave } });
+	return () => {
+		const covered = place.get().overlay?.id === id;
+		if (covered) closeOverlay();
+		return covered;
+	};
+}
+
+/** Whether a page is the one in front. */
+export const InFront = createContext(true);
+
+/**
+ * A state of a page that going back leaves first, such as searching. A menu may
+ * open and close meanwhile, and so may a page on top. Returns what leaves it.
+ */
+export function useMode(active: boolean, leave: () => void) {
+	const front = useContext(InFront);
+	const { overlay } = usePlace();
+	const latest = useRef(leave);
+	latest.current = leave;
+	const uncover = useRef<(() => boolean) | null>(null);
+	useEffect(() => {
+		if (active && front && !overlay) uncover.current = coverScreen(() => latest.current());
+	}, [active, front, overlay]);
+	useEffect(() => {
+		if (!active) return;
+		return () => {
+			// Left by the page itself: its entry goes too.
+			uncover.current?.();
+			uncover.current = null;
+		};
+	}, [active]);
+	return () => {
+		// After a choice in a menu there is nothing left to go back from.
+		if (!uncover.current?.()) latest.current();
+	};
 }
 
 /** Close it; `then` runs once it is gone. */

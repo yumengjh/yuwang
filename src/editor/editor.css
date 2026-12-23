@@ -229,6 +229,59 @@ html .folio-layer[data-theme] {
 		0 0 0 3.5px var(--ui-accent);
 }
 
+/* --------------------------------- find ------------------------------- */
+
+/* One island in the row of the page's buttons, over them while it is open. */
+.note-editor .folio .fo-find {
+	inset: calc(12px + var(--top)) 12px auto;
+	gap: 0;
+	max-width: 616px;
+	height: 44px;
+	margin-inline: auto;
+	padding: 0 2px 0 0;
+	border: 0;
+	border-radius: 22px;
+	background: var(--ui-glass);
+	box-shadow:
+		inset 0 0.5px 0 0.5px var(--ui-rim),
+		0 0 0 0.5px var(--ui-edge),
+		var(--ui-shadow);
+	-webkit-backdrop-filter: var(--ui-blur);
+	backdrop-filter: var(--ui-blur);
+	font-family: var(--ui-font);
+	animation: fade 0.18s;
+}
+#root .note-editor .fo-find-input {
+	flex: 1;
+	min-width: 0;
+	height: 44px;
+	padding: 0 6px 0 18px;
+	border: 0;
+	border-radius: 22px;
+	outline: 0;
+	background: none;
+	font-size: 17px;
+	-webkit-appearance: none;
+	appearance: none;
+}
+#root .note-editor .fo-find .fo-find-input:focus {
+	outline: 0;
+}
+.note-editor .fo-find svg {
+	width: 18px;
+	height: 18px;
+}
+.note-editor .fo-find-input::-webkit-search-cancel-button {
+	display: none;
+}
+.note-editor .fo-find-count {
+	font-size: 14px;
+}
+.note-editor .fo-find .fo-icon-btn {
+	border-radius: 20px;
+	color: var(--ui-ink);
+}
+
 /* ---------------------------- editor's menus -------------------------- */
 
 .fo-floating.fo-floating {
@@ -274,6 +327,18 @@ html .folio-layer[data-theme] {
 	height: 38px;
 	border-radius: 19px;
 	color: var(--ui-ink);
+}
+
+/* -------------------------------- board ------------------------------- */
+
+/* Its own look is the same material; the glass setting and the system's edges
+   come from the app. */
+.yb-dialog .yb.yb {
+	--yb-paper: var(--ui-paper);
+	--yb-glass: var(--ui-glass);
+	--yb-blur: var(--ui-blur);
+	--yb-safe-top: var(--top);
+	--yb-safe-bottom: var(--bottom);
 }
 
 /* The editor's sizes for a phone and for headings need Chrome 105. Android

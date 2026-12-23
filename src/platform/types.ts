@@ -8,6 +8,10 @@ export interface Platform {
 	edgeSwipeBack: boolean;
 	/** The system draws the status bar: its colors have to fit the app's theme. */
 	setTheme(theme: "auto" | "light" | "dark"): void;
+	/** Offer a file to other apps, to save or send: a web view has no downloads. */
+	shareFile(file: File): Promise<void>;
+	/** Offer some text to other apps. */
+	shareText(text: string): Promise<void>;
 	/** Android's back button. `goBack` says false when there is nothing to go back to. */
 	onBackButton?(goBack: () => boolean): void;
 }

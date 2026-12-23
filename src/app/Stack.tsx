@@ -1,6 +1,6 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { platform } from "../platform";
-import { back, type Route, usePlace } from "./router";
+import { back, InFront, type Route, usePlace } from "./router";
 
 const LEAVE_MS = 340;
 const EDGE = 24;
@@ -66,7 +66,7 @@ export function Stack({ render }: { render(route: Route): ReactNode }) {
 						if (e.target === e.currentTarget && !page.leaving) window.dispatchEvent(new Event("resize"));
 					}}
 				>
-					{render(page.route)}
+					<InFront.Provider value={i === top && !page.leaving}>{render(page.route)}</InFront.Provider>
 				</section>
 			))}
 		</div>

@@ -4,6 +4,7 @@ import { Stack } from "./app/Stack";
 import { loadLibrary, useLibrary } from "./data/library";
 import { useSettings } from "./data/settings";
 import { platform } from "./platform";
+import { Deleted } from "./screens/Deleted";
 import { Home } from "./screens/Home";
 import { NoteScreen } from "./screens/Note";
 import { Notes } from "./screens/Notes";
@@ -17,6 +18,8 @@ function render(route: Route) {
 			return <Home />;
 		case "notes":
 			return <Notes notebookId={route.notebookId} />;
+		case "deleted":
+			return <Deleted />;
 		case "note":
 			return <NoteScreen {...route} />;
 		case "settings":

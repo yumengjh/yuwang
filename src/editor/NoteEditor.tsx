@@ -1,21 +1,34 @@
 import type { Block, FolioAPI } from "@yumg/yueditor/react";
 import { FolioEditor } from "@yumg/yueditor/react";
 import "@yumg/yueditor/style.css";
-import { useEffect, useRef } from "react";
+import { type Ref, useEffect, useImperativeHandle, useRef } from "react";
 import type { NoteDocument } from "../data/types";
 import { useSettings } from "../data/settings";
+import "./board";
 import "./editor.css";
 
 const SAVE_MS = 400;
 const PLACEHOLDERS = { placeholder: { h1: "标题", paragraph: "写点什么…" } };
 const ignore = () => {};
 
+/** What the app asks of an open note. */
+export interface EditorHandle {
+	document(): NoteDocument;
+	markdown(): string;
+	/** Open the find panel. */
+	find(): void;
+	/** Save now what was just written. */
+	flush(): void;
+}
+
 /**
  * The editor package, set up for notes: no bars of its own, except the
  * toolbar above the keyboard. The rest of the app knows only these props.
  */
 export function NoteEditor(props: {
+	ref?: Ref<EditorHandle>;
 	document: NoteDocument;
+	readOnly?: boolean;
 	/** Bring up the keyboard, for a note just started. */
 	autoFocus?: boolean;
 	onSave(document: NoteDocument): void;
@@ -34,7 +47,20 @@ export function NoteEditor(props: {
 	}).current;
 	const later = useRef(() => {
 		timer.current ||= window.setTimeout(flush, SAVE_MS);
+		// A board hands over its drawing as the app goes to the background.
+		if (document.hidden) flush();
 	}).current;
+
+	useImperativeHandle(
+		props.ref,
+		() => ({
+			document: () => editor.current?.getBlocks() ?? [],
+			markdown: () => editor.current?.getMarkdown() ?? "",
+			find: () => editor.current?.openFind(),
+			flush,
+		}),
+		[flush],
+	);
 
 	useEffect(() => {
 		// The system may end an app in the background without another word.
@@ -58,6 +84,7 @@ export function NoteEditor(props: {
 				theme={theme}
 				onThemeChange={ignore}
 				settings={{ font, outline: false, width: "narrow", toolbar: false }}
+				readOnly={props.readOnly}
 				header={false}
 				toolbar={false}
 				statusbar={false}
