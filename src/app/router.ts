@@ -10,13 +10,19 @@ export type Route =
 	| { screen: "settings" };
 
 /**
- * Pages lie on a stack, and one sheet or dialog may lie on top. Both are
+ * Pages lie on a stack, and one popover or dialog may lie on top. Both are
  * entries of the browser's history, so every way of going back does the same. The stack is in the entry:
  * it survives the system dropping the page while the app is in the background.
  */
+export interface Overlay {
+	id: number;
+	node: ReactNode;
+	/** Nothing below can be used until it is answered. */
+	modal: boolean;
+}
 interface Place {
 	stack: Route[];
-	overlay: ReactNode;
+	overlay: Overlay | null;
 	/** The last page went by hand; it needs no animation. */
 	dragged: boolean;
 }
@@ -64,14 +70,16 @@ export function goBack() {
 	return true;
 }
 
-/** Show a sheet or dialog, or put another one in place of the open one. */
-export function showOverlay(overlay: ReactNode) {
+let overlays = 0;
+
+/** Open a popover or dialog, or put another one in place of the open one. */
+export function showOverlay(node: ReactNode, { modal = false } = {}) {
 	const now = place.get();
+	if (modal) (document.activeElement as HTMLElement | null)?.blur();
 	if (!now.overlay) {
-		(document.activeElement as HTMLElement | null)?.blur();
 		history.pushState({ stack: now.stack, overlay: true } satisfies Entry, "");
 	}
-	place.set({ ...now, overlay });
+	place.set({ ...now, overlay: { id: overlays++, node, modal } });
 }
 
 /** Close it; `then` runs once it is gone. */

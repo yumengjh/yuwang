@@ -2,6 +2,8 @@ import { createStore } from "./store";
 
 export interface Settings {
 	theme: "auto" | "light" | "dark";
+	/** Off: what floats is solid, for clearer reading and older phones. */
+	glass: boolean;
 	font: "sans" | "serif";
 	textSize: "small" | "medium" | "large";
 	sort: "updated" | "created" | "title";
@@ -10,7 +12,7 @@ export interface Settings {
 }
 
 const KEY = "yuwanglu:settings";
-const defaults: Settings = { theme: "auto", font: "sans", textSize: "medium", sort: "updated", defaultNotebook: null };
+const defaults: Settings = { theme: "auto", glass: true, font: "sans", textSize: "medium", sort: "updated", defaultNotebook: null };
 
 function read(): Settings {
 	try {

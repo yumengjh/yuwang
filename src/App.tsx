@@ -26,19 +26,22 @@ function render(route: Route) {
 
 export function App() {
 	const { status } = useLibrary();
-	const { theme } = useSettings();
+	const { theme, glass } = useSettings();
 	useEffect(() => {
 		document.documentElement.dataset.theme = theme;
 		platform.setTheme(theme);
 	}, [theme]);
 
+	useEffect(() => {
+		document.documentElement.dataset.glass = glass ? "on" : "off";
+	}, [glass]);
+
 	if (status === "loading") return null;
 	if (status === "failed")
 		return (
 			<div className="empty whole">
-				<p>笔记没有读出来</p>
-				<small>内容还在，请再试一次</small>
-				<button type="button" className="text-button" onClick={() => void loadLibrary()}>
+				<p>笔记没有读出来，内容还在，请再试一次</p>
+				<button type="button" className="ui-done" onClick={() => void loadLibrary()}>
 					重试
 				</button>
 			</div>

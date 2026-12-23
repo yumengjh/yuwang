@@ -37,8 +37,8 @@ export async function loadLibrary() {
 		if (!notebooks.length) {
 			const now = Date.now();
 			const first: [string, NotebookColor][] = [
-				["随手记", "orange"],
-				["工作", "blue"],
+				["随手记", "blue"],
+				["工作", "purple"],
 				["生活", "green"],
 			];
 			first.forEach(([name, color], i) => {

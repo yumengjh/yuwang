@@ -1,57 +1,73 @@
-import { type ReactNode, useRef } from "react";
+import type { ReactNode } from "react";
 import { back } from "../app/router";
 import { Icon, type IconName } from "./Icon";
 
-export function IconButton(props: { icon: IconName; label: string; strong?: boolean; disabled?: boolean; onClick(): void }) {
+export function IconButton(props: {
+	icon: IconName;
+	label: string;
+	disabled?: boolean;
+	/** Gets the button, for what opens from it. */
+	onClick(button: HTMLButtonElement): void;
+}) {
 	return (
 		<button
 			type="button"
-			className={`icon-button${props.strong ? " strong" : ""}`}
+			className="ui-btn"
 			aria-label={props.label}
+			title={props.label}
 			disabled={props.disabled}
-			onClick={props.onClick}
+			// Text being written keeps its caret and keyboard.
+			onMouseDown={(e) => e.preventDefault()}
+			onClick={(e) => props.onClick(e.currentTarget)}
 		>
 			<Icon name={props.icon} />
 		</button>
 	);
 }
 
-export function BackButton({ label }: { label: string }) {
+/** What floats over a page: back at the left, and one island at the right. */
+export function Islands({ canGoBack, children }: { canGoBack?: boolean; children?: ReactNode }) {
 	return (
-		<button type="button" className="back-button" aria-label={`返回${label}`} onClick={() => back()}>
-			<Icon name="back" />
-			<span>{label}</span>
-		</button>
+		<div className="ui-layer">
+			<div className="edge" />
+			{canGoBack ? (
+				<div className="ui-glass ui-top-left">
+					<IconButton icon="back" label="返回" onClick={() => back()} />
+				</div>
+			) : null}
+			{children ? <div className="ui-glass ui-top-right">{children}</div> : null}
+		</div>
 	);
 }
 
-/** A page with a large title that shrinks into the bar as the page scrolls. */
+/** The one filled button of a page. */
+export function WriteButton({ onClick }: { onClick(): void }) {
+	return (
+		<div className="ui-layer">
+			<button type="button" className="ui-done write" aria-label="写笔记" title="写笔记" onClick={onClick}>
+				<Icon name="write" size={26} />
+			</button>
+		</div>
+	);
+}
+
+/** A page that scrolls behind its islands. */
 export function Screen(props: {
 	title: string;
-	back?: string;
+	/** A line under the title. */
+	note?: string;
+	canGoBack?: boolean;
 	actions?: ReactNode;
-	/** The bar at the bottom. */
-	footer?: ReactNode;
 	children: ReactNode;
 }) {
-	const root = useRef<HTMLDivElement>(null);
 	return (
-		<div ref={root} className="screen">
-			<header className="bar">
-				<div className="bar-side">{props.back ? <BackButton label={props.back} /> : null}</div>
-				<span className="bar-title" aria-hidden="true">
-					{props.title}
-				</span>
-				<div className="bar-side end">{props.actions}</div>
-			</header>
-			<main
-				className="scroll"
-				onScroll={(e) => root.current?.toggleAttribute("data-scrolled", e.currentTarget.scrollTop > 34)}
-			>
+		<div className="screen">
+			<main className="scroll">
 				<h1>{props.title}</h1>
+				{props.note ? <p className="title-note">{props.note}</p> : null}
 				{props.children}
 			</main>
-			{props.footer ? <footer className="bar bottom">{props.footer}</footer> : null}
+			<Islands canGoBack={props.canGoBack}>{props.actions}</Islands>
 		</div>
 	);
 }

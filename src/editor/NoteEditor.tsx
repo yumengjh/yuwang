@@ -65,6 +65,7 @@ export function NoteEditor(props: {
 				dropImport={false}
 				modes={["wysiwyg"]}
 				touchZoom={false}
+				keyboardPanels="popover"
 				onChange={later}
 				onReady={(api) => {
 					editor.current = api;

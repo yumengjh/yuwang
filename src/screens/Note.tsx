@@ -5,15 +5,23 @@ import { deleteNote, findNote, readDocument, saveNote, useLibrary } from "../dat
 import type { NoteDocument } from "../data/types";
 import { emptyDocument, summarize } from "../editor/document";
 import { NoteEditor } from "../editor/NoteEditor";
-import { Sheet } from "../ui/Overlay";
-import { BackButton, IconButton } from "../ui/Screen";
+import { type Anchor, from, Menu } from "../ui/Overlay";
+import { IconButton, Islands } from "../ui/Screen";
 import { askMoveNote } from "./overlays";
 
 export function NoteScreen({ noteId, notebookId, fresh }: { noteId: string; notebookId: string; fresh?: boolean }) {
 	const { notebooks, notes } = useLibrary();
 	const note = notes.find((each) => each.id === noteId);
 	const [document, setDocument] = useState<NoteDocument | "failed" | null>(() => (fresh && !note ? emptyDocument() : null));
-	const [writing, setWriting] = useState(false);
+	// Setting up the editor takes a moment, in which the page could not start to
+	// move: let it start first.
+	const [moving, setMoving] = useState(false);
+	useEffect(() => {
+		let frame = requestAnimationFrame(() => {
+			frame = requestAnimationFrame(() => setMoving(true));
+		});
+		return () => cancelAnimationFrame(frame);
+	}, []);
 	const removed = useRef(false);
 	const empty = useRef(false);
 
@@ -47,62 +55,50 @@ export function NoteScreen({ noteId, notebookId, fresh }: { noteId: string; note
 		[noteId],
 	);
 
-	const home = notebooks.find((each) => each.id === (note?.notebookId ?? notebookId));
-	const menu = () => {
+	const menu = (anchor: Anchor) => {
 		if (!note) return;
 		showOverlay(
-			<Sheet
-				title={note.title}
-				note={`创建于${longDate(note.createdAt)}`}
-				choices={[
-					{ label: "移到其他本子", icon: "move", stays: true, run: () => askMoveNote(note, notebooks) },
-					{
-						label: "删除笔记",
-						icon: "trash",
-						danger: true,
-						run: () => {
-							removed.current = true;
-							back();
-							void deleteNote(noteId);
+			<Menu
+				anchor={anchor}
+				label="更多"
+				groups={[
+					[{ label: "移到其他本子…", icon: "move", opens: true, run: () => askMoveNote(anchor, note, notebooks) }],
+					[
+						{
+							label: "删除笔记",
+							icon: "trash",
+							danger: true,
+							run: () => {
+								removed.current = true;
+								back();
+								void deleteNote(noteId);
+							},
 						},
-					},
+					],
 				]}
+				foot={
+					<>
+						<span>{notebooks.find((each) => each.id === note.notebookId)?.name}</span>
+						<span>修改于 {longDate(note.updatedAt)}</span>
+						<span>创建于 {longDate(note.createdAt)}</span>
+					</>
+				}
 			/>,
 		);
 	};
 
 	return (
-		<div
-			className="screen note"
-			onFocus={(e) => setWriting(e.target.matches("[contenteditable], textarea, input"))}
-			onBlur={() => setWriting(false)}
-		>
-			<header className="bar">
-				<div className="bar-side">
-					<BackButton label={home?.name ?? "笔记"} />
-				</div>
-				<span className="bar-note">{note ? longDate(note.updatedAt) : "新笔记"}</span>
-				<div className="bar-side end">
-					{writing ? (
-						<IconButton
-							icon="done"
-							label="完成"
-							strong
-							onClick={() => (window.document.activeElement as HTMLElement | null)?.blur()}
-						/>
-					) : null}
-					{/* Last, so that it stays put when a touch ends the writing and "done" goes. */}
-					<IconButton icon="more" label="更多" disabled={!note} onClick={menu} />
-				</div>
-			</header>
+		<div className="screen">
 			{document === "failed" ? (
 				<div className="empty">
-					<p>这篇笔记没有读出来</p>
-					<small>内容还在，返回后再打开试试</small>
+					<p>这篇笔记没有读出来，返回后再打开试试</p>
 				</div>
-			) : document ? (
+			) : document && moving ? (
 				<NoteEditor document={document} autoFocus={fresh && !note} onSave={save} />
 			) : null}
+			<Islands canGoBack>
+				<IconButton icon="more" label="更多" disabled={!note} onClick={(button) => menu(from(button))} />
+			</Islands>
 		</div>
 	);
 }

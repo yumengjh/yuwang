@@ -7,8 +7,6 @@ const name = Capacitor.getPlatform() as Platform["name"];
 const ios: Platform = {
 	name: "ios",
 	edgeSwipeBack: true,
-	loadToolbarSkin: () =>
-		Promise.all([import("../editor/liquid-glass/liquid-glass.css"), import("../editor/liquid-glass/liquid-glass.js")]),
 	setTheme(theme) {
 		const style = { auto: SystemBarsStyle.Default, light: SystemBarsStyle.Light, dark: SystemBarsStyle.Dark }[theme];
 		SystemBars.setStyle({ style }).catch(() => {});

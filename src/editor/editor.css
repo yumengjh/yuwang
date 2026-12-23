@@ -1,20 +1,28 @@
-/* The editor in the app's colors, through the variables it publishes. */
+/*
+ * The editor in the app's look: colors through the variables it publishes, the
+ * keyboard toolbar and menus in the material of docs/float-glass-ui.md.
+ */
 html .folio[data-theme],
 html .folio-layer[data-theme] {
-	--fo-bg: var(--paper);
-	--fo-text: var(--text);
-	--fo-primary: var(--accent);
-	--fo-primary-hover: var(--accent);
-	--fo-accent-soft: var(--accent-soft);
-	--fo-cell-sel: var(--accent-soft);
-	--fo-cell-sel-border: var(--accent-line);
-	/* Of the glass skin; nothing without it. */
-	--lg-halo: var(--accent-soft);
+	--fo-bg: var(--ui-paper);
+	--fo-text: var(--ui-ink);
+	--fo-text-2: var(--ui-soft);
+	--fo-border: var(--ui-line);
+	--fo-hover: var(--ui-fill);
+	--fo-active: var(--ui-press);
+	--fo-danger: var(--ui-danger);
+	--fo-primary: var(--ui-accent);
+	--fo-primary-hover: var(--ui-accent);
+	--fo-accent-soft: var(--ui-tint);
+	--fo-sel: var(--ui-tint);
+	--fo-cell-sel: var(--ui-tint);
+	--fo-cell-sel-border: var(--ui-accent);
 }
 
+/* --------------------------------- page ------------------------------- */
+
 .note-editor {
-	flex: 1;
-	min-height: 0;
+	height: 100%;
 	--note-text: 17px;
 }
 .note-editor[data-text-size="small"] {
@@ -29,8 +37,246 @@ html .folio-layer[data-theme] {
 .note-editor .folio .fo-workspace {
 	font-size: var(--note-text);
 }
+/* Text runs behind the islands, and the caret never stops under them. */
+.note-editor .fo-editor-scroller {
+	scroll-padding-top: calc(72px + var(--top));
+	scrollbar-width: none;
+}
+.note-editor .fo-editor-scroller::-webkit-scrollbar {
+	display: none;
+}
 .note-editor .folio .fo-page {
-	padding-top: 0.75rem;
+	padding-top: calc(72px + var(--top));
+}
+/* The editor ends its text above the toolbar. Here it runs on behind it. */
+.note-editor .folio[style*="--fo-dock"] {
+	padding-bottom: max(0px, calc(var(--fo-dock) - 66px));
+}
+.note-editor .folio[style*="--fo-dock"] .fo-page {
+	padding-bottom: 72px;
+}
+
+/* --------------------------- keyboard toolbar ------------------------- */
+
+/* Three islands: insert, the tools, and putting the keyboard away. They travel
+   with the keyboard, and fade without moving on their own. */
+.folio-layer .fo-dock {
+	--gap: 10px;
+	--under: max(14px, var(--bottom));
+	padding: 0 12px var(--under);
+	border: 0;
+	background: none;
+	color: var(--ui-ink);
+	font: 400 15px / 1.35 var(--ui-font);
+	pointer-events: none;
+	transition: visibility 0.16s;
+}
+.folio-layer .fo-dock[data-keyboard] {
+	--under: var(--gap);
+}
+.folio-layer .fo-dock[data-placed] {
+	transition:
+		transform 0.25s cubic-bezier(0.38, 0.7, 0.125, 1),
+		visibility 0.16s;
+}
+.folio-layer .fo-dock > :not(.fo-dock-popover) {
+	transition: opacity 0.16s;
+}
+.folio-layer .fo-dock:not([data-open]) > * {
+	opacity: 0;
+}
+.folio-layer .fo-dock-bar {
+	gap: 8px;
+}
+.folio-layer :is(.fo-dock-bar > *, .fo-dock-panel, .fo-dock-popover) {
+	border: 0;
+	background: var(--ui-glass);
+	box-shadow:
+		inset 0 0.5px 0 0.5px var(--ui-rim),
+		0 0 0 0.5px var(--ui-edge),
+		var(--ui-shadow);
+	-webkit-backdrop-filter: var(--ui-blur);
+	backdrop-filter: var(--ui-blur);
+}
+.folio-layer .fo-dock[data-open] :is(.fo-dock-bar > *, .fo-dock-panel, .fo-dock-popover, .fo-dock-backdrop) {
+	pointer-events: auto;
+}
+.folio-layer .fo-dock-items {
+	height: 48px;
+	padding: 0 4px;
+	border-radius: 24px;
+}
+.folio-layer .fo-dock .fo-icon-btn {
+	color: var(--ui-ink);
+	transition:
+		background 0.18s,
+		scale 0.4s var(--ui-spring);
+}
+.folio-layer .fo-dock-items .fo-icon-btn {
+	height: 40px;
+	border-radius: 20px;
+}
+.folio-layer .fo-dock-bar > .fo-icon-btn {
+	border: 0;
+	border-radius: 24px;
+}
+.folio-layer .fo-dock svg {
+	stroke-width: 1.7;
+}
+/* Being on is a tint, not a second filled button. */
+.folio-layer .fo-dock .fo-icon-btn.on {
+	background: var(--ui-tint);
+	color: var(--ui-accent);
+}
+/* What opened a panel: gray, with the icon in the accent. */
+.folio-layer .fo-dock .fo-icon-btn[aria-expanded="true"] {
+	background: var(--ui-fill);
+	color: var(--ui-accent);
+}
+.folio-layer .fo-dock-bar > .fo-icon-btn[aria-expanded="true"] {
+	background: linear-gradient(var(--ui-fill), var(--ui-fill)), var(--ui-glass);
+}
+.folio-layer .fo-dock .fo-icon-btn:active:not(:disabled) {
+	scale: 0.9;
+}
+.folio-layer .fo-dock-items .fo-icon-btn:active:not(:disabled, .on) {
+	background: var(--ui-press);
+}
+.folio-layer .fo-dock .fo-icon-btn:disabled {
+	opacity: 0.3;
+}
+
+/* "+" turns into "×" while its panel is open: the same button closes it. */
+.folio-layer .fo-dock-bar > .fo-icon-btn:first-child svg {
+	transition: transform 0.46s var(--ui-glide);
+}
+.folio-layer .fo-dock-bar > .fo-icon-btn[aria-expanded="true"]:first-child svg {
+	transform: rotate(45deg);
+}
+
+/* Panels grow out of their button, like the app's menus. The keyboard and the
+   islands stay where they are. */
+.folio-layer .fo-dock-popover {
+	--edge: 12;
+	width: min(100% - 24px, 372px);
+	max-height: calc(var(--fo-room, 60vh) - var(--top) - 24px);
+	margin-bottom: 12px;
+	border-radius: 26px;
+	scrollbar-width: none;
+	transition:
+		transform 0.2s cubic-bezier(0.4, 0, 0.7, 0.2),
+		opacity 0.16s 0.03s;
+}
+/* These change the text: its line stays in view between them and the top. */
+.folio-layer .fo-dock-popover:not([data-panel="insert"]) {
+	max-height: max(200px, calc(var(--fo-room, 60vh) - var(--top) - 124px));
+}
+.folio-layer .fo-dock-popover[data-open] {
+	transition:
+		transform 0.46s var(--ui-glide),
+		opacity 0.1s;
+}
+.folio-layer .fo-dock-popover::-webkit-scrollbar {
+	display: none;
+}
+.folio-layer .fo-dock-grid {
+	grid-template-columns: repeat(4, 1fr);
+	gap: 14px 0;
+	padding: 18px 10px 16px;
+}
+
+/* On a phone held sideways: in the place of the keyboard and as tall, so the
+   islands above stay put. */
+.folio-layer .fo-dock-panel {
+	height: calc(var(--fo-panel, 300px) + var(--gap) - 8px - var(--under));
+	margin-top: 8px;
+	border-radius: 22px;
+	scrollbar-width: none;
+	animation: fade 0.18s;
+}
+.folio-layer .fo-dock-panel::-webkit-scrollbar {
+	display: none;
+}
+.folio-layer .fo-dock-panel.fit {
+	height: auto;
+}
+.folio-layer .fo-dock :is(.fo-dock-tile, .fo-dock-row, .fo-dock-types button, .fo-dock-chips button) {
+	border-radius: 14px;
+	background: var(--ui-fill);
+}
+.folio-layer .fo-dock-row .fo-icon-btn {
+	border-radius: 11px;
+}
+.folio-layer .fo-dock-tile {
+	transition: scale 0.4s var(--ui-spring);
+}
+.folio-layer .fo-dock-grid button:active .fo-dock-tile {
+	background: var(--ui-press);
+	scale: 0.88;
+}
+.folio-layer .fo-dock :is(.fo-dock-types, .fo-dock-chips) button {
+	transition:
+		background 0.18s,
+		scale 0.4s var(--ui-spring);
+}
+.folio-layer .fo-dock :is(.fo-dock-types, .fo-dock-chips) button.on {
+	background: var(--ui-tint);
+	color: var(--ui-accent);
+}
+.folio-layer .fo-dock :is(.fo-dock-types, .fo-dock-chips) button:active {
+	scale: 0.95;
+}
+.folio-layer .fo-dock-colors button.on i {
+	box-shadow:
+		0 0 0 1.5px var(--ui-solid),
+		0 0 0 3.5px var(--ui-accent);
+}
+
+/* ---------------------------- editor's menus -------------------------- */
+
+.fo-floating.fo-floating {
+	border: 0;
+	border-radius: 22px;
+	background: var(--ui-glass);
+	box-shadow:
+		inset 0 0.5px 0 0.5px var(--ui-rim),
+		0 0 0 0.5px var(--ui-edge),
+		var(--ui-shadow);
+	-webkit-backdrop-filter: var(--ui-blur);
+	backdrop-filter: var(--ui-blur);
+	font-family: var(--ui-font);
+	animation: fade 0.18s;
+}
+.fo-floating.fo-menu {
+	padding: 6px;
+	scrollbar-width: none;
+}
+.fo-floating .fo-menu-item {
+	min-height: 44px;
+	padding: 0 12px;
+	border-radius: 13px;
+	font-size: 15px;
+}
+.fo-floating .fo-menu-icon {
+	border: 0;
+	background: none;
+	color: var(--ui-ink);
+}
+.fo-floating .fo-menu-item.danger .fo-menu-icon {
+	color: inherit;
+}
+.fo-floating .fo-menu-sep {
+	margin: 6px 12px;
+}
+.fo-floating:is(.fo-inline-toolbar, .fo-image-toolbar) {
+	padding: 3px;
+	border-radius: 23px;
+}
+.fo-floating:is(.fo-inline-toolbar, .fo-image-toolbar) .fo-icon-btn {
+	min-width: 40px;
+	height: 38px;
+	border-radius: 19px;
+	color: var(--ui-ink);
 }
 
 /* The editor's sizes for a phone and for headings need Chrome 105. Android

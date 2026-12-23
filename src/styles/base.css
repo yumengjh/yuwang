@@ -1,87 +1,105 @@
-/* ------------------------------- colors ------------------------------- */
+/*
+ * docs/float-glass-ui.md, for this app. Values are the document's; what is
+ * different: --ui-solid, --ui-veil, --ui-tint and --ui-glide are added, and pages have no dots behind them, as they are read.
+ */
+
+/* ------------------------------- tokens ------------------------------- */
 
 :root {
 	color-scheme: light;
-	--back: #f4f2ee;
-	--paper: #fffefc;
-	--card: #fff;
-	--text: #1f1c19;
-	--text-2: #6d6760;
-	--text-3: #a59e95;
-	--line: rgb(60 45 30 / 0.12);
-	--press: rgb(60 45 30 / 0.07);
-	--fill: rgb(60 45 30 / 0.07);
-	--accent: #dd5419;
-	--accent-soft: rgb(221 84 25 / 0.14);
-	--accent-line: rgb(221 84 25 / 0.5);
-	--accent-press: #b7430f;
-	--on-accent: #fff;
-	--danger: #d9342b;
-	--orange: #ef6c2f;
-	--yellow: #dfa000;
-	--green: #3f9d57;
-	--teal: #1f9a99;
-	--blue: #3079d8;
-	--purple: #8659cf;
-	--pink: #d9558b;
-	--gray: #8b857d;
-	--shadow: 0 1px 2px rgb(60 45 30 / 0.05);
-	--radius: 16px;
-	--side: 16px;
+	--ui-paper: #fbfbfd;
+	--ui-ink: #1c1c1e;
+	--ui-soft: #6c6c70;
+	--ui-accent: #007aff;
+	--ui-danger: #ff3b30;
+	--ui-glass: rgb(255 255 255 / 0.76);
+	--ui-solid: #fff;
+	--ui-rim: rgb(255 255 255 / 0.9);
+	--ui-edge: rgb(0 0 0 / 0.07);
+	--ui-fill: rgb(118 118 128 / 0.13);
+	--ui-press: rgb(118 118 128 / 0.2);
+	--ui-raised: #fff;
+	--ui-line: rgb(60 60 67 / 0.16);
+	--ui-veil: rgb(0 0 0 / 0.2);
+	--ui-tint: rgb(0 122 255 / 0.13);
+	--ui-shadow: 0 8px 30px rgb(20 25 45 / 0.13), 0 1px 4px rgb(20 25 45 / 0.07);
+	--ui-blur: blur(22px) saturate(1.8);
+	/* Not linear(): WebKit plays that on the page's own thread, at 60 frames at
+	   most. A bezier is handed to the system, which can do 120. */
+	--ui-spring: cubic-bezier(0.34, 1.36, 0.5, 1);
+	/* For what travels far: the same spring would swing out too widely. */
+	--ui-glide: cubic-bezier(0.34, 1.2, 0.42, 1);
+	--ui-push: cubic-bezier(0.32, 0.72, 0, 1);
+	--ui-font:
+		-apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Helvetica Neue", "Segoe UI",
+		"Microsoft YaHei", "Noto Sans SC", sans-serif;
+	--card: linear-gradient(var(--ui-fill), var(--ui-fill)), var(--ui-paper);
+	/* Android's come from Capacitor, iOS's from the browser. */
 	--top: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
 	--bottom: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
-	--slide: 380ms cubic-bezier(0.32, 0.72, 0, 1);
 }
 :root[data-theme="dark"] {
 	color-scheme: dark;
-	--back: #131211;
-	--paper: #191817;
-	--card: #242220;
-	--text: #f1eee9;
-	--text-2: #aaa39a;
-	--text-3: #777069;
-	--line: rgb(255 240 220 / 0.12);
-	--press: rgb(255 240 220 / 0.08);
-	--fill: rgb(255 240 220 / 0.09);
-	--accent: #ff8b57;
-	--accent-soft: rgb(255 139 87 / 0.16);
-	--accent-line: rgb(255 139 87 / 0.5);
-	--accent-press: #ffa57c;
-	--on-accent: #2a1206;
-	--danger: #ff6b60;
-	--shadow: none;
+	--ui-paper: #1c1c1e;
+	--ui-ink: #fff;
+	--ui-soft: #a1a1a8;
+	--ui-accent: #0a84ff;
+	--ui-danger: #ff453a;
+	--ui-glass: rgb(50 50 54 / 0.76);
+	--ui-solid: #323236;
+	--ui-rim: rgb(255 255 255 / 0.13);
+	--ui-edge: rgb(0 0 0 / 0.4);
+	--ui-fill: rgb(118 118 128 / 0.28);
+	--ui-press: rgb(118 118 128 / 0.42);
+	--ui-raised: #6a6a70;
+	--ui-line: rgb(235 235 245 / 0.16);
+	--ui-veil: rgb(0 0 0 / 0.42);
+	--ui-tint: rgb(10 132 255 / 0.26);
+	--ui-shadow: 0 8px 30px rgb(0 0 0 / 0.42), 0 1px 4px rgb(0 0 0 / 0.3);
 }
 @media (prefers-color-scheme: dark) {
 	:root[data-theme="auto"] {
 		color-scheme: dark;
-		--back: #131211;
-		--paper: #191817;
-		--card: #242220;
-		--text: #f1eee9;
-		--text-2: #aaa39a;
-		--text-3: #777069;
-		--line: rgb(255 240 220 / 0.12);
-		--press: rgb(255 240 220 / 0.08);
-		--fill: rgb(255 240 220 / 0.09);
-		--accent: #ff8b57;
-		--accent-soft: rgb(255 139 87 / 0.16);
-		--accent-line: rgb(255 139 87 / 0.5);
-		--accent-press: #ffa57c;
-		--on-accent: #2a1206;
-		--danger: #ff6b60;
-		--shadow: none;
+		--ui-paper: #1c1c1e;
+		--ui-ink: #fff;
+		--ui-soft: #a1a1a8;
+		--ui-accent: #0a84ff;
+		--ui-danger: #ff453a;
+		--ui-glass: rgb(50 50 54 / 0.76);
+		--ui-solid: #323236;
+		--ui-rim: rgb(255 255 255 / 0.13);
+		--ui-edge: rgb(0 0 0 / 0.4);
+		--ui-fill: rgb(118 118 128 / 0.28);
+		--ui-press: rgb(118 118 128 / 0.42);
+		--ui-raised: #6a6a70;
+		--ui-line: rgb(235 235 245 / 0.16);
+		--ui-veil: rgb(0 0 0 / 0.42);
+		--ui-tint: rgb(10 132 255 / 0.26);
+		--ui-shadow: 0 8px 30px rgb(0 0 0 / 0.42), 0 1px 4px rgb(0 0 0 / 0.3);
 	}
 }
-[data-color="orange"] { --color: var(--orange); }
-[data-color="yellow"] { --color: var(--yellow); }
-[data-color="green"] { --color: var(--green); }
-[data-color="teal"] { --color: var(--teal); }
-[data-color="blue"] { --color: var(--blue); }
-[data-color="purple"] { --color: var(--purple); }
-[data-color="pink"] { --color: var(--pink); }
-[data-color="gray"] { --color: var(--gray); }
+/* The setting "毛玻璃: 关闭", and the system's "reduce transparency". */
+:root[data-glass="off"] {
+	--ui-glass: var(--ui-solid);
+	--ui-blur: none;
+}
+@media (prefers-reduced-transparency: reduce) {
+	:root[data-theme] {
+		--ui-glass: var(--ui-solid);
+		--ui-blur: none;
+	}
+}
+/* Notebooks are content: they may have a color. */
+[data-color="orange"] { --ui-color: #ff9500; }
+[data-color="yellow"] { --ui-color: #ffcc00; }
+[data-color="green"] { --ui-color: #34c759; }
+[data-color="teal"] { --ui-color: #00c7be; }
+[data-color="blue"] { --ui-color: #007aff; }
+[data-color="purple"] { --ui-color: #af52de; }
+[data-color="pink"] { --ui-color: #ff2d55; }
+[data-color="gray"] { --ui-color: #8e8e93; }
 
-/* -------------------------------- page -------------------------------- */
+/* --------------------------------- base ------------------------------- */
 
 * {
 	box-sizing: border-box;
@@ -96,64 +114,445 @@ body,
 	overscroll-behavior: none;
 }
 body {
-	background: var(--back);
-	color: var(--text);
-	font: 17px / 1.4 system-ui, -apple-system, "PingFang SC", "Noto Sans CJK SC", sans-serif;
+	background: var(--ui-paper);
+	color: var(--ui-ink);
+	font: 400 15px / 1.35 var(--ui-font);
+	-webkit-font-smoothing: antialiased;
 	-webkit-text-size-adjust: 100%;
 }
-button {
+/* Weak on purpose: any class wins over it. */
+:where(#root) button {
 	margin: 0;
 	padding: 0;
 	border: 0;
 	background: none;
 	color: inherit;
 	font: inherit;
-	text-align: inherit;
 	touch-action: manipulation;
-	user-select: none;
-	-webkit-user-select: none;
 	-webkit-touch-callout: none;
+	-webkit-user-select: none;
+	user-select: none;
 }
-button:focus-visible {
-	outline: 2px solid var(--accent);
-	outline-offset: 2px;
+#root button:disabled {
+	opacity: 0.3;
 }
-input {
-	font: inherit;
+#root :is(button, input):focus-visible {
+	outline: 2.5px solid var(--ui-accent);
+	outline-offset: 1px;
+}
+#root .row:focus-visible {
+	outline-offset: -3px;
 }
 
-/* -------------------------------- stack ------------------------------- */
+/* ------------------------------ components ---------------------------- */
+
+.ui-glass {
+	border-radius: 26px;
+	background: var(--ui-glass);
+	box-shadow:
+		inset 0 0.5px 0 0.5px var(--ui-rim),
+		0 0 0 0.5px var(--ui-edge),
+		var(--ui-shadow);
+	-webkit-backdrop-filter: var(--ui-blur);
+	backdrop-filter: var(--ui-blur);
+}
+.ui-layer {
+	position: absolute;
+	z-index: 2;
+	inset: 0;
+	overflow: hidden;
+	pointer-events: none;
+}
+.ui-layer > :not(.edge) {
+	pointer-events: auto;
+}
+/* The clock stays readable over what scrolls behind it. */
+.edge {
+	height: calc(var(--top) + 8px);
+	background: linear-gradient(var(--ui-paper) 40%, transparent);
+}
+#root .ui-btn {
+	display: grid;
+	place-items: center;
+	width: 44px;
+	height: 44px;
+	border-radius: 22px;
+	transition:
+		background 0.18s,
+		scale 0.4s var(--ui-spring);
+}
+@media (hover: hover) {
+	#root .ui-btn:hover:not(:disabled) {
+		background: var(--ui-fill);
+	}
+}
+#root .ui-btn[aria-expanded="true"] {
+	background: var(--ui-fill);
+	color: var(--ui-accent);
+}
+#root .ui-btn:active:not(:disabled) {
+	background: var(--ui-press);
+	scale: 0.9;
+}
+#root .ui-done {
+	min-height: 44px;
+	padding: 0 19px;
+	border-radius: 22px;
+	background: var(--ui-accent);
+	box-shadow: var(--ui-shadow);
+	color: #fff;
+	font-weight: 600;
+	font-size: 16px;
+	transition:
+		filter 0.18s,
+		scale 0.4s var(--ui-spring);
+}
+#root .ui-done:active {
+	filter: brightness(0.9);
+	scale: 0.95;
+}
+#root .write {
+	position: absolute;
+	right: 18px;
+	bottom: calc(14px + var(--bottom));
+	display: grid;
+	place-items: center;
+	width: 58px;
+	height: 58px;
+	padding: 0;
+	border-radius: 29px;
+}
+.ui-top-left,
+.ui-top-right {
+	position: absolute;
+	top: calc(12px + var(--top));
+	display: flex;
+}
+.ui-top-left {
+	left: 12px;
+}
+.ui-top-right {
+	right: 12px;
+}
+#root .ui-danger,
+.ui-danger {
+	color: var(--ui-danger);
+}
+
+.ui-segments {
+	flex: none;
+	display: flex;
+	padding: 2px;
+	border-radius: 11px;
+	background: var(--ui-fill);
+}
+#root .ui-segment {
+	flex: 1;
+	min-width: 48px;
+	height: 32px;
+	padding: 0 9px;
+	border-radius: 9px;
+	font-size: 13px;
+	white-space: nowrap;
+	transition: background 0.2s;
+}
+#root .ui-segment[aria-pressed="true"] {
+	background: var(--ui-raised);
+	box-shadow: 0 2px 7px rgb(0 0 0 / 0.13);
+}
+
+.ui-popover {
+	position: absolute;
+	max-width: calc(100% - 16px);
+	max-height: calc(100% - 16px);
+	overflow: auto;
+	overscroll-behavior: contain;
+	border-radius: 22px;
+	scrollbar-width: none;
+	/* Out of its button and back; turned around half way, from where it is. */
+	transform: scale(var(--from, 0.2));
+	opacity: 0;
+	transition:
+		transform 0.2s cubic-bezier(0.4, 0, 0.7, 0.2),
+		opacity 0.16s 0.03s;
+}
+.ui-popover[data-open] {
+	transform: none;
+	opacity: 1;
+	transition:
+		transform 0.46s var(--ui-glide),
+		opacity 0.1s;
+}
+@keyframes grow {
+	from {
+		transform: scale(0.8);
+	}
+}
+@keyframes fade {
+	from {
+		opacity: 0;
+	}
+}
+.ui-menu {
+	width: 238px;
+	padding: 6px 0;
+}
+.ui-menu hr {
+	height: 1px;
+	margin: 6px 18px;
+	border: 0;
+	background: var(--ui-line);
+}
+.ui-menu-head {
+	padding: 4px 10px;
+}
+.ui-menu-foot {
+	display: grid;
+	gap: 2px;
+	padding: 2px 18px 6px;
+	color: var(--ui-soft);
+	font-size: 13px;
+	font-variant-numeric: tabular-nums;
+}
+#root .ui-item {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	width: calc(100% - 12px);
+	min-height: 44px;
+	margin: 0 6px;
+	padding: 0 12px;
+	border-radius: 13px;
+	text-align: start;
+}
+.ui-item span {
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.ui-item svg {
+	flex: none;
+}
+@media (hover: hover) {
+	#root .ui-item:hover:not(:disabled) {
+		background: var(--ui-fill);
+	}
+}
+#root .ui-item:is(:active:not(:disabled), :focus-visible) {
+	background: var(--ui-press);
+}
+
+.ui-panel {
+	display: grid;
+	gap: 12px;
+	padding: 14px;
+}
+.ui-panel p {
+	margin: 0;
+	font-size: 14px;
+}
+.ui-panel .name {
+	display: flex;
+	gap: 6px;
+}
+.ui-panel input {
+	flex: 1;
+	min-width: 0;
+	height: 44px;
+	padding: 0 14px;
+	border: 0;
+	border-radius: 11px;
+	background: var(--ui-fill);
+	color: inherit;
+	/* Smaller, and iOS would zoom in. */
+	font: 400 16px / 1.35 var(--ui-font);
+	caret-color: var(--ui-accent);
+}
+.ui-panel input::placeholder {
+	color: var(--ui-soft);
+}
+.ui-swatches {
+	display: grid;
+	grid-template-columns: repeat(8, 28px);
+	gap: 10px;
+	justify-content: center;
+}
+#root .ui-swatch {
+	position: relative;
+	height: 28px;
+	border-radius: 50%;
+	background: var(--ui-color);
+	box-shadow: inset 0 0 0 0.5px rgb(0 0 0 / 0.22);
+	transition: scale 0.35s var(--ui-spring);
+}
+/* A finger needs more than the circle. */
+.ui-swatch::before {
+	position: absolute;
+	inset: -8px -5px;
+	content: "";
+}
+#root .ui-swatch:active {
+	scale: 0.86;
+}
+.ui-swatch[aria-pressed="true"]::after {
+	position: absolute;
+	inset: -3.5px;
+	border: 2px solid var(--ui-accent);
+	border-radius: 50%;
+	content: "";
+}
+
+.overlay {
+	position: fixed;
+	z-index: 2000;
+	inset: 0;
+}
+.backdrop {
+	position: absolute;
+	inset: 0;
+}
+.overlay-place {
+	display: grid;
+	place-items: center;
+	height: 100%;
+	pointer-events: none;
+}
+.overlay-place > * {
+	pointer-events: auto;
+}
+.overlay[data-modal] .backdrop {
+	background: var(--ui-veil);
+	animation: fade 0.18s;
+	transition: opacity 0.16s;
+}
+.overlay[data-closing] .backdrop {
+	opacity: 0;
+}
+.overlay[data-closing] .confirm {
+	transform: scale(0.92);
+	opacity: 0;
+	transition:
+		transform 0.16s,
+		opacity 0.16s;
+}
+.confirm {
+	display: grid;
+	gap: 6px;
+	width: min(calc(100% - 48px), 300px);
+	padding: 20px 14px 14px;
+	border-radius: 22px;
+	text-align: center;
+	animation:
+		grow 0.38s var(--ui-spring),
+		fade 0.18s;
+}
+.confirm strong {
+	font-size: 16px;
+	font-weight: 600;
+	overflow-wrap: anywhere;
+}
+.confirm p {
+	margin: 0 0 10px;
+	color: var(--ui-soft);
+	font-size: 14px;
+}
+.confirm div {
+	display: flex;
+	gap: 8px;
+}
+#root .confirm button {
+	flex: 1;
+	height: 44px;
+	border-radius: 22px;
+	background: var(--ui-fill);
+	font-size: 16px;
+	transition:
+		background 0.18s,
+		scale 0.4s var(--ui-spring);
+}
+#root .confirm button:active {
+	background: var(--ui-press);
+	scale: 0.95;
+}
+
+.toast-place {
+	position: fixed;
+	z-index: 1500;
+	inset: calc(70px + var(--top)) 16px auto;
+	display: flex;
+	justify-content: center;
+	pointer-events: none;
+}
+/* Dark in both themes. */
+.ui-toast {
+	display: flex;
+	align-items: center;
+	min-height: 40px;
+	padding: 0 18px;
+	border-radius: 20px;
+	background: rgb(44 44 46 / 0.92);
+	color: #fff;
+	font-size: 14px;
+	transform: translateY(-12px);
+	opacity: 0;
+	transition:
+		opacity 0.2s,
+		transform 0.45s var(--ui-spring);
+}
+.ui-toast[data-open="true"] {
+	transform: none;
+	opacity: 1;
+	pointer-events: auto;
+}
+#root .ui-toast button {
+	position: relative;
+	height: 40px;
+	margin: 0 -18px 0 4px;
+	padding: 0 18px;
+	font-weight: 600;
+}
+
+/* -------------------------------- pages ------------------------------- */
 
 .stack {
 	position: relative;
 	height: 100%;
-	overflow: hidden;
+	/* Not "hidden": a caret in a page on its way in would scroll it. */
+	overflow: clip;
 }
 .page {
 	position: absolute;
 	inset: 0;
-	background: var(--back);
-	transition: transform var(--slide), visibility 0s;
+	overflow: hidden;
+	background: var(--ui-paper);
 }
+/* Out of sight once the page above covers it. */
 .page[data-place="under"] {
-	transform: translateX(-28%);
 	visibility: hidden;
-	/* Out of sight once the next page covers it. */
-	transition: transform var(--slide), visibility 0s 400ms;
+	transform: translateX(-28%);
+	transition:
+		transform 0.38s var(--ui-push),
+		visibility 0s 0.38s;
+}
+.page[data-place="top"] {
+	transition: transform 0.34s var(--ui-push);
 }
 [data-dragging] .page {
 	visibility: visible;
 }
-[data-dragging] .page[data-place="top"],
-.page[data-entering][data-place="top"],
-.page[data-place="leaving"] {
-	box-shadow: 0 0 30px rgb(0 0 0 / 0.14);
+/* One level deeper comes from the right, over the page before it: the way the
+   finger pushes it back. */
+.page:is([data-entering], [data-place="leaving"]),
+[data-dragging] .page[data-place="top"] {
+	box-shadow: 0 0 0 0.5px var(--ui-edge), var(--ui-shadow);
 }
 .page[data-entering] {
-	animation: page-in var(--slide);
+	animation: page-in 0.38s var(--ui-push);
 }
 .page[data-place="leaving"] {
-	animation: page-out var(--slide) forwards;
+	animation: page-out 0.34s var(--ui-push) forwards;
 }
 @keyframes page-in {
 	from {
@@ -165,165 +564,68 @@ input {
 		transform: translateX(100%);
 	}
 }
-
-/* ------------------------------- screen ------------------------------- */
-
 .screen {
-	display: flex;
-	flex-direction: column;
+	position: relative;
 	height: 100%;
 }
-.screen.note {
-	background: var(--paper);
-}
-.bar {
-	position: relative;
-	z-index: 2;
-	flex: none;
-	display: flex;
-	align-items: center;
-	gap: 8px;
-	min-height: calc(52px + var(--top));
-	padding: var(--top) 8px 0;
-}
-.bar-side {
-	flex: 1;
-	display: flex;
-	min-width: 0;
-}
-.bar-side.end {
-	justify-content: flex-end;
-	gap: 4px;
-}
-.bar-title {
-	max-width: 50%;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-	font-weight: 600;
-	opacity: 0;
-	transform: translateY(6px);
-	transition: opacity 0.2s, transform 0.2s;
-}
-[data-scrolled] .bar-title {
-	opacity: 1;
-	transform: none;
-}
-.bar::after {
-	content: "";
-	position: absolute;
-	inset: auto 0 0;
-	height: 0.5px;
-	background: var(--line);
-	opacity: 0;
-	transition: opacity 0.2s;
-}
-[data-scrolled] .bar::after {
-	opacity: 1;
-}
-.bar-note {
-	flex: none;
-	color: var(--text-3);
-	font-size: 13px;
-	font-variant-numeric: tabular-nums;
-}
-.bar.bottom {
-	justify-content: space-between;
-	min-height: 0;
-	padding: 6px var(--side) calc(6px + var(--bottom));
-}
-.bar.bottom::after {
-	inset: 0 0 auto;
-	opacity: 1;
-}
-.bar-count {
-	flex: 1;
-	padding-left: 4px;
-	color: var(--text-2);
-	font-size: 14px;
-}
-.icon-button,
-.back-button {
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	height: 44px;
-	border-radius: 22px;
-	color: var(--accent);
-	transition: background 0.15s, transform 0.15s;
-}
-.icon-button {
-	flex: none;
-	width: 44px;
-}
-.icon-button:disabled {
-	color: var(--text-3);
-}
-.icon-button.strong {
-	background: var(--accent);
-	color: var(--on-accent);
-}
-.back-button {
-	min-width: 44px;
-	max-width: 100%;
-	padding: 0 10px 0 6px;
-}
-.back-button span {
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-}
-.back-button svg {
-	flex: none;
-}
-.icon-button:active,
-.back-button:active {
-	background: var(--press);
-}
-.icon-button.strong:active {
-	background: var(--accent-press);
-}
 .scroll {
-	flex: 1;
-	min-height: 0;
-	padding: 0 var(--side) 32px;
+	height: 100%;
+	padding: calc(68px + var(--top)) 16px calc(96px + var(--bottom));
 	overflow-y: auto;
 	overscroll-behavior-y: contain;
+	scrollbar-width: none;
+}
+.scroll::-webkit-scrollbar,
+.ui-popover::-webkit-scrollbar {
+	display: none;
 }
 .scroll > * {
-	max-width: 680px;
+	max-width: 640px;
 	margin-inline: auto;
 }
 h1 {
-	margin: 4px 0 18px;
-	padding: 0 4px;
-	font-size: 34px;
+	margin-block: 0 16px;
+	padding: 0 6px;
+	font-size: 32px;
 	line-height: 1.2;
 	font-weight: 700;
-	letter-spacing: 0.01em;
 	overflow-wrap: anywhere;
 }
+.title-note {
+	margin-block: -12px 16px;
+	padding: 0 6px;
+	color: var(--ui-soft);
+	font-size: 14px;
+	font-variant-numeric: tabular-nums;
+}
 h2 {
-	margin: 26px 0 8px;
-	padding: 0 4px;
-	font-size: 15px;
-	font-weight: 600;
-	color: var(--text-2);
+	margin: 24px 0 8px;
+	padding: 0 6px;
+	color: var(--ui-soft);
+	font-size: 14px;
+	font-weight: 400;
+}
+.heading {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	margin-block: 14px 0;
+}
+.heading h2 {
+	margin: 0;
 }
 .hint {
-	margin: 8px 0 0;
-	padding: 0 4px;
-	color: var(--text-2);
+	margin-block: 8px 0;
+	padding: 0 6px;
+	color: var(--ui-soft);
 	font-size: 13px;
 }
 
-/* -------------------------------- rows -------------------------------- */
-
+/* Lists are solid: glass is for what floats. */
 .card {
 	overflow: hidden;
-	border-radius: var(--radius);
+	border-radius: 14px;
 	background: var(--card);
-	box-shadow: var(--shadow);
 }
 .row {
 	position: relative;
@@ -331,17 +633,27 @@ h2 {
 	align-items: center;
 	gap: 12px;
 	width: 100%;
-	min-height: 54px;
-	padding: 9px 14px;
+	min-height: 50px;
+	padding: 8px 14px;
+	text-align: start;
+}
+.card button.row {
 	background: var(--card);
 }
-button.row:active {
-	background: linear-gradient(var(--press), var(--press)), var(--card);
+.card button.row:active {
+	background: linear-gradient(var(--ui-press), var(--ui-press)), var(--card);
 }
 .row > svg:last-child {
 	flex: none;
-	margin-left: -6px;
-	color: var(--text-3);
+	margin: 0 -4px 0 -6px;
+	color: var(--ui-soft);
+	opacity: 0.6;
+}
+.row-icon {
+	flex: none;
+	display: grid;
+	place-items: center;
+	width: 24px;
 }
 .row-label {
 	flex: 1;
@@ -349,72 +661,74 @@ button.row:active {
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
+	font-size: 16px;
 }
 .row-value {
-	color: var(--text-2);
+	color: var(--ui-soft);
 	font-variant-numeric: tabular-nums;
 }
-.row-check {
-	display: flex;
-	color: var(--accent);
-}
-.row.danger {
-	color: var(--danger);
-}
+/* Between rows, from where the text begins. */
 .card > * + *::before {
-	content: "";
 	position: absolute;
 	z-index: 1;
-	inset: 0 0 auto 14px;
+	inset: 0 0 auto var(--indent, 14px);
 	height: 0.5px;
-	background: var(--line);
-}
-.tile {
-	flex: none;
-	display: grid;
-	place-items: center;
-	width: 34px;
-	height: 34px;
-	position: relative;
-	color: var(--color);
-}
-.tile::before {
+	background: var(--ui-line);
 	content: "";
-	position: absolute;
-	inset: 0;
-	border-radius: 10px;
-	background: currentColor;
-	opacity: 0.16;
 }
-.dot {
+.card.with-icons {
+	--indent: 50px;
+}
+/* A notebook, seen from the front. */
+.cover {
+	position: relative;
 	flex: none;
-	width: 10px;
-	height: 10px;
-	border-radius: 50%;
-	background: var(--color);
+	display: block;
+	width: 20px;
+	height: 26px;
+	border-radius: 4px 6px 6px 4px;
+	background: var(--ui-color);
+	box-shadow: inset 0 0 0 0.5px rgb(0 0 0 / 0.14);
+}
+.cover::before {
+	position: absolute;
+	inset: 0 auto 0 4px;
+	width: 1.5px;
+	background: rgb(255 255 255 / 0.6);
+	content: "";
+}
+.cover.small {
+	width: 11px;
+	height: 14px;
+	border-radius: 2px 4px 4px 2px;
+}
+.cover.small::before {
+	left: 2px;
+	width: 1px;
 }
 .note-row {
 	flex: 1;
 	display: grid;
 	gap: 2px;
 	min-width: 0;
+	padding: 2px 0;
 }
 .note-row strong {
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
+	font-size: 16px;
 	font-weight: 600;
 }
 .note-line {
 	display: flex;
 	gap: 8px;
-	min-width: 0;
-	color: var(--text-2);
-	font-size: 15px;
+	color: var(--ui-soft);
+	font-size: 14px;
 }
 .note-line time {
 	flex: none;
-	color: var(--text);
+	color: var(--ui-ink);
 	font-variant-numeric: tabular-nums;
 }
 .note-line span {
@@ -426,24 +740,19 @@ button.row:active {
 	display: flex;
 	align-items: center;
 	gap: 6px;
-	color: var(--text-2);
+	color: var(--ui-soft);
 	font-size: 13px;
 }
-.note-home .dot {
-	width: 8px;
-	height: 8px;
-}
-
-/* ----- pushed to the left, a row shows its actions ----- */
 
 .swipe {
 	position: relative;
 	overflow: hidden;
-	background: var(--card);
 }
 .swipe > .row {
 	transform: translateX(var(--slide-by, 0));
-	transition: transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
+	transition:
+		transform 0.38s var(--ui-spring),
+		background 0.18s;
 	touch-action: pan-y;
 }
 .swipe[data-sliding] > .row {
@@ -451,61 +760,33 @@ button.row:active {
 }
 .swipe-actions {
 	position: absolute;
-	inset: 0 0 0 auto;
+	inset: 6px 6px 6px auto;
 	display: flex;
+	gap: 6px;
 	visibility: hidden;
 }
 .swipe:is([data-open], [data-sliding]) .swipe-actions {
 	visibility: visible;
 }
-.swipe-actions button {
+#root .swipe-actions button {
 	display: grid;
 	place-content: center;
 	justify-items: center;
-	gap: 2px;
-	width: 76px;
-	background: var(--gray);
+	width: 59px;
+	border-radius: 13px;
+	background: var(--ui-press);
+	font-size: 12px;
+}
+#root .swipe-actions .danger {
+	background: var(--ui-danger);
 	color: #fff;
-	font-size: 13px;
-}
-.swipe-actions .danger {
-	background: var(--danger);
 }
 
-/* ------------------------------ settings ------------------------------ */
-
-.segments {
-	flex: none;
-	display: flex;
-	padding: 2px;
-	border-radius: 10px;
-	background: var(--fill);
-}
-.segments button {
-	min-width: 52px;
-	height: 34px;
-	padding: 0 10px;
-	border-radius: 8px;
-	font-size: 15px;
-	text-align: center;
-	transition: background 0.15s;
-}
-.segments [aria-checked="true"] {
-	background: var(--card);
-	box-shadow: 0 1px 4px rgb(0 0 0 / 0.14);
-	font-weight: 600;
-}
-:root[data-theme="dark"] .segments [aria-checked="true"] {
-	background: rgb(255 240 220 / 0.2);
-}
-.sample {
-	margin: 12px 0 0;
-	padding: 0 4px;
-	font-size: 17px;
-	color: var(--text-2);
-}
 .sample[data-text-size="small"] {
 	font-size: 16px;
+}
+.sample[data-text-size="medium"] {
+	font-size: 17px;
 }
 .sample[data-text-size="large"] {
 	font-size: 20px;
@@ -513,250 +794,29 @@ button.row:active {
 .sample[data-font="serif"] {
 	font-family: "Songti SC", "Noto Serif CJK SC", serif;
 }
-
-/* -------------------------------- empty ------------------------------- */
-
 .empty {
 	display: grid;
 	justify-items: center;
-	gap: 4px;
+	gap: 14px;
 	padding: 18vh 24px 0;
-	color: var(--text-2);
+	color: var(--ui-soft);
 	text-align: center;
 }
 .empty.whole {
-	padding-top: 34vh;
+	padding-top: 38vh;
 }
 .empty img {
-	width: 96px;
-	margin-bottom: 8px;
-	opacity: 0.85;
+	width: 88px;
 }
 .empty p {
 	margin: 0;
-	color: var(--text);
-	font-weight: 600;
-}
-.empty small {
-	font-size: 15px;
-}
-.text-button {
-	min-height: 44px;
-	padding: 0 20px;
-	color: var(--accent);
-	font-weight: 600;
-}
-
-/* -------------------------- sheets and dialogs ------------------------ */
-
-.overlay {
-	position: fixed;
-	z-index: 2000;
-	inset: 0;
-	display: grid;
-}
-.overlay > * {
-	grid-area: 1 / 1;
-}
-.backdrop {
-	background: rgb(0 0 0 / 0.32);
-	animation: fade 0.2s;
-}
-.sheet {
-	align-self: end;
-	justify-self: center;
-	width: min(100%, 480px);
-	max-height: 80%;
-	padding: 18px var(--side) calc(12px + var(--bottom));
-	overflow-y: auto;
-	border-radius: 24px 24px 0 0;
-	background: var(--back);
-	animation: sheet-in 0.32s cubic-bezier(0.2, 0.9, 0.25, 1);
-}
-.sheet-head {
-	display: grid;
-	gap: 2px;
-	padding: 0 4px 14px;
-}
-.sheet-head strong {
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-}
-.sheet-head small {
-	color: var(--text-2);
-	font-size: 13px;
-}
-.sheet .row {
-	position: relative;
-}
-.sheet-cancel {
-	width: 100%;
-	min-height: 50px;
-	margin-top: 10px;
-	border-radius: var(--radius);
-	background: var(--card);
-	text-align: center;
-	font-weight: 600;
-}
-.sheet-cancel:active {
-	background: linear-gradient(var(--press), var(--press)), var(--card);
-}
-.dialog {
-	place-self: center;
-	display: grid;
-	gap: 12px;
-	width: min(calc(100% - 48px), 340px);
-	padding: 22px 20px 16px;
-	border-radius: 24px;
-	background: var(--card);
-	box-shadow: 0 20px 60px rgb(0 0 0 / 0.25);
-	animation: dialog-in 0.22s cubic-bezier(0.2, 0.9, 0.25, 1);
-}
-.dialog > strong {
-	font-size: 18px;
-	overflow-wrap: anywhere;
-}
-.dialog p {
-	margin: 0;
-	color: var(--text-2);
-	font-size: 15px;
-}
-.dialog .dialog-problem {
-	color: var(--danger);
-}
-.dialog input {
-	width: 100%;
-	height: 46px;
-	padding: 0 14px;
-	border: 0;
-	border-radius: 12px;
-	outline: none;
-	background: var(--fill);
-	color: var(--text);
-	caret-color: var(--accent);
-}
-.dialog input::placeholder {
-	color: var(--text-3);
-}
-.dialog-actions {
-	display: flex;
-	gap: 10px;
-	margin-top: 4px;
-}
-.dialog-actions button {
-	flex: 1;
-	min-height: 46px;
-	border-radius: 14px;
-	background: var(--fill);
-	text-align: center;
-	font-weight: 600;
-}
-.dialog-actions .strong {
-	background: var(--accent);
-	color: var(--on-accent);
-}
-.dialog-actions .danger {
-	background: var(--danger);
-	color: #fff;
-}
-.dialog-actions button:disabled {
-	opacity: 0.4;
-}
-.swatches {
-	display: grid;
-	grid-template-columns: repeat(8, 1fr);
-	justify-items: center;
-	margin: 0 -6px;
-}
-.swatches button {
-	display: grid;
-	place-items: center;
-	width: 100%;
-	height: 44px;
-}
-.swatches button::after {
-	content: "";
-	width: 24px;
-	height: 24px;
-	border-radius: 50%;
-	background: var(--color);
-}
-.swatches [aria-checked="true"]::after {
-	box-shadow: 0 0 0 3px var(--card), 0 0 0 5px var(--color);
-}
-.overlay[data-leaving] {
-	pointer-events: none;
-}
-.overlay[data-leaving] :is(.backdrop, .dialog) {
-	opacity: 0;
-	transition: opacity 0.2s;
-}
-.overlay[data-leaving] .sheet {
-	transform: translateY(100%);
-	transition: transform 0.24s ease-in;
-}
-@keyframes fade {
-	from {
-		opacity: 0;
-	}
-}
-@keyframes sheet-in {
-	from {
-		transform: translateY(100%);
-	}
-}
-@keyframes dialog-in {
-	from {
-		opacity: 0;
-		transform: scale(0.94);
-	}
-}
-
-/* -------------------------------- toast ------------------------------- */
-
-.toast-place {
-	position: fixed;
-	z-index: 1500;
-	inset: auto 0 calc(68px + var(--bottom));
-	display: flex;
-	justify-content: center;
-	padding: 0 var(--side);
-	pointer-events: none;
-}
-.toast {
-	display: flex;
-	align-items: center;
-	gap: 4px;
-	min-height: 46px;
-	padding: 0 18px;
-	border-radius: 23px;
-	background: #2b2825;
-	color: #fff;
-	font-size: 15px;
-	box-shadow: 0 8px 28px rgb(0 0 0 / 0.25);
-	pointer-events: auto;
-	animation: toast-in 0.25s cubic-bezier(0.2, 0.9, 0.25, 1);
-}
-.toast button {
-	min-height: 46px;
-	margin-right: -18px;
-	padding: 0 18px;
-	color: #ff9d70;
-	font-weight: 600;
-}
-@keyframes toast-in {
-	from {
-		opacity: 0;
-		transform: translateY(12px);
-	}
 }
 
 @media (prefers-reduced-motion: reduce) {
 	*,
 	::before,
 	::after {
-		animation-duration: 1ms !important;
-		transition-duration: 1ms !important;
+		animation-duration: 0.01ms !important;
+		transition-duration: 0.01ms !important;
 	}
 }

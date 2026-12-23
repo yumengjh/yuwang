@@ -2,14 +2,14 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import { platform } from "../platform";
 import { back, type Route, usePlace } from "./router";
 
-const LEAVE_MS = 450;
+const LEAVE_MS = 340;
 const EDGE = 24;
 
 interface Page {
 	key: number;
 	route: Route;
 	leaving: boolean;
-	/** Slides in; the pages the app starts with are simply there. */
+	/** Opens; the pages the app starts with are simply there. */
 	entering: boolean;
 }
 
@@ -60,7 +60,11 @@ export function Stack({ render }: { render(route: Route): ReactNode }) {
 					className="page"
 					data-place={page.leaving ? "leaving" : i === top ? "top" : "under"}
 					data-entering={page.entering || undefined}
-					inert={i !== top || overlay !== null}
+					inert={i !== top || overlay?.modal === true}
+					onAnimationEnd={(e) => {
+						// What was measured on the way in is off.
+						if (e.target === e.currentTarget && !page.leaving) window.dispatchEvent(new Event("resize"));
+					}}
 				>
 					{render(page.route)}
 				</section>
@@ -78,13 +82,12 @@ function followEdge(root: HTMLElement) {
 	const move = (dx: number, smooth: boolean) => {
 		if (!pages) return;
 		const part = dx / root.clientWidth;
-		const transition = smooth ? "transform .28s cubic-bezier(.2,.8,.2,1)" : "none";
 		for (const [el, to] of [
 			[pages.top, `translateX(${dx}px)`],
 			[pages.under, `translateX(${-28 * (1 - part)}%)`],
 		] as const) {
 			el.style.animation = "none";
-			el.style.transition = transition;
+			el.style.transition = smooth ? "transform .28s cubic-bezier(.2,.9,.25,1)" : "none";
 			el.style.transform = to;
 		}
 	};

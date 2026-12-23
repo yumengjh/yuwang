@@ -5,7 +5,7 @@ export interface Notebook {
 	createdAt: number;
 }
 
-export const NOTEBOOK_COLORS = ["orange", "yellow", "green", "teal", "blue", "purple", "pink", "gray"] as const;
+export const NOTEBOOK_COLORS = ["blue", "teal", "green", "yellow", "orange", "pink", "purple", "gray"] as const;
 export type NotebookColor = (typeof NOTEBOOK_COLORS)[number];
 
 /** What lists show. The text itself is kept apart, and read when a note opens. */
