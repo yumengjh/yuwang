@@ -1,6 +1,9 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect } from "react";
+import { push } from "../app/router";
 import { useLibrary } from "../data/library";
 import { changeSettings, useSettings } from "../data/settings";
+import { loadStickers, useStickers } from "../data/stickers";
+import { platform } from "../platform";
 import { Icon } from "../ui/Icon";
 import { from } from "../ui/Overlay";
 import { Screen } from "../ui/Screen";
@@ -20,7 +23,9 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
 
 export function SettingsScreen() {
 	const { notebooks, notes } = useLibrary();
-	const { theme, glass, pullDown, font, textSize, defaultNotebook } = useSettings();
+	const { theme, glass, pullDown, font, textSize, emoji, defaultNotebook } = useSettings();
+	const stickers = useStickers()?.reduce((n, pack) => n + pack.stickers.length, 0);
+	useEffect(() => void loadStickers().catch(console.error), []);
 	const home = startingNotebook(notebooks, defaultNotebook);
 	return (
 		<Screen title="设置" canGoBack>
@@ -34,6 +39,16 @@ export function SettingsScreen() {
 						onChange={(next) => changeSettings({ theme: next })}
 					/>
 				</Row>
+				{platform.androidEmoji ? null : (
+					<Row label="表情 😀❤️🐟">
+						<Segments
+							label="表情"
+							value={emoji}
+							options={[["android", "安卓"], ["system", "系统"]] as const}
+							onChange={(next) => changeSettings({ emoji: next })}
+						/>
+					</Row>
+				)}
 				<Row label="毛玻璃">
 					<Segments
 						label="毛玻璃"
@@ -100,6 +115,15 @@ export function SettingsScreen() {
 				</button>
 			</div>
 			<p className="hint">在某个本子里新建的笔记，直接存进那个本子。</p>
+			<h2>贴纸</h2>
+			<div className="card">
+				<button type="button" className="row" onClick={() => push({ screen: "stickers" })}>
+					<span className="row-label">我的贴纸</span>
+					<span className="row-value">{stickers || ""}</span>
+					<Icon name="next" size={16} />
+				</button>
+			</div>
+			<p className="hint">写笔记时，在表情面板的“贴纸”里使用。</p>
 			<h2>关于</h2>
 			<div className="card">
 				<Row label="内容">
@@ -111,7 +135,7 @@ export function SettingsScreen() {
 					<span className="row-value">{__APP_VERSION__}</span>
 				</Row>
 			</div>
-			<p className="hint">笔记只保存在这台设备上，删除 app 会一起删除。</p>
+			<p className="hint">笔记和贴纸只保存在这台设备上，删除 app 会一起删除。</p>
 		</Screen>
 	);
 }

@@ -33,7 +33,39 @@ export interface Note {
 /** A note's document, in the editor's own format. Only src/editor looks inside. */
 export type NoteDocument = unknown[];
 
-/** Where notes are kept. Another store (SQLite, files, a server) implements this. */
+export interface Sticker {
+	id: string;
+	name: string;
+	/** Such as image/webp. */
+	type: string;
+	/** The file itself. Never an address: those end with the app. */
+	bytes: ArrayBuffer;
+	createdAt: number;
+}
+
+export interface StickerPack {
+	id: string;
+	name: string;
+	/** Which ones, in order. Each sticker is in one pack. */
+	stickers: string[];
+	/** Among the packs. */
+	order: number;
+}
+
+/** What belongs together is written together. */
+export interface StickerChange {
+	packs?: StickerPack[];
+	stickers?: Sticker[];
+	/** For good. Notes keep the stickers they have: those are part of the note. */
+	deletePacks?: string[];
+	deleteStickers?: string[];
+}
+
+/**
+ * Where notes are kept. Another store (SQLite, files, a server) implements this.
+ * All there is can be read through it, for moving to another phone one day;
+ * only the settings are elsewhere, in settings.ts.
+ */
 export interface Repository {
 	load(): Promise<{ notebooks: Notebook[]; notes: Note[] }>;
 	readDocument(noteId: string): Promise<NoteDocument | null>;
@@ -46,4 +78,6 @@ export interface Repository {
 	putNotes(notes: Note[]): Promise<void>;
 	/** For good, with their documents. */
 	deleteNotes(ids: string[]): Promise<void>;
+	loadStickers(): Promise<{ packs: StickerPack[]; stickers: Sticker[] }>;
+	writeStickers(change: StickerChange): Promise<void>;
 }

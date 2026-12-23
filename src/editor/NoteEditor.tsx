@@ -3,8 +3,9 @@ import { FolioEditor } from "@yumg/yueditor/react";
 import "@yumg/yueditor/style.css";
 import { type Ref, useEffect, useImperativeHandle, useRef } from "react";
 import type { NoteDocument } from "../data/types";
-import { useSettings } from "../data/settings";
+import { emojiFont, useSettings } from "../data/settings";
 import "./board";
+import { noteStickers } from "./stickers";
 import "./editor.css";
 
 const SAVE_MS = 400;
@@ -35,7 +36,7 @@ export function NoteEditor(props: {
 	autoFocus?: boolean;
 	onSave(document: NoteDocument): void;
 }) {
-	const { theme, font, textSize, pullDown } = useSettings();
+	const { theme, font, textSize, pullDown, emoji } = useSettings();
 	const editor = useRef<FolioAPI | null>(null);
 	const onSave = useRef(props.onSave);
 	onSave.current = props.onSave;
@@ -85,6 +86,8 @@ export function NoteEditor(props: {
 				messages={PLACEHOLDERS}
 				defaultBlocks={props.document as Block[]}
 				theme={theme}
+				emojiFont={emojiFont(emoji)}
+				stickers={noteStickers}
 				onThemeChange={ignore}
 				settings={{ font, outline: false, width: "narrow", toolbar: false }}
 				readOnly={props.readOnly}

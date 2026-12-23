@@ -4,6 +4,8 @@
  */
 export interface Platform {
 	name: "ios" | "android" | "web";
+	/** The phone's own emoji are Android's already: no font for them, and no setting. */
+	androidEmoji?: boolean;
 	/** Pages can be dragged back from the left edge; Android has its own gesture. */
 	edgeSwipeBack: boolean;
 	/** The system draws the status bar: its colors have to fit the app's theme. */
@@ -12,6 +14,8 @@ export interface Platform {
 	shareFile(file: File): Promise<void>;
 	/** Offer some text to other apps. */
 	shareText(text: string): Promise<void>;
+	/** Find the subject of a picture: a PNG of the same size, the rest transparent. */
+	cutout?(image: Blob): Promise<Blob>;
 	/** Android's back button. `goBack` says false when there is nothing to go back to. */
 	onBackButton?(goBack: () => boolean): void;
 }

@@ -1,3 +1,4 @@
+import { platform } from "../platform";
 import { createStore } from "./store";
 
 export interface Settings {
@@ -7,6 +8,8 @@ export interface Settings {
 	/** Pulling the toolbar down puts the keyboard away. */
 	pullDown: boolean;
 	font: "sans" | "serif";
+	/** Android's emoji on every phone, or the phone's own. */
+	emoji: "android" | "system";
 	textSize: "small" | "medium" | "large";
 	sort: "updated" | "created" | "title";
 	/** Headings such as "昨天" between the notes. */
@@ -23,6 +26,7 @@ const defaults: Settings = {
 	glass: true,
 	pullDown: true,
 	font: "sans",
+	emoji: "android",
 	textSize: "medium",
 	sort: "updated",
 	groupByDate: true,
@@ -37,6 +41,10 @@ function read(): Settings {
 		return defaults;
 	}
 }
+
+/** The font for emoji, or none where the phone's own are wanted. */
+export const emojiFont = (emoji: Settings["emoji"]) =>
+	emoji === "android" && !platform.androidEmoji ? "Folio Emoji" : undefined;
 
 export const settings = createStore(read());
 export const useSettings = settings.use;

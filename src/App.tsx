@@ -2,13 +2,14 @@ import { useEffect } from "react";
 import type { Route } from "./app/router";
 import { Stack } from "./app/Stack";
 import { loadLibrary, useLibrary } from "./data/library";
-import { useSettings } from "./data/settings";
+import { emojiFont, useSettings } from "./data/settings";
 import { platform } from "./platform";
 import { Deleted } from "./screens/Deleted";
 import { Home } from "./screens/Home";
 import { NoteScreen } from "./screens/Note";
 import { Notes } from "./screens/Notes";
 import { SettingsScreen } from "./screens/SettingsScreen";
+import { Stickers } from "./screens/Stickers";
 import { OverlayHost } from "./ui/Overlay";
 import { ToastHost } from "./ui/Toast";
 
@@ -24,12 +25,14 @@ function render(route: Route) {
 			return <NoteScreen {...route} />;
 		case "settings":
 			return <SettingsScreen />;
+		case "stickers":
+			return <Stickers />;
 	}
 }
 
 export function App() {
 	const { status } = useLibrary();
-	const { theme, glass } = useSettings();
+	const { theme, glass, emoji } = useSettings();
 	useEffect(() => {
 		document.documentElement.dataset.theme = theme;
 		platform.setTheme(theme);
@@ -38,6 +41,10 @@ export function App() {
 	useEffect(() => {
 		document.documentElement.dataset.glass = glass ? "on" : "off";
 	}, [glass]);
+
+	useEffect(() => {
+		document.documentElement.dataset.emoji = emojiFont(emoji) ? "android" : "system";
+	}, [emoji]);
 
 	if (status === "loading") return null;
 	if (status === "failed")

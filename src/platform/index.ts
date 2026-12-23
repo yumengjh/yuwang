@@ -13,7 +13,7 @@ const ShareFile = registerPlugin<{
 	shareText(options: { text: string }): Promise<void>;
 }>("ShareFile");
 
-const base64 = (file: File) =>
+const base64 = (file: Blob) =>
 	new Promise<string>((resolve, reject) => {
 		const reader = new FileReader();
 		reader.onload = () => resolve(String(reader.result).split(",")[1] ?? "");
@@ -23,9 +23,16 @@ const base64 = (file: File) =>
 const shareFile = async (file: File) => ShareFile.share({ name: file.name, type: file.type, data: await base64(file) });
 const shareText = (text: string) => ShareFile.shareText({ text });
 
+/** ios/App/App/CutoutPlugin.swift: what holding a finger on a photo does in Photos. */
+const Cutout = registerPlugin<{ subject(options: { data: string }): Promise<{ data: string }> }>("Cutout");
+
 const ios: Platform = {
 	name: "ios",
 	edgeSwipeBack: true,
+	async cutout(image) {
+		const { data } = await Cutout.subject({ data: await base64(image) });
+		return (await fetch(`data:image/png;base64,${data}`)).blob();
+	},
 	shareFile,
 	shareText,
 	setTheme(theme) {
@@ -39,6 +46,7 @@ const NightMode = registerPlugin<{ set(options: { theme: string }): Promise<void
 
 const android: Platform = {
 	name: "android",
+	androidEmoji: true,
 	edgeSwipeBack: false,
 	shareFile,
 	shareText,

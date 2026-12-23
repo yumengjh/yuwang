@@ -7,7 +7,7 @@ import { daysLeft } from "./dates";
 import type { Note, Notebook, NoteDocument, Repository } from "./types";
 
 /** The one place that decides where notes are kept. */
-const repository: Repository = indexedDBRepository;
+export const repository: Repository = indexedDBRepository;
 
 interface Library {
 	status: "loading" | "ready" | "failed";
@@ -50,7 +50,7 @@ function changeNotes(ids: string[], part: (note: Note) => Partial<Note>) {
 }
 
 /** Lists change at once; a write that fails is said, never swallowed. */
-async function keep(writing: Promise<void>) {
+export async function keep(writing: Promise<void>) {
 	try {
 		await writing;
 		return true;

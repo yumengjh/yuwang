@@ -1,9 +1,11 @@
-import type { Note, Notebook, NoteDocument, Repository } from "./types";
+import type { Note, Notebook, NoteDocument, Repository, Sticker, StickerPack } from "./types";
 
 /** From the app's first name, 鱼忘录. It stays: another name would be another, empty store. */
 const NAME = "yuwanglu";
-const VERSION = 1;
-type Store = "notebooks" | "notes" | "documents";
+/** 2: stickers. */
+const VERSION = 2;
+const STORES = ["notebooks", "notes", "documents", "stickerPacks", "stickers"] as const;
+type Store = (typeof STORES)[number];
 
 const done = <T>(request: IDBRequest<T>) =>
 	new Promise<T>((resolve, reject) => {
@@ -16,8 +18,9 @@ function open() {
 	opening ??= new Promise<IDBDatabase>((resolve, reject) => {
 		const request = indexedDB.open(NAME, VERSION);
 		request.onupgradeneeded = () => {
-			for (const store of ["notebooks", "notes", "documents"] satisfies Store[])
-				request.result.createObjectStore(store, { keyPath: "id" });
+			// Only what is missing: the notes of an older version stay.
+			for (const store of STORES)
+				if (!request.result.objectStoreNames.contains(store)) request.result.createObjectStore(store, { keyPath: "id" });
 		};
 		request.onsuccess = () => {
 			// Phones close the database of an app that was in the background.
@@ -85,5 +88,20 @@ export const indexedDBRepository: Repository = {
 				tx.objectStore("notes").delete(id);
 				tx.objectStore("documents").delete(id);
 			}
+		}),
+	async loadStickers() {
+		const tx = await transaction(["stickerPacks", "stickers"], "readonly");
+		const [packs, stickers] = await Promise.all([
+			done<StickerPack[]>(tx.objectStore("stickerPacks").getAll()),
+			done<Sticker[]>(tx.objectStore("stickers").getAll()),
+		]);
+		return { packs, stickers };
+	},
+	writeStickers: ({ packs = [], stickers = [], deletePacks = [], deleteStickers = [] }) =>
+		write(["stickerPacks", "stickers"], (tx) => {
+			for (const pack of packs) tx.objectStore("stickerPacks").put(pack);
+			for (const sticker of stickers) tx.objectStore("stickers").put(sticker);
+			for (const id of deletePacks) tx.objectStore("stickerPacks").delete(id);
+			for (const id of deleteStickers) tx.objectStore("stickers").delete(id);
 		}),
 };

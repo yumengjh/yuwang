@@ -9,7 +9,9 @@ export type Route =
 	| { screen: "deleted" }
 	/** `fresh`: just started, the keyboard should come up. */
 	| { screen: "note"; noteId: string; notebookId: string; fresh?: boolean }
-	| { screen: "settings" };
+	| { screen: "settings" }
+	/** The user's own stickers. */
+	| { screen: "stickers" };
 
 /**
  * Pages lie on a stack, and one popover or dialog may lie on top. Both are
