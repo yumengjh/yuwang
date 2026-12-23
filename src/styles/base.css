@@ -1,47 +1,17 @@
 /*
- * docs/float-glass-ui.md, for this app. Values are the document's; what is
- * different: --ui-solid, --ui-veil, --ui-tint, --ui-glide, --ui-strong and --sheet are added, and pages have no dots behind them, as they are read.
+ * What is the app's own. The look, its variables and its parts (`ui-…`) are
+ * those of @yumg/float-glass; see docs/ui.md.
  */
 
-/* ------------------------------- tokens ------------------------------- */
-
-:root {
-	color-scheme: light;
-	--ui-paper: #fbfbfd;
-	--ui-ink: #1c1c1e;
-	--ui-soft: #6c6c70;
-	--ui-accent: #007aff;
-	--ui-danger: #ff3b30;
-	--ui-glass: rgb(255 255 255 / 0.76);
-	--ui-solid: #fff;
-	--ui-rim: rgb(255 255 255 / 0.9);
-	--ui-edge: rgb(0 0 0 / 0.07);
-	--ui-fill: rgb(118 118 128 / 0.13);
-	--ui-press: rgb(118 118 128 / 0.2);
-	--ui-raised: #fff;
-	--ui-line: rgb(60 60 67 / 0.16);
-	--ui-veil: rgb(0 0 0 / 0.2);
-	--ui-tint: rgb(0 122 255 / 0.13);
-	--ui-shadow: 0 8px 30px rgb(20 25 45 / 0.13), 0 1px 4px rgb(20 25 45 / 0.07);
-	--ui-blur: blur(22px) saturate(1.8);
-	/* Not linear(): WebKit plays that on the page's own thread, at 60 frames at
-	   most. A bezier is handed to the system, which can do 120. */
-	--ui-spring: cubic-bezier(0.34, 1.36, 0.5, 1);
-	/* For what travels far: the same spring would swing out too widely. */
-	--ui-glide: cubic-bezier(0.34, 1.2, 0.42, 1);
-	--ui-push: cubic-bezier(0.32, 0.72, 0, 1);
-	--ui-emoji: "Apple Color Emoji", "Noto Color Emoji", "Segoe UI Emoji", sans-serif;
-	--ui-font:
-		-apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Helvetica Neue", "Segoe UI",
-		"Microsoft YaHei", "Noto Sans SC", sans-serif;
-	--sheet: #fff;
-	--ui-strong: 600;
-	--card: linear-gradient(var(--ui-fill), var(--ui-fill)), var(--ui-paper);
+:root[data-skin] {
 	/* Android's come from Capacitor, iOS's from the browser. */
-	--top: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
-	--bottom: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
+	--ui-safe-top: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
+	--ui-safe-bottom: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
 }
 /* Its Chinese font has a regular and a bold, and shows 600 as the regular. */
+:root[data-platform="android"] {
+	--ui-strong: 700;
+}
 :root[data-emoji="android"] {
 	--ui-emoji: "Folio Emoji", sans-serif;
 	--ui-font:
@@ -55,63 +25,6 @@
 	src: local("-apple-system");
 	font-weight: 100 900;
 }
-:root[data-platform="android"] {
-	--ui-strong: 700;
-}
-:root[data-theme="dark"] {
-	color-scheme: dark;
-	--sheet: #2c2c2e;
-	--ui-paper: #1c1c1e;
-	--ui-ink: #fff;
-	--ui-soft: #a1a1a8;
-	--ui-accent: #0a84ff;
-	--ui-danger: #ff453a;
-	--ui-glass: rgb(50 50 54 / 0.76);
-	--ui-solid: #323236;
-	--ui-rim: rgb(255 255 255 / 0.13);
-	--ui-edge: rgb(0 0 0 / 0.4);
-	--ui-fill: rgb(118 118 128 / 0.28);
-	--ui-press: rgb(118 118 128 / 0.42);
-	--ui-raised: #6a6a70;
-	--ui-line: rgb(235 235 245 / 0.16);
-	--ui-veil: rgb(0 0 0 / 0.42);
-	--ui-tint: rgb(10 132 255 / 0.26);
-	--ui-shadow: 0 8px 30px rgb(0 0 0 / 0.42), 0 1px 4px rgb(0 0 0 / 0.3);
-}
-@media (prefers-color-scheme: dark) {
-	:root[data-theme="auto"] {
-		color-scheme: dark;
-		--sheet: #2c2c2e;
-		--ui-paper: #1c1c1e;
-		--ui-ink: #fff;
-		--ui-soft: #a1a1a8;
-		--ui-accent: #0a84ff;
-		--ui-danger: #ff453a;
-		--ui-glass: rgb(50 50 54 / 0.76);
-		--ui-solid: #323236;
-		--ui-rim: rgb(255 255 255 / 0.13);
-		--ui-edge: rgb(0 0 0 / 0.4);
-		--ui-fill: rgb(118 118 128 / 0.28);
-		--ui-press: rgb(118 118 128 / 0.42);
-		--ui-raised: #6a6a70;
-		--ui-line: rgb(235 235 245 / 0.16);
-		--ui-veil: rgb(0 0 0 / 0.42);
-		--ui-tint: rgb(10 132 255 / 0.26);
-		--ui-shadow: 0 8px 30px rgb(0 0 0 / 0.42), 0 1px 4px rgb(0 0 0 / 0.3);
-	}
-}
-/* The setting "毛玻璃: 关闭", and the system's "reduce transparency". */
-:root[data-glass="off"] {
-	--ui-glass: var(--ui-solid);
-	--ui-blur: none;
-}
-@media (prefers-reduced-transparency: reduce) {
-	:root[data-theme] {
-		--ui-glass: var(--ui-solid);
-		--ui-blur: none;
-	}
-}
-/* --------------------------------- base ------------------------------- */
 
 * {
 	box-sizing: border-box;
@@ -147,478 +60,10 @@ body {
 	-webkit-user-select: none;
 	user-select: none;
 }
-#root button:disabled {
-	opacity: 0.3;
-}
 /* Fields inside a note are text being written: the caret is enough. */
-#root :is(button, input:not(.fo-attachment-name, .fo-caption)):focus-visible {
+:where(#root) :is(button, input:not(:where(.fo-attachment-name, .fo-caption))):focus-visible {
 	outline: 2.5px solid var(--ui-accent);
 	outline-offset: 1px;
-}
-#root .row:focus-visible {
-	outline-offset: -3px;
-}
-
-/* ------------------------------ components ---------------------------- */
-
-.ui-glass {
-	border-radius: 26px;
-	background: var(--ui-glass);
-	box-shadow:
-		inset 0 0.5px 0 0.5px var(--ui-rim),
-		0 0 0 0.5px var(--ui-edge),
-		var(--ui-shadow);
-	-webkit-backdrop-filter: var(--ui-blur);
-	backdrop-filter: var(--ui-blur);
-}
-.ui-layer {
-	position: absolute;
-	z-index: 2;
-	inset: 0;
-	overflow: hidden;
-	pointer-events: none;
-}
-.ui-layer > :not(.edge) {
-	pointer-events: auto;
-}
-/* The clock stays readable over what scrolls behind it. */
-.edge {
-	height: calc(var(--top) + 8px);
-	background: linear-gradient(var(--ui-paper) 40%, transparent);
-}
-#root .ui-btn {
-	display: grid;
-	place-items: center;
-	width: 44px;
-	height: 44px;
-	border-radius: 22px;
-	transition:
-		background 0.18s,
-		scale 0.4s var(--ui-spring);
-}
-@media (hover: hover) {
-	#root .ui-btn:hover:not(:disabled) {
-		background: var(--ui-fill);
-	}
-}
-#root .ui-btn[aria-expanded="true"] {
-	background: var(--ui-fill);
-	color: var(--ui-accent);
-}
-#root .ui-btn:active:not(:disabled) {
-	background: var(--ui-press);
-	scale: 0.9;
-}
-#root .ui-done {
-	min-height: 44px;
-	padding: 0 19px;
-	border-radius: 22px;
-	background: var(--ui-accent);
-	box-shadow: var(--ui-shadow);
-	color: #fff;
-	font-weight: var(--ui-strong);
-	font-size: 16px;
-	transition:
-		filter 0.18s,
-		scale 0.4s var(--ui-spring);
-}
-#root .ui-done:active {
-	filter: brightness(0.9);
-	scale: 0.95;
-}
-/* A button with words has no round shape of its own. */
-#root .ui-text {
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	gap: 7px;
-	width: auto;
-	padding: 0 15px;
-	font-size: 16px;
-}
-
-/* At the bottom, where the thumb is; with the keyboard up, right above it. */
-.ui-layer.bottom {
-	z-index: 4;
-}
-.bottom-bar {
-	position: absolute;
-	right: 16px;
-	bottom: max(14px, var(--bottom));
-	left: 16px;
-	display: flex;
-	gap: 10px;
-	max-width: 640px;
-	margin-inline: auto;
-	pointer-events: none;
-}
-.bottom-bar > * {
-	pointer-events: auto;
-}
-#root .write,
-.leave-search {
-	flex: none;
-	display: grid;
-	place-items: center;
-	width: 50px;
-	height: 50px;
-	padding: 0;
-	border-radius: 25px;
-}
-#root .leave-search .ui-btn {
-	width: 50px;
-	height: 50px;
-	border-radius: 25px;
-}
-.search {
-	flex: 1;
-	position: relative;
-	min-width: 0;
-	height: 50px;
-	border-radius: 25px;
-}
-.search svg {
-	position: absolute;
-	top: 15px;
-	left: 16px;
-	color: var(--ui-soft);
-	pointer-events: none;
-}
-/* All of the island is the field. */
-#root .search input {
-	width: 100%;
-	height: 100%;
-	padding: 0 18px 0 44px;
-	border: 0;
-	border-radius: 25px;
-	outline: 0;
-	background: none;
-	color: inherit;
-	font: 400 17px / 1.35 var(--ui-font);
-	caret-color: var(--ui-accent);
-	-webkit-appearance: none;
-	appearance: none;
-}
-/* The caret says enough, in an island of its own. */
-#root .bottom-bar .search input:focus {
-	outline: 0;
-}
-.search input::placeholder {
-	color: var(--ui-soft);
-	opacity: 1;
-}
-.choosing {
-	flex: 1;
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	height: 50px;
-	padding: 0 3px;
-	border-radius: 25px;
-}
-.choosing > span {
-	padding-inline: 16px;
-	color: var(--ui-soft);
-	font-variant-numeric: tabular-nums;
-}
-.ui-top-left,
-.ui-top-right {
-	position: absolute;
-	top: calc(12px + var(--top));
-	display: flex;
-}
-.ui-top-left {
-	left: 12px;
-}
-.ui-top-right {
-	right: 12px;
-}
-#root .ui-danger,
-.ui-danger {
-	color: var(--ui-danger);
-}
-
-.ui-segments {
-	flex: none;
-	display: flex;
-	padding: 2px;
-	border-radius: 11px;
-	background: var(--ui-fill);
-}
-#root .ui-segment {
-	flex: 1 1 auto;
-	min-width: 48px;
-	height: 32px;
-	padding: 0 9px;
-	border-radius: 9px;
-	font-size: 13px;
-	white-space: nowrap;
-	transition: background 0.2s;
-}
-#root .ui-segment[aria-pressed="true"] {
-	background: var(--ui-raised);
-	box-shadow: 0 2px 7px rgb(0 0 0 / 0.13);
-}
-
-.ui-popover {
-	position: absolute;
-	max-width: calc(100% - 16px);
-	max-height: calc(100% - 16px - var(--top));
-	overflow: auto;
-	overscroll-behavior: contain;
-	border-radius: 22px;
-	scrollbar-width: none;
-	/* Out of its button and back; turned around half way, from where it is. */
-	transform: scale(var(--from, 0.2));
-	opacity: 0;
-	transition:
-		transform 0.2s cubic-bezier(0.4, 0, 0.7, 0.2),
-		opacity 0.16s 0.03s;
-}
-.ui-popover[data-open] {
-	transform: none;
-	opacity: 1;
-	transition:
-		transform 0.46s var(--ui-glide),
-		opacity 0.1s;
-}
-@keyframes grow {
-	from {
-		transform: scale(0.8);
-	}
-}
-@keyframes fade {
-	from {
-		opacity: 0;
-	}
-}
-.ui-menu {
-	width: 238px;
-	padding: 6px 0;
-}
-.ui-menu hr {
-	height: 1px;
-	margin: 6px 18px;
-	border: 0;
-	background: var(--ui-line);
-}
-.ui-menu-head {
-	padding: 4px 10px;
-}
-.ui-menu-foot {
-	display: grid;
-	gap: 2px;
-	padding: 2px 18px 6px;
-	color: var(--ui-soft);
-	font-size: 13px;
-	font-variant-numeric: tabular-nums;
-}
-#root .ui-item {
-	display: flex;
-	align-items: center;
-	gap: 10px;
-	width: calc(100% - 12px);
-	min-height: 44px;
-	margin: 0 6px;
-	padding: 0 12px;
-	border-radius: 13px;
-	text-align: start;
-}
-.ui-item span {
-	flex: 1;
-	min-width: 0;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-}
-.ui-item svg {
-	flex: none;
-}
-@media (hover: hover) {
-	#root .ui-item:hover:not(:disabled) {
-		background: var(--ui-fill);
-	}
-}
-#root .ui-item:is(:active:not(:disabled), :focus-visible) {
-	background: var(--ui-press);
-}
-
-.ui-panel {
-	display: grid;
-	gap: 12px;
-	padding: 14px;
-}
-.ui-panel p {
-	margin: 0;
-	font-size: 14px;
-}
-.ui-panel .name {
-	display: flex;
-	gap: 6px;
-}
-.ui-panel input {
-	flex: 1;
-	min-width: 0;
-	height: 44px;
-	padding: 0 14px;
-	border: 0;
-	border-radius: 11px;
-	background: var(--ui-fill);
-	color: inherit;
-	/* Smaller, and iOS would zoom in. */
-	font: 400 16px / 1.35 var(--ui-font);
-	caret-color: var(--ui-accent);
-}
-.ui-panel input::placeholder {
-	color: var(--ui-soft);
-}
-/* Eight in a row, two rows and a half in sight: there is more below. */
-.ui-emojis {
-	display: grid;
-	grid-template-columns: repeat(8, 1fr);
-	max-height: 212px;
-	margin: 0 -6px -14px;
-	padding-bottom: 12px;
-	overflow-y: auto;
-	overscroll-behavior: contain;
-	scrollbar-width: none;
-}
-/* The keyboard is up: short enough to fit under the button. */
-@media (max-height: 600px) {
-	.ui-emojis {
-		max-height: 150px;
-	}
-}
-.ui-emojis::-webkit-scrollbar {
-	display: none;
-}
-#root .ui-emojis button {
-	height: 40px;
-	border-radius: 11px;
-	font: 400 24px / 1 var(--ui-emoji);
-	transition: scale 0.35s var(--ui-spring);
-}
-#root .ui-emojis button:active {
-	scale: 0.86;
-}
-#root .ui-emojis button[aria-pressed="true"] {
-	background: var(--ui-fill);
-	box-shadow: inset 0 0 0 2px var(--ui-accent);
-}
-
-.overlay {
-	position: fixed;
-	z-index: 2000;
-	inset: 0;
-}
-.backdrop {
-	position: absolute;
-	inset: 0;
-}
-/* Positioned, to lie over the backdrop: without glass nothing else lifts it. */
-.overlay-place {
-	position: relative;
-	display: grid;
-	place-items: center;
-	height: 100%;
-	pointer-events: none;
-}
-.overlay-place > * {
-	pointer-events: auto;
-}
-.overlay[data-modal] .backdrop {
-	background: var(--ui-veil);
-	animation: fade 0.18s;
-	transition: opacity 0.16s;
-}
-.overlay[data-closing] .backdrop {
-	opacity: 0;
-}
-.overlay[data-closing] .confirm {
-	transform: scale(0.92);
-	opacity: 0;
-	transition:
-		transform 0.16s,
-		opacity 0.16s;
-}
-.confirm {
-	display: grid;
-	gap: 6px;
-	width: min(calc(100% - 48px), 300px);
-	padding: 20px 14px 14px;
-	border-radius: 22px;
-	text-align: center;
-	animation:
-		grow 0.38s var(--ui-spring),
-		fade 0.18s;
-}
-.confirm strong {
-	font-size: 16px;
-	font-weight: var(--ui-strong);
-	overflow-wrap: anywhere;
-}
-.confirm p {
-	margin: 0 0 10px;
-	text-wrap: balance;
-	color: var(--ui-soft);
-	font-size: 14px;
-}
-.confirm div {
-	display: flex;
-	gap: 8px;
-}
-#root .confirm button {
-	flex: 1;
-	height: 44px;
-	border-radius: 22px;
-	background: var(--ui-fill);
-	font-size: 16px;
-	transition:
-		background 0.18s,
-		scale 0.4s var(--ui-spring);
-}
-#root .confirm button:active {
-	background: var(--ui-press);
-	scale: 0.95;
-}
-
-.toast-place {
-	position: fixed;
-	z-index: 1500;
-	/* Between the page's round buttons, where nothing is covered. */
-	inset: calc(12px + var(--top)) 64px auto;
-	display: flex;
-	justify-content: center;
-	pointer-events: none;
-}
-/* Dark in both themes. */
-.ui-toast {
-	display: flex;
-	align-items: center;
-	min-height: 44px;
-	padding: 4px 18px;
-	border-radius: 22px;
-	background: rgb(44 44 46 / 0.92);
-	color: #fff;
-	font-size: 14px;
-	transform: translateY(-12px);
-	opacity: 0;
-	transition:
-		opacity 0.2s,
-		transform 0.45s var(--ui-spring);
-}
-.ui-toast[data-open="true"] {
-	transform: none;
-	opacity: 1;
-	pointer-events: auto;
-}
-#root .ui-toast button {
-	position: relative;
-	flex: none;
-	height: 44px;
-	margin: -4px -18px -4px 4px;
-	padding: 0 18px;
-	font-weight: var(--ui-strong);
 }
 
 /* -------------------------------- pages ------------------------------- */
@@ -671,62 +116,6 @@ body {
 		transform: translateX(100%);
 	}
 }
-.screen {
-	position: relative;
-	height: 100%;
-}
-.scroll {
-	height: 100%;
-	padding: calc(68px + var(--top)) 16px calc(96px + var(--bottom));
-	overflow-y: auto;
-	overscroll-behavior-y: contain;
-	scrollbar-width: none;
-}
-.scroll::-webkit-scrollbar,
-.ui-popover::-webkit-scrollbar {
-	display: none;
-}
-.scroll > * {
-	max-width: 640px;
-	margin-inline: auto;
-}
-h1 {
-	margin-block: 0 16px;
-	padding: 0 6px;
-	font-size: 32px;
-	line-height: 1.2;
-	font-weight: 700;
-	overflow-wrap: anywhere;
-}
-.title-note {
-	margin-block: -12px 16px;
-	padding: 0 6px;
-	color: var(--ui-soft);
-	font-size: 14px;
-	font-variant-numeric: tabular-nums;
-}
-h2 {
-	margin: 24px 0 8px;
-	padding: 0 6px;
-	color: var(--ui-soft);
-	font-size: 14px;
-	font-weight: 400;
-}
-.heading {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	margin-block: 14px 0;
-}
-.heading h2 {
-	margin: 0;
-}
-.hint {
-	margin-block: 8px 0;
-	padding: 0 6px;
-	color: var(--ui-soft);
-	font-size: 13px;
-}
 
 /* What was found, over the page it was searched from. */
 .under-search {
@@ -736,9 +125,9 @@ h2 {
 	position: absolute;
 	z-index: 3;
 	inset: 0;
-	padding-top: calc(16px + var(--top));
+	padding-top: calc(16px + var(--ui-safe-top));
 	background: var(--ui-paper);
-	animation: fade 0.18s;
+	animation: ui-fade 0.18s;
 }
 .results > .ui-segments {
 	margin-bottom: 12px;
@@ -749,40 +138,8 @@ h2 {
 	overflow: hidden;
 	text-overflow: ellipsis;
 }
-.results h2 {
+.results .ui-heading {
 	margin-top: 18px;
-}
-.chips {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 8px;
-}
-#root .chips button {
-	position: relative;
-	display: flex;
-	align-items: center;
-	gap: 6px;
-	height: 36px;
-	padding: 0 14px 0 11px;
-	border-radius: 18px;
-	background: var(--ui-fill);
-	font-size: 14px;
-	transition:
-		background 0.18s,
-		scale 0.4s var(--ui-spring);
-}
-/* A finger needs more than what is drawn. */
-.chips button::before {
-	position: absolute;
-	inset: -4px;
-	content: "";
-}
-#root .chips button[aria-pressed="true"] {
-	background: var(--ui-tint);
-	color: var(--ui-accent);
-}
-#root .chips button:active {
-	scale: 0.95;
 }
 mark {
 	background: none;
@@ -790,161 +147,7 @@ mark {
 	font-weight: var(--ui-strong);
 }
 
-/* Lists are solid: glass is for what floats. */
-.card {
-	overflow: hidden;
-	border-radius: 14px;
-	background: var(--card);
-}
-.row {
-	position: relative;
-	display: flex;
-	align-items: center;
-	gap: 12px;
-	width: 100%;
-	min-height: 50px;
-	padding: 8px 14px;
-	text-align: start;
-}
-.card button.row {
-	background: var(--card);
-}
-.card button.row:active {
-	background: linear-gradient(var(--ui-press), var(--ui-press)), var(--card);
-}
-.row > svg:last-child {
-	flex: none;
-	margin: 0 -4px 0 -6px;
-	color: var(--ui-soft);
-	opacity: 0.6;
-}
-.row-icon {
-	flex: none;
-	display: grid;
-	place-items: center;
-	width: 24px;
-}
-.row-label {
-	flex: 1;
-	min-width: 0;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-	font-size: 16px;
-}
-.row-value {
-	color: var(--ui-soft);
-	font-variant-numeric: tabular-nums;
-}
-/* Between rows, from where the text begins. */
-.card > * + *::before {
-	position: absolute;
-	z-index: 1;
-	inset: 0 0 auto var(--indent, 14px);
-	height: 0.5px;
-	background: var(--ui-line);
-	content: "";
-}
-.card.apart {
-	margin-top: 24px;
-}
-.card.with-icons {
-	--indent: 50px;
-}
-/* A notebook's picture. */
-.emoji {
-	flex: none;
-	font: 400 22px / 1 var(--ui-emoji);
-}
-.emoji.small {
-	font-size: 13px;
-}
-.ui-item .emoji.small {
-	font-size: 18px;
-}
-.ui-panel .name .emoji {
-	align-self: center;
-	width: 36px;
-	font-size: 28px;
-	text-align: center;
-}
-
-/* ------------------------------ stickers ------------------------------ */
-
-.stickers {
-	/* Its cells are measured from here. */
-	position: relative;
-	display: grid;
-	grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
-	gap: 4px;
-	padding: 8px;
-}
-.card.stickers > ::before {
-	content: none;
-}
-#root .sticker-tile {
-	display: grid;
-	place-items: center;
-	aspect-ratio: 1;
-	padding: 7px;
-	border-radius: 12px;
-	/* Up and down scrolls, until one is held. */
-	touch-action: pan-y;
-	transition: scale 0.35s var(--ui-spring);
-}
-#root .sticker-tile:active {
-	scale: 0.93;
-}
-#root .sticker-tile[data-lifted] {
-	opacity: 0.25;
-}
-.sticker-tile img {
-	display: block;
-	width: 100%;
-	height: 100%;
-	min-height: 0;
-	object-fit: contain;
-	pointer-events: none;
-}
-#root .sticker-tile.add {
-	color: var(--ui-accent);
-}
-#root .sticker-tile.add svg {
-	padding: 9px;
-	box-sizing: content-box;
-	border-radius: 50%;
-	background: var(--ui-fill);
-}
-.sticker-ghost {
-	position: fixed;
-	z-index: 5;
-	top: 0;
-	left: 0;
-	width: 76px;
-	height: 76px;
-	object-fit: contain;
-	filter: drop-shadow(0 6px 12px rgb(0 0 0 / 0.28));
-	pointer-events: none;
-}
-.sticker-head {
-	display: grid;
-	justify-items: center;
-	gap: 6px;
-	padding: 8px 0 2px;
-	color: var(--ui-soft);
-	font-size: 13px;
-}
-.sticker-head img {
-	width: 120px;
-	height: 120px;
-	object-fit: contain;
-}
-.sticker-head span {
-	overflow: hidden;
-	max-width: 100%;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-}
+/* -------------------------------- notes ------------------------------- */
 
 .note-row {
 	flex: 1;
@@ -984,7 +187,6 @@ mark {
 	color: var(--ui-soft);
 	font-size: 13px;
 }
-
 .note-home > span {
 	overflow: hidden;
 	text-overflow: ellipsis;
@@ -1005,17 +207,7 @@ mark {
 	grid-template-columns: repeat(auto-fill, minmax(148px, 1fr));
 	gap: 20px 14px;
 }
-.tile-body {
-	display: grid;
-	grid-template-columns: minmax(0, 1fr);
-	justify-items: center;
-	width: 100%;
-	text-align: center;
-}
-.tile-body > * {
-	max-width: 100%;
-}
-.tile-body > strong {
+.ui-tile-body > strong {
 	margin-top: 9px;
 	padding: 0 4px;
 	overflow: hidden;
@@ -1024,12 +216,12 @@ mark {
 	font-size: 15px;
 	font-weight: var(--ui-strong);
 }
-.tile-body > time {
+.ui-tile-body > time {
 	color: var(--ui-soft);
 	font-size: 13px;
 	font-variant-numeric: tabular-nums;
 }
-.tile-body > .note-home {
+.ui-tile-body > .note-home {
 	margin-top: 1px;
 }
 .sheet {
@@ -1039,14 +231,14 @@ mark {
 	overflow: hidden;
 	aspect-ratio: 1 / 1.12;
 	border-radius: 16px;
-	background: var(--sheet);
+	background: var(--ui-sheet);
 	box-shadow:
 		0 0 0 0.5px var(--ui-line),
 		0 2px 10px rgb(20 25 45 / 0.06);
 	text-align: start;
 	transition: transform 0.4s var(--ui-spring);
 }
-.tile-body:active .sheet {
+.ui-tile-body:active .sheet {
 	transform: scale(0.97);
 }
 .sheet > span {
@@ -1073,95 +265,84 @@ mark {
 	object-fit: cover;
 }
 
-/* Choosing several. */
-.choice {
-	flex: none;
+/* ------------------------------ stickers ------------------------------ */
+
+.stickers {
+	/* Its cells are measured from here. */
+	position: relative;
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
+	gap: 4px;
+	padding: 8px;
+}
+.ui-card.stickers > ::before {
+	content: none;
+}
+.sticker-tile {
 	display: grid;
 	place-items: center;
-	width: 24px;
-	height: 24px;
+	aspect-ratio: 1;
+	padding: 7px;
+	border-radius: 12px;
+	/* Up and down scrolls, until one is held. */
+	touch-action: pan-y;
+	transition: scale 0.35s var(--ui-spring);
+}
+.sticker-tile:active {
+	scale: 0.93;
+}
+.sticker-tile[data-lifted] {
+	opacity: 0.25;
+}
+.sticker-tile img {
+	display: block;
+	width: 100%;
+	height: 100%;
+	min-height: 0;
+	object-fit: contain;
+	pointer-events: none;
+}
+.sticker-tile.add {
+	color: var(--ui-accent);
+}
+.sticker-tile.add svg {
+	padding: 9px;
+	box-sizing: content-box;
 	border-radius: 50%;
-	box-shadow: inset 0 0 0 1.5px var(--ui-soft);
-	color: transparent;
-	transition: background 0.18s;
+	background: var(--ui-fill);
 }
-[aria-pressed="true"] > .choice {
-	background: var(--ui-accent);
-	box-shadow: none;
-	color: #fff;
+.sticker-ghost {
+	position: fixed;
+	z-index: 5;
+	top: 0;
+	left: 0;
+	width: 76px;
+	height: 76px;
+	object-fit: contain;
+	filter: drop-shadow(0 6px 12px rgb(0 0 0 / 0.28));
+	pointer-events: none;
 }
-.tile-body > .choice {
-	position: absolute;
-	z-index: 1;
-	top: 8px;
-	right: 8px;
+.sticker-head {
+	display: grid;
+	justify-items: center;
+	gap: 6px;
+	padding: 8px 0 2px;
+	color: var(--ui-soft);
+	font-size: 13px;
 }
-.tile-body[aria-pressed="false"] > .choice {
-	background: var(--ui-solid);
+.sticker-head img {
+	width: 120px;
+	height: 120px;
+	object-fit: contain;
+}
+.sticker-head span {
+	overflow: hidden;
+	max-width: 100%;
+	text-overflow: ellipsis;
+	white-space: nowrap;
 }
 
-.swipe {
-	position: relative;
-	overflow: hidden;
-}
-.swipe.tile {
-	min-width: 0;
-	overflow: visible;
-}
-/* Pulled to the right: what letting go will do. */
-.swipe-lead {
-	position: absolute;
-	inset: 6px auto 6px 6px;
-	display: grid;
-	place-items: center;
-	width: 52px;
-	border-radius: 13px;
-	background: var(--ui-press);
-	visibility: hidden;
-	transition:
-		background 0.18s,
-		color 0.18s;
-}
-.swipe[data-lead] .swipe-lead {
-	visibility: visible;
-}
-.swipe[data-ready] .swipe-lead {
-	background: var(--ui-accent);
-	color: #fff;
-}
-.swipe > .row {
-	transform: translateX(var(--slide-by, 0));
-	transition:
-		transform 0.38s var(--ui-spring),
-		background 0.18s;
-	touch-action: pan-y;
-}
-.swipe[data-sliding] > .row {
-	transition: none;
-}
-.swipe-actions {
-	position: absolute;
-	inset: 6px 6px 6px auto;
-	display: flex;
-	gap: 6px;
-	visibility: hidden;
-}
-.swipe:is([data-open], [data-sliding]) .swipe-actions {
-	visibility: visible;
-}
-#root .swipe-actions button {
-	display: grid;
-	place-content: center;
-	justify-items: center;
-	width: 59px;
-	border-radius: 13px;
-	background: var(--ui-press);
-	font-size: 12px;
-}
-#root .swipe-actions .danger {
-	background: var(--ui-danger);
-	color: #fff;
-}
+/* ------------------------------ settings ------------------------------ */
 
 .sample[data-text-size="small"] {
 	font-size: 16px;

@@ -1,12 +1,9 @@
+import { from, Icon, IconButton, Screen, SwipeRow } from "@yumg/float-glass/react";
 import { push } from "../app/router";
 import { emojiOf } from "../data/emoji";
 import { newId, useLibrary } from "../data/library";
 import { useSettings } from "../data/settings";
 import type { Notebook } from "../data/types";
-import { Icon } from "../ui/Icon";
-import { from } from "../ui/Overlay";
-import { IconButton, Screen } from "../ui/Screen";
-import { SwipeRow } from "../ui/SwipeRow";
 import { askDeleteNotebook, editNotebook } from "./overlays";
 import { Searchable } from "./Searchable";
 
@@ -28,21 +25,21 @@ export function Home() {
 				title="鱼忘"
 				actions={<IconButton icon="settings" label="设置" onClick={() => push({ screen: "settings" })} />}
 			>
-				<div className="card with-icons">
-					<button type="button" className="row" onClick={() => push({ screen: "notes", notebookId: null })}>
-						<span className="row-icon">
+				<div className="ui-card ui-with-icons">
+					<button type="button" className="ui-row" onClick={() => push({ screen: "notes", notebookId: null })}>
+						<span className="ui-row-icon">
 							<Icon name="stack" />
 						</span>
-						<span className="row-label">全部笔记</span>
-						<span className="row-value">{notes.length}</span>
+						<span className="ui-row-label">全部笔记</span>
+						<span className="ui-row-value">{notes.length}</span>
 						<Icon name="next" size={16} />
 					</button>
 				</div>
-				<div className="heading">
-					<h2>本子</h2>
+				<div className="ui-heading-row">
+					<h2 className="ui-heading">本子</h2>
 					<IconButton icon="plus" label="新建本子" onClick={(button) => editNotebook(from(button), notebooks)} />
 				</div>
-				<div className="card with-icons">
+				<div className="ui-card ui-with-icons">
 					{notebooks.map((notebook) => {
 						const count = counts.get(notebook.id) ?? 0;
 						return (
@@ -70,24 +67,24 @@ export function Home() {
 									},
 								]}
 							>
-								<span className="row-icon">
-									<span className="emoji">{emojiOf(notebook)}</span>
+								<span className="ui-row-icon">
+									<span className="ui-emoji">{emojiOf(notebook)}</span>
 								</span>
-								<span className="row-label">{notebook.name}</span>
-								<span className="row-value">{count}</span>
+								<span className="ui-row-label">{notebook.name}</span>
+								<span className="ui-row-value">{count}</span>
 								<Icon name="next" size={16} />
 							</SwipeRow>
 						);
 					})}
 				</div>
 				{deleted.length ? (
-					<div className="card with-icons apart">
-						<button type="button" className="row" onClick={() => push({ screen: "deleted" })}>
-							<span className="row-icon">
+					<div className="ui-card ui-with-icons ui-apart">
+						<button type="button" className="ui-row" onClick={() => push({ screen: "deleted" })}>
+							<span className="ui-row-icon">
 								<Icon name="trash" />
 							</span>
-							<span className="row-label">最近删除</span>
-							<span className="row-value">{deleted.length}</span>
+							<span className="ui-row-label">最近删除</span>
+							<span className="ui-row-value">{deleted.length}</span>
 							<Icon name="next" size={16} />
 						</button>
 					</div>

@@ -2,6 +2,23 @@
 
 规范是 [`float-glass-ui.md`](float-glass-ui.md)，原样复制自编辑器仓库。这里只写它没有规定的，以及有意不同的。
 
+## 哪些在包里，哪些在这里
+
+规范的实现是 `@yumg/float-glass`（浮岛），在编辑器仓库的 `packages/float-glass`：
+
+| 在哪里 | 有什么 |
+| --- | --- |
+| 包的 `tokens.css` | 所有变量：颜色、毛玻璃、曲线、字体。主题和毛玻璃开关看 `<html>` 上的 `data-theme`、`data-glass` |
+| 包的 `ui.css` 和 `/react` | 通用的控件，类名都以 `ui-` 开头：按钮、菜单、确认框、分段选择、列表行、提示条、页面和底栏 |
+| 包的 `editor.css` | 编辑器和画板的外观，由编辑器的 `skin={floatGlass}` 打开 |
+| 这里的 `styles/base.css` | 这个 app 才有的：页面栈、笔记行、画廊、贴纸、空状态；还有安全区和表情字体 |
+| 这里的 `editor/editor.css` | 笔记怎样铺满页面 |
+
+- 通用的改动改包，再运行 `scripts/update-editor.sh`；只有这个 app 用的，写在这里。
+- `<html data-skin="float-glass">` 写在 `index.html`，变量和 `skin` 都靠它。样式的顺序在 `main.tsx`：编辑器、包、app。
+- 要改包的变量，选择器写成 `:root[data-skin]`，否则权重不够，不生效。
+- 包不认识这个 app 的历史记录。`App.tsx` 用 `UiProvider` 把弹层接到 `router.ts`，返回键才会先关弹层；「返回」「取消」两个词和 iOS 边缘滑动也从这里传进去。
+
 ## 和规范不同的地方
 
 | 规范 | 这里 | 原因 |
@@ -12,7 +29,7 @@
 | 提示条在按钮下面 | 在顶部两个圆形按钮之间，高 44px | 放在下面会盖住大标题 |
 | 弹层用 `@starting-style` 出现 | 先摆成小的，再加 `data-open` | iOS 17.0 和旧的 Android WebView 不支持前者；这样也能中途反向 |
 
-另外加了几个变量：`--ui-solid`（关闭毛玻璃时的实色）、`--ui-veil`（确认框后面的遮罩）、`--ui-push`（页面推入的曲线）、`--sheet`（画廊里的纸）、`--ui-strong`（半粗，Android 上是 700：那里的中文字体没有 600，会显示成常规体）。
+规范之外的变量：`--ui-solid`（关闭毛玻璃时的实色）、`--ui-veil`（确认框后面的遮罩）、`--ui-push`（页面推入的曲线）、`--ui-sheet`（画廊里的纸）、`--ui-strong`（半粗，Android 上是 700：那里的中文字体没有 600，会显示成常规体）。
 
 app 图标仿照 iPhone 备忘录：一张横线纸，顶上一条蓝边和一排小孔，中间是一条鱼（一个圆、一个圆角三角、一只眼睛），30px 时也认得出。原图是 `assets/icon.svg`，用 `scripts/icons.sh` 生成各个尺寸；Android 的纸另画在 `drawable/ic_launcher_background.xml`，两处要一起改。空状态用的是同一条鱼，`public/fish.svg`。
 
@@ -76,7 +93,7 @@ app 图标仿照 iPhone 备忘录：一张横线纸，顶上一条蓝边和一�
 
 ## 在笔记中查找
 
-用编辑器自己的查找面板（`openFind()`），这里只换外观：一整条，占用顶部按钮那一行，关闭后按钮还在原处。
+用编辑器自己的查找面板（`openFind()`），外观来自包：一整条，占用顶部按钮那一行，关闭后按钮还在原处。
 
 ## 中英文混排
 
@@ -129,9 +146,9 @@ iPhone 13 Pro 及以后的 Pro 机型是 120Hz。菜单和面板的动画在 iPh
 
 ## 键盘工具栏
 
-编辑器自带，这里只换外观（`src/editor/editor.css`）：一整条胶囊，所有按钮一起横滑，插入在最前，收起键盘在最后。图标 27px，和 iPhone 备忘录差不多大（规范是 24px，编辑器默认 22px）；按钮宽 48px，多数手机上右端正好露出半个按钮，看得出还能滑。正文从它们后面穿过，光标不会停在它们或顶部按钮下面。开着的开关是浅蓝底、蓝色图标；打开了面板的按钮是灰底、蓝色图标。
+编辑器自带，外观来自包的 `editor.css`：一整条胶囊，所有按钮一起横滑，插入在最前，收起键盘在最后。图标 27px，和 iPhone 备忘录差不多大（规范是 24px，编辑器默认 22px）；按钮宽 48px，多数手机上右端正好露出半个按钮，看得出还能滑。正文从它们后面穿过，光标不会停在它们或顶部按钮下面。开着的开关是浅蓝底、蓝色图标；打开了面板的按钮是灰底、蓝色图标。
 
-点「＋」、文字样式、表情，面板从按钮处长出来，浮在工具栏上方，**键盘和工具栏都不动**（`keyboardPanels="popover"`）。再点一次按钮、点面板外面，都会收回。文字样式和表情面板留出顶部一段正文，正在改的那一行始终看得见。手机横放、上方放不下时，面板改为占用键盘的位置。
+点「＋」、文字样式、表情，面板从按钮处长出来，浮在工具栏上方，**键盘和工具栏都不动**（`keyboardPanels: "popover"`，`floatGlass` 的默认值）。再点一次按钮、点面板外面，都会收回。文字样式和表情面板留出顶部一段正文，正在改的那一行始终看得见。手机横放、上方放不下时，面板改为占用键盘的位置。
 
 什么时候出现由编辑器决定：
 
@@ -149,7 +166,7 @@ iPhone 13 Pro 及以后的 Pro 机型是 120Hz。菜单和面板的动画在 iPh
 
 - “＋” → 画板，插入后是选中状态，再点一下全屏打开。已经在笔记里的画板，第一下选中，再点打开。
 - “完成”和 Android 返回键一样：内容写回笔记，画板收起。返回键不会连笔记一起退出（`router.ts` 的 `coverScreen`）。
-- 颜色、毛玻璃开关、安全区跟随 app，变量在 `editor.css`。
+- 颜色、毛玻璃开关、安全区跟随 app，外观来自包的 `editor.css`。
 - 一次打开画的所有内容，在笔记里是一步撤销；画板里有自己的撤销。
 - 切到后台时当场保存，不等 400ms。
 - 导出的图片走系统分享（`platform.shareFile`）。
@@ -158,7 +175,7 @@ iPhone 13 Pro 及以后的 Pro 机型是 120Hz。菜单和面板的动画在 iPh
 
 ## 底色
 
-`#FBFBFD` / `#1C1C1E`。除了 `base.css`，原生工程里也各有一份，要一起改（iOS 上打开后会跟随页面当前的底色，包括在 app 里单独选的主题，这里的只用于启动时）：Android 的 `values/background.xml`、`values-night/background.xml`，iOS 的 `Background.colorset` 和 `LaunchScreen.storyboard`。
+`#FBFBFD` / `#1C1C1E`。除了包里的 `--ui-paper`，原生工程里也各有一份，要一起改（iOS 上打开后会跟随页面当前的底色，包括在 app 里单独选的主题，这里的只用于启动时）：Android 的 `values/background.xml`、`values-night/background.xml`，iOS 的 `Background.colorset` 和 `LaunchScreen.storyboard`。
 
 ## 旧的 Android WebView
 

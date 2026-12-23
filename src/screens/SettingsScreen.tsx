@@ -1,21 +1,18 @@
 import { type ReactNode, useEffect } from "react";
-import { push } from "../app/router";
+import { from, Icon, Screen, Segments } from "@yumg/float-glass/react";
+import { back, push } from "../app/router";
 import { useLibrary } from "../data/library";
 import { changeSettings, useSettings } from "../data/settings";
 import { loadStickers, useStickers } from "../data/stickers";
 import { platform } from "../platform";
-import { Icon } from "../ui/Icon";
-import { from } from "../ui/Overlay";
-import { Screen } from "../ui/Screen";
-import { Segments } from "../ui/Segments";
 import { startingNotebook } from "./Home";
 import { SortSegments } from "./Notes";
 import { pickNotebook } from "./overlays";
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
 	return (
-		<div className="row">
-			<span className="row-label">{label}</span>
+		<div className="ui-row">
+			<span className="ui-row-label">{label}</span>
 			{children}
 		</div>
 	);
@@ -28,9 +25,9 @@ export function SettingsScreen() {
 	useEffect(() => void loadStickers().catch(console.error), []);
 	const home = startingNotebook(notebooks, defaultNotebook);
 	return (
-		<Screen title="设置" canGoBack>
-			<h2>外观</h2>
-			<div className="card">
+		<Screen title="设置" onBack={back}>
+			<h2 className="ui-heading">外观</h2>
+			<div className="ui-card">
 				<Row label="主题">
 					<Segments
 						label="主题"
@@ -58,9 +55,9 @@ export function SettingsScreen() {
 					/>
 				</Row>
 			</div>
-			<p className="hint">关闭后，浮在内容上的按钮和菜单用实色，不再透出后面的内容。</p>
-			<h2>正文</h2>
-			<div className="card">
+			<p className="ui-hint">关闭后，浮在内容上的按钮和菜单用实色，不再透出后面的内容。</p>
+			<h2 className="ui-heading">正文</h2>
+			<div className="ui-card">
 				<Row label="字体">
 					<Segments
 						label="字体"
@@ -77,14 +74,14 @@ export function SettingsScreen() {
 						onChange={(next) => changeSettings({ textSize: next })}
 					/>
 				</Row>
-				<div className="row">
+				<div className="ui-row">
 					<span className="sample" data-font={font} data-text-size={textSize}>
 						鱼的记忆只有七秒，所以要写下来。
 					</span>
 				</div>
 			</div>
-			<h2>键盘</h2>
-			<div className="card">
+			<h2 className="ui-heading">键盘</h2>
+			<div className="ui-card">
 				<Row label="下拉收起">
 					<Segments
 						label="下拉收起"
@@ -94,48 +91,48 @@ export function SettingsScreen() {
 					/>
 				</Row>
 			</div>
-			<p className="hint">按住键盘上方的工具栏往下拖，收起键盘。工具栏最右边的按钮也可以收起。</p>
-			<h2>笔记</h2>
-			<div className="card">
+			<p className="ui-hint">按住键盘上方的工具栏往下拖，收起键盘。工具栏最右边的按钮也可以收起。</p>
+			<h2 className="ui-heading">笔记</h2>
+			<div className="ui-card">
 				<Row label="排序">
 					<SortSegments />
 				</Row>
 				<button
 					type="button"
-					className="row"
+					className="ui-row"
 					onClick={(e) =>
 						pickNotebook(from(e.currentTarget), "新笔记存到", notebooks, home, (id) =>
 							changeSettings({ defaultNotebook: id }),
 						)
 					}
 				>
-					<span className="row-label">新笔记存到</span>
-					<span className="row-value">{notebooks.find((each) => each.id === home)?.name}</span>
+					<span className="ui-row-label">新笔记存到</span>
+					<span className="ui-row-value">{notebooks.find((each) => each.id === home)?.name}</span>
 					<Icon name="next" size={16} />
 				</button>
 			</div>
-			<p className="hint">在某个本子里新建的笔记，直接存进那个本子。</p>
-			<h2>贴纸</h2>
-			<div className="card">
-				<button type="button" className="row" onClick={() => push({ screen: "stickers" })}>
-					<span className="row-label">我的贴纸</span>
-					<span className="row-value">{stickers || ""}</span>
+			<p className="ui-hint">在某个本子里新建的笔记，直接存进那个本子。</p>
+			<h2 className="ui-heading">贴纸</h2>
+			<div className="ui-card">
+				<button type="button" className="ui-row" onClick={() => push({ screen: "stickers" })}>
+					<span className="ui-row-label">我的贴纸</span>
+					<span className="ui-row-value">{stickers || ""}</span>
 					<Icon name="next" size={16} />
 				</button>
 			</div>
-			<p className="hint">写笔记时，在表情面板的“贴纸”里使用。</p>
-			<h2>关于</h2>
-			<div className="card">
+			<p className="ui-hint">写笔记时，在表情面板的“贴纸”里使用。</p>
+			<h2 className="ui-heading">关于</h2>
+			<div className="ui-card">
 				<Row label="内容">
-					<span className="row-value">
+					<span className="ui-row-value">
 						{notebooks.length} 个本子，{notes.length} 篇笔记
 					</span>
 				</Row>
 				<Row label="版本">
-					<span className="row-value">{__APP_VERSION__}</span>
+					<span className="ui-row-value">{__APP_VERSION__}</span>
 				</Row>
 			</div>
-			<p className="hint">笔记和贴纸只保存在这台设备上，删除 app 会一起删除。</p>
+			<p className="ui-hint">笔记和贴纸只保存在这台设备上，删除 app 会一起删除。</p>
 		</Screen>
 	);
 }

@@ -1,11 +1,9 @@
 import { type ReactNode, useDeferredValue, useMemo, useRef, useState } from "react";
+import { BottomBar, Icon, IconButton, type IconName, Segments } from "@yumg/float-glass/react";
 import { push, useMode } from "../app/router";
 import { useLibrary } from "../data/library";
 import { findNotes } from "../data/search";
 import { NOTE_PARTS, type Notebook, type NotePart } from "../data/types";
-import { Icon, type IconName } from "../ui/Icon";
-import { BottomBar, IconButton } from "../ui/Screen";
-import { Segments } from "../ui/Segments";
 import { NoteList } from "./NoteList";
 import { noteActions, pinAction } from "./overlays";
 
@@ -41,7 +39,7 @@ export function Searchable(props: {
 			{searching ? <Results query={query} notebook={props.notebook} /> : null}
 			{props.bar ?? (
 			<BottomBar>
-				<div className="ui-glass search">
+				<div className="ui-glass ui-search">
 					<Icon name="search" size={20} />
 					<input
 						ref={input}
@@ -66,11 +64,11 @@ export function Searchable(props: {
 					/>
 				</div>
 				{searching ? (
-					<div className="ui-glass leave-search">
+					<div className="ui-glass ui-round">
 						<IconButton icon="close" label="结束搜索" onClick={leave} />
 					</div>
 				) : (
-					<button type="button" className="ui-done write" aria-label="写笔记" title="写笔记" onClick={props.onWrite}>
+					<button type="button" className="ui-done ui-round" aria-label="写笔记" title="写笔记" onClick={props.onWrite}>
 						<Icon name="write" size={24} />
 					</button>
 				)}
@@ -98,7 +96,7 @@ function Results({ query, notebook }: { query: string; notebook?: Notebook }) {
 	const parts = NOTE_PARTS.filter((each) => each === part || inside.some((note) => note.has?.includes(each)));
 	return (
 		<main
-			className="scroll results"
+			className="ui-scroll results"
 			aria-label="搜索结果"
 			// Looking through what was found: the keyboard makes room.
 			onTouchMove={() => (document.activeElement as HTMLElement | null)?.blur()}
@@ -112,7 +110,7 @@ function Results({ query, notebook }: { query: string; notebook?: Notebook }) {
 				/>
 			) : null}
 			{parts.length ? (
-				<div className="chips" role="group" aria-label="只看包含这些内容的笔记">
+				<div className="ui-chips" role="group" aria-label="只看包含这些内容的笔记">
 					{parts.map((each) => (
 						<button
 							key={each}
@@ -128,7 +126,7 @@ function Results({ query, notebook }: { query: string; notebook?: Notebook }) {
 					))}
 				</div>
 			) : null}
-			<h2 role="status">
+			<h2 className="ui-heading" role="status">
 				{!asked ? (found.length ? "最近" : "还没有笔记") : found.length ? `找到 ${found.length} 篇` : "没有找到，换个词试试"}
 			</h2>
 			{found.length ? (
@@ -142,7 +140,7 @@ function Results({ query, notebook }: { query: string; notebook?: Notebook }) {
 					lead={pinAction}
 				/>
 			) : null}
-			{found.length > MOST ? <p className="hint">只列出前 {MOST} 篇，多写几个字可以缩小范围。</p> : null}
+			{found.length > MOST ? <p className="ui-hint">只列出前 {MOST} 篇，多写几个字可以缩小范围。</p> : null}
 		</main>
 	);
 }

@@ -1,6 +1,6 @@
+import { toast } from "@yumg/float-glass/react";
 import { summarize } from "../editor/document";
 import { keyOf, makeThumb, type Picture } from "../editor/thumb";
-import { toast } from "../ui/Toast";
 import { indexedDBRepository } from "./indexeddb";
 import { createStore } from "./store";
 import { daysLeft } from "./dates";

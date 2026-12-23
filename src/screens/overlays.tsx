@@ -1,13 +1,10 @@
 import { type FormEvent, useEffect, useRef, useState } from "react";
+import { type Anchor, Confirm, Icon, Menu, Popover, type RowAction, toast } from "@yumg/float-glass/react";
 import { closeOverlay, showOverlay } from "../app/router";
 import { addNotebook, deleteNotebook, deleteNotes, eraseNotes, moveNotes, pinNotes, updateNotebook } from "../data/library";
 import { DELETED_DAYS } from "../data/dates";
 import { emojiOf, NOTEBOOK_EMOJIS } from "../data/emoji";
 import type { Note, Notebook } from "../data/types";
-import { Icon } from "../ui/Icon";
-import { type Anchor, Confirm, Menu, Popover } from "../ui/Overlay";
-import type { RowAction } from "../ui/SwipeRow";
-import { toast } from "../ui/Toast";
 
 function NotebookPanel({ anchor, notebook, taken }: { anchor: Anchor; notebook?: Notebook; taken: string[] }) {
 	const [name, setName] = useState(notebook?.name ?? "");
@@ -29,8 +26,8 @@ function NotebookPanel({ anchor, notebook, taken }: { anchor: Anchor; notebook?:
 	return (
 		<Popover anchor={anchor} label={notebook ? "编辑本子" : "新建本子"}>
 			<form className="ui-panel" onSubmit={submit}>
-				<div className="name">
-					<span className="emoji" aria-hidden="true">
+				<div className="ui-panel-row">
+					<span className="ui-emoji" aria-hidden="true">
 						{emoji}
 					</span>
 					<input

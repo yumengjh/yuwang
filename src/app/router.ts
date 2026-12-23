@@ -1,3 +1,4 @@
+import type { Overlay as UiOverlay } from "@yumg/float-glass/react";
 import { createContext, type ReactNode, useContext, useEffect, useRef } from "react";
 import { createStore } from "../data/store";
 
@@ -18,11 +19,7 @@ export type Route =
  * entries of the browser's history, so every way of going back does the same. The stack is in the entry:
  * it survives the system dropping the page while the app is in the background.
  */
-export interface Overlay {
-	id: number;
-	node: ReactNode;
-	/** Nothing below can be used until it is answered. */
-	modal: boolean;
+export interface Overlay extends UiOverlay {
 	/** Draws itself, outside the app's pages; called when the user goes back. */
 	leave?: () => void;
 }

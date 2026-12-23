@@ -1,9 +1,7 @@
-import { push, showOverlay } from "../app/router";
+import { type Anchor, from, IconButton, Menu, Screen, TextButton, toast } from "@yumg/float-glass/react";
+import { back, push, showOverlay } from "../app/router";
 import { DELETED_DAYS, daysLeft } from "../data/dates";
 import { restoreNotes, useLibrary } from "../data/library";
-import { type Anchor, from, Menu } from "../ui/Overlay";
-import { IconButton, Screen, TextButton } from "../ui/Screen";
-import { toast } from "../ui/Toast";
 import { ChoosingBar, useChoosing } from "./choosing";
 import { NoteList } from "./NoteList";
 import { askErase } from "./overlays";
@@ -42,7 +40,7 @@ export function Deleted() {
 			<Screen
 				title={chosen ? choosing.title : "最近删除"}
 				note={`笔记在这里保留 ${DELETED_DAYS} 天，之后永久删除`}
-				canGoBack
+				onBack={back}
 				left={chosen ? choosing.left : undefined}
 				actions={
 					chosen ? (

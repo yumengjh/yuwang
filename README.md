@@ -63,18 +63,17 @@ src/
     thumb.ts       列表里的缩略图
     board.ts       把画板（@yumg/yueboard）加进编辑器，接上返回和分享
     stickers.ts    把贴纸接进表情面板，打开制作贴纸的页面
-    editor.css     编辑器在 app 里的外观：颜色、键盘工具栏、菜单
+    editor.css     笔记怎样铺满页面：高度、字号、给顶部按钮留的空
   platform/    iOS、Android、浏览器的差别都在这里，页面代码不问自己在哪个系统上
   app/         页面栈和返回（用浏览器的历史记录）、转场、边缘滑动
   screens/     首页、笔记列表、笔记、最近删除、设置、我的贴纸；Searchable 是带搜索的页面，
                NoteList 画列表和画廊，choosing 是选择多篇
-  ui/          悬浮按钮、弹层和菜单、确认框、分段选择、列表行、提示条、图标
-  styles/      base.css，两个系统用同一套外观
+  styles/      base.css，只有这个 app 才有的样式：页面栈、笔记列表、画廊、贴纸
 docs/          features.md 是功能清单，float-glass-ui.md 是界面规范，
                ui.md 是它在这个 app 里的用法
 ios/  android/ 原生工程
 assets/icon.svg    图标的原图，scripts/icons.sh 生成所有尺寸（需要 macOS）
-vendor/            编辑器的安装包，见下
+vendor/            编辑器、画板、外观和表情字体的安装包，见下
 ```
 
 原生代码很少：
@@ -99,11 +98,13 @@ Android 上旧的系统 WebView（低于 105）不支持编辑器的部分样式
 
 ## 界面
 
+颜色、图标、悬浮按钮、菜单、确认框、列表行这些通用的部分，以及编辑器和画板的外观，都来自 `@yumg/float-glass`（浮岛），源码在编辑器仓库的 `packages/float-glass`。这个仓库里只有页面和 app 自己的样式。
+
 按 [`docs/float-glass-ui.md`](docs/float-glass-ui.md)「浮岛毛玻璃」规范做。改界面之前先读它，以及 [`docs/ui.md`](docs/ui.md)：那里写了每个页面的布局、弹层和动画的规则、毛玻璃开关、键盘工具栏的时机，以及和规范不同的地方。
 
-## 更新编辑器
+## 更新编辑器和外观
 
-键盘工具栏等功能还没有发布到 npm（0.2.2 没有），画板也还没有发布，所以先用 `vendor/` 里的 `yumg-yueditor.tgz` 和 `yumg-yueboard.tgz`。要更新，在编辑器仓库构建好 `packages/folio` 和 `packages/board` 之后：
+键盘工具栏等功能还没有发布到 npm（0.2.2 没有），画板和浮岛也还没有发布，所以先用 `vendor/` 里的安装包。要更新，在编辑器仓库构建好 `packages/folio`、`packages/board` 和 `packages/float-glass` 之后：
 
 ```sh
 scripts/update-editor.sh /path/to/editor-start
@@ -115,5 +116,9 @@ scripts/update-editor.sh /path/to/editor-start
 
 - 以前叫“鱼忘录”。包名 `cn.yumg.yuwanglu`、数据库名和设置的键名没有跟着改：改了，手机会当成另一个 app，原来的笔记就看不到了。
 - 安卓样式的表情是 [Noto Color Emoji](https://github.com/googlefonts/noto-emoji)，按 SIL Open Font License 1.1 授权，许可证在 `vendor/yumg-yueditor-emoji.tgz` 里。
-- 编辑器和画板来自 [editor-start](https://github.com/yumengjh/editor-start)，MIT 许可证。
+- 编辑器、画板和浮岛来自 [editor-start](https://github.com/yumengjh/editor-start)，MIT 许可证。
 - 和 Apple 没有关系；“备忘录”只用来说明它像什么。
+
+## 许可证
+
+[MIT](LICENSE)。安卓样式的表情字体除外，见上。

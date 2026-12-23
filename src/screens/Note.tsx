@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { type Anchor, BottomBar, from, IconButton, Islands, Menu, type MenuItem, TextButton, toast } from "@yumg/float-glass/react";
 import { back, showOverlay } from "../app/router";
 import { daysLeft, longDate } from "../data/dates";
 import { deleteNotes, eraseNotes, findNote, pinNotes, readDocument, saveNote, useLibrary } from "../data/library";
@@ -6,9 +7,6 @@ import type { NoteDocument } from "../data/types";
 import { emptyDocument, summarize, toPlainText } from "../editor/document";
 import { type EditorHandle, NoteEditor } from "../editor/NoteEditor";
 import { platform } from "../platform";
-import { type Anchor, from, Menu, type MenuItem } from "../ui/Overlay";
-import { BottomBar, IconButton, Islands, TextButton } from "../ui/Screen";
-import { toast } from "../ui/Toast";
 import { restore } from "./Deleted";
 import { askErase, askMoveNotes } from "./overlays";
 
@@ -150,7 +148,7 @@ export function NoteScreen({ noteId, notebookId, fresh }: { noteId: string; note
 	};
 
 	return (
-		<div className="screen">
+		<div className="ui-screen">
 			{document === "failed" ? (
 				<div className="empty">
 					<p>这篇笔记没有读出来，返回后再打开试试</p>
@@ -158,12 +156,12 @@ export function NoteScreen({ noteId, notebookId, fresh }: { noteId: string; note
 			) : document && moving ? (
 				<NoteEditor ref={editor} document={document} autoFocus={fresh && !note} readOnly={trashed} onSave={save} />
 			) : null}
-			<Islands canGoBack>
+			<Islands onBack={back}>
 				<IconButton icon="more" label="更多" disabled={!note} onClick={(button) => menu(from(button))} />
 			</Islands>
 			{trashed && note?.deletedAt ? (
 				<BottomBar>
-					<div className="ui-glass choosing">
+					<div className="ui-glass ui-bar">
 						<span>还剩 {Math.max(1, daysLeft(note.deletedAt))} 天</span>
 						<TextButton
 							icon="restore"

@@ -5,7 +5,10 @@ import { loadLibrary } from "./data/library";
 import { emojiFont, settings } from "./data/settings";
 import { platform } from "./platform";
 import "@yumg/yueditor-emoji/style.css";
+// Over the editor's own styles, and the app's over both.
+import "@yumg/float-glass/style.css";
 import "./styles/base.css";
+import "./editor/editor.css";
 
 const page = document.documentElement;
 page.dataset.platform = platform.name;

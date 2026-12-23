@@ -2,6 +2,7 @@
   "name": "yuwanglu",
   "version": "0.1.0",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "engines": { "node": ">=22" },
   "scripts": {
@@ -19,6 +20,7 @@
     "@capacitor/ios": "8.7.1",
     "@codemirror/state": "^6.7.6",
     "@codemirror/view": "^6.44.2",
+    "@yumg/float-glass": "file:vendor/yumg-float-glass.tgz",
     "@yumg/yueboard": "file:vendor/yumg-yueboard.tgz",
     "@yumg/yueditor": "file:vendor/yumg-yueditor.tgz",
     "@yumg/yueditor-emoji": "file:vendor/yumg-yueditor-emoji.tgz",

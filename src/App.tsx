@@ -1,5 +1,6 @@
-import { useEffect } from "react";
-import type { Route } from "./app/router";
+import { OverlayHost, type Overlays, ToastHost, UiProvider } from "@yumg/float-glass/react";
+import { type ReactNode, useEffect } from "react";
+import { closeOverlay, type Route, showOverlay, usePlace } from "./app/router";
 import { Stack } from "./app/Stack";
 import { loadLibrary, useLibrary } from "./data/library";
 import { emojiFont, useSettings } from "./data/settings";
@@ -10,8 +11,6 @@ import { NoteScreen } from "./screens/Note";
 import { Notes } from "./screens/Notes";
 import { SettingsScreen } from "./screens/SettingsScreen";
 import { Stickers } from "./screens/Stickers";
-import { OverlayHost } from "./ui/Overlay";
-import { ToastHost } from "./ui/Toast";
 
 function render(route: Route) {
 	switch (route.screen) {
@@ -28,6 +27,24 @@ function render(route: Route) {
 		case "stickers":
 			return <Stickers />;
 	}
+}
+
+const LABELS = { back: "返回", cancel: "取消" };
+
+/** The package's parts, with the app's history: going back closes what is open. */
+function Ui({ children }: { children: ReactNode }) {
+	const { overlay } = usePlace();
+	const overlays: Overlays = {
+		// What draws itself is not theirs.
+		overlay: overlay?.leave ? null : overlay,
+		show: showOverlay,
+		close: closeOverlay,
+	};
+	return (
+		<UiProvider overlays={overlays} labels={LABELS} edgeSwipeBack={platform.edgeSwipeBack}>
+			{children}
+		</UiProvider>
+	);
 }
 
 export function App() {
@@ -57,10 +74,10 @@ export function App() {
 			</div>
 		);
 	return (
-		<>
+		<Ui>
 			<Stack render={render} />
 			<OverlayHost />
 			<ToastHost />
-		</>
+		</Ui>
 	);
 }

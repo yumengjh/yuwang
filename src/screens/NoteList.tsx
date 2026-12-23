@@ -1,10 +1,9 @@
 import type { ReactNode } from "react";
+import { Icon, type RowAction, SwipeRow } from "@yumg/float-glass/react";
 import { emojiOf } from "../data/emoji";
 import { type NoteGroup, shortDate } from "../data/dates";
 import { splitMatches } from "../data/search";
 import type { Note, Notebook } from "../data/types";
-import { Icon } from "../ui/Icon";
-import { type RowAction, SwipeRow } from "../ui/SwipeRow";
 
 interface Props {
 	groups: NoteGroup[];
@@ -38,14 +37,14 @@ export function NoteList(props: Props) {
 	const gallery = view === "gallery";
 	return groups.map((group) => (
 		<section key={group.label}>
-			{group.label ? <h2>{group.label}</h2> : null}
-			<div className={gallery ? "gallery" : "card"}>
+			{group.label ? <h2 className="ui-heading">{group.label}</h2> : null}
+			<div className={gallery ? "gallery" : "ui-card"}>
 				{group.notes.map((note) => {
 					const home = notebooks?.find((each) => each.id === note.notebookId);
 					const when = props.when?.(note) ?? shortDate(note.updatedAt);
 					const place = home ? (
 						<span className="note-home">
-							<span className="emoji small">{emojiOf(home)}</span>
+							<span className="ui-emoji ui-small">{emojiOf(home)}</span>
 							<span>{home.name}</span>
 						</span>
 					) : null;
@@ -107,15 +106,15 @@ function Sheet({ note }: { note: Note }) {
 
 function Choice(props: { on: boolean; tile: boolean; onClick(): void; children: ReactNode }) {
 	const mark = (
-		<span className="choice">
+		<span className="ui-choice">
 			<Icon name="check" size={16} />
 		</span>
 	);
 	return (
-		<div className={props.tile ? "swipe tile" : "swipe"}>
+		<div className={props.tile ? "ui-swipe ui-tile" : "ui-swipe"}>
 			<button
 				type="button"
-				className={props.tile ? "tile-body" : "row"}
+				className={props.tile ? "ui-tile-body" : "ui-row"}
 				aria-pressed={props.on}
 				onClick={props.onClick}
 			>

@@ -1,5 +1,6 @@
 import { type FormEvent, type PointerEvent, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { closeOverlay, showOverlay } from "../app/router";
+import { type Anchor, Confirm, from, Icon, IconButton, Menu, Popover, Screen, toast } from "@yumg/float-glass/react";
+import { back, closeOverlay, showOverlay } from "../app/router";
 import {
 	addPack,
 	deletePack,
@@ -15,10 +16,6 @@ import {
 	withMoved,
 } from "../data/stickers";
 import { makeStickers } from "../editor/stickers";
-import { Icon } from "../ui/Icon";
-import { type Anchor, Confirm, from, Menu, Popover } from "../ui/Overlay";
-import { IconButton, Screen } from "../ui/Screen";
-import { toast } from "../ui/Toast";
 
 const LONG_PRESS_MS = 350;
 /** Farther than this a finger is scrolling. */
@@ -38,7 +35,7 @@ function NamePanel(props: { anchor: Anchor; label: string; name: string; onName(
 	return (
 		<Popover anchor={props.anchor} label={props.label}>
 			<form className="ui-panel" onSubmit={submit}>
-				<div className="name">
+				<div className="ui-panel-row">
 					<input
 						ref={input}
 						value={name}
@@ -179,7 +176,7 @@ export function Stickers() {
 	return (
 		<Screen
 			title="我的贴纸"
-			canGoBack
+			onBack={back}
 			actions={
 				<IconButton
 					icon="plus"
@@ -209,8 +206,8 @@ export function Stickers() {
 			<div ref={root} data-sorting={lifted ? "" : undefined}>
 				{packs?.map((pack) => (
 					<section key={pack.id}>
-						<div className="heading">
-							<h2>{pack.name}</h2>
+						<div className="ui-heading-row">
+							<h2 className="ui-heading">{pack.name}</h2>
 							<button
 								type="button"
 								className="ui-btn"
@@ -221,7 +218,7 @@ export function Stickers() {
 								<Icon name="more" size={20} />
 							</button>
 						</div>
-						<div className="card stickers" data-pack={pack.id}>
+						<div className="ui-card stickers" data-pack={pack.id}>
 							{pack.stickers.map((sticker) => (
 								<button
 									key={sticker.id}
@@ -250,7 +247,7 @@ export function Stickers() {
 					</section>
 				))}
 			</div>
-			{packs?.some((pack) => pack.stickers.length) ? <p className="hint">按住一张贴纸可以拖动，换位置或换贴纸包。</p> : null}
+			{packs?.some((pack) => pack.stickers.length) ? <p className="ui-hint">按住一张贴纸可以拖动，换位置或换贴纸包。</p> : null}
 			{ghost}
 		</Screen>
 	);
@@ -332,7 +329,7 @@ function useSorting(kept: ShownPack[] | null) {
 		if (e.button !== 0 || !kept || stop.current) return;
 		const { pointerId, clientX, clientY } = e;
 		const tile = e.currentTarget;
-		const scroller = tile.closest<HTMLElement>(".scroll");
+		const scroller = tile.closest<HTMLElement>(".ui-scroll");
 		let at = { x: clientX, y: clientY };
 		let lifted = false;
 		let frame = 0;

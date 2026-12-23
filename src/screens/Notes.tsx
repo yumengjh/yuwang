@@ -1,10 +1,8 @@
+import { type Anchor, from, IconButton, Menu, type MenuItem, Screen, Segments, TextButton } from "@yumg/float-glass/react";
 import { back, push, showOverlay } from "../app/router";
 import { groupNotes, shortDate } from "../data/dates";
 import { deleteNotes, newId, useLibrary } from "../data/library";
 import { changeSettings, type Settings, useSettings } from "../data/settings";
-import { type Anchor, from, Menu, type MenuItem } from "../ui/Overlay";
-import { IconButton, Screen, TextButton } from "../ui/Screen";
-import { Segments } from "../ui/Segments";
 import { ChoosingBar, useChoosing } from "./choosing";
 import { startingNotebook } from "./Home";
 import { NoteList } from "./NoteList";
@@ -105,7 +103,7 @@ export function Notes({ notebookId }: { notebookId: string | null }) {
 			<Screen
 				title={chosen ? choosing.title : title}
 				note={inside.length ? `${inside.length} 篇笔记` : undefined}
-				canGoBack
+				onBack={back}
 				left={chosen ? choosing.left : undefined}
 				actions={
 					chosen ? choosing.done : <IconButton icon="more" label="更多" onClick={(button) => menu(from(button))} />

@@ -1,7 +1,7 @@
 import { type ReactNode, useState } from "react";
+import { BottomBar, IconButton, TextButton } from "@yumg/float-glass/react";
 import { useMode } from "../app/router";
 import type { Note } from "../data/types";
-import { BottomBar, IconButton, TextButton } from "../ui/Screen";
 
 /** Choosing several of a page's notes, to do one thing with all of them. */
 export function useChoosing(notes: Note[]) {
@@ -32,6 +32,6 @@ export function useChoosing(notes: Note[]) {
 
 export const ChoosingBar = ({ children }: { children: ReactNode }) => (
 	<BottomBar>
-		<div className="ui-glass choosing">{children}</div>
+		<div className="ui-glass ui-bar">{children}</div>
 	</BottomBar>
 );

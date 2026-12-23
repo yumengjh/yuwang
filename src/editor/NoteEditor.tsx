@@ -1,3 +1,4 @@
+import { floatGlass } from "@yumg/float-glass";
 import type { Block, FolioAPI } from "@yumg/yueditor/react";
 import { FolioEditor } from "@yumg/yueditor/react";
 import "@yumg/yueditor/style.css";
@@ -6,7 +7,6 @@ import type { NoteDocument } from "../data/types";
 import { emojiFont, useSettings } from "../data/settings";
 import "./board";
 import { noteStickers } from "./stickers";
-import "./editor.css";
 
 const SAVE_MS = 400;
 const PLACEHOLDERS = { placeholder: { h1: "标题", paragraph: "写点什么…" } };
@@ -86,6 +86,7 @@ export function NoteEditor(props: {
 				messages={PLACEHOLDERS}
 				defaultBlocks={props.document as Block[]}
 				theme={theme}
+				skin={floatGlass}
 				emojiFont={emojiFont(emoji)}
 				stickers={noteStickers}
 				onThemeChange={ignore}
@@ -98,7 +99,6 @@ export function NoteEditor(props: {
 				dropImport={false}
 				modes={["wysiwyg"]}
 				touchZoom={false}
-				keyboardPanels="popover"
 				keyboardPullDown={pullDown}
 				onChange={later}
 				onReady={(api) => {
