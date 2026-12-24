@@ -2,7 +2,7 @@ import { type Anchor, from, IconButton, Menu, type MenuItem, Screen, Segments, T
 import { useColumns } from "../app/columnCount";
 import { push, showOverlay, useBeside, usePage } from "../app/router";
 import { groupNotes, shortDate } from "../data/dates";
-import { deleteNotes, newId, useLibrary } from "../data/library";
+import { deleteNotes, findNotebook, newId, useLibrary } from "../data/library";
 import { changeSettings, type Settings, useSettings } from "../data/settings";
 import { ChoosingBar, useChoosing } from "./choosing";
 import { startingNotebook } from "./Home";
@@ -29,8 +29,8 @@ export function Notes({ notebookId }: { notebookId: string | null }) {
 	const beside = useBeside();
 	const columns = useColumns();
 	const { sort, groupByDate, view, defaultNotebook } = settings;
-	const notebook = notebooks.find((each) => each.id === notebookId);
-	const inside = notebookId ? notes.filter((note) => note.notebookId === notebookId) : notes;
+	const notebook = findNotebook(notebookId);
+	const inside = notebookId ? notes.filter((note) => note.notebookId === notebook?.id) : notes;
 	const title = notebook?.name ?? (notebookId ? "" : "全部笔记");
 	const choosing = useChoosing(inside);
 	const { chosen, ids } = choosing;

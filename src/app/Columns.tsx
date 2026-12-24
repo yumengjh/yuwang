@@ -1,5 +1,5 @@
 import { type ReactNode, useMemo } from "react";
-import { useLibrary } from "../data/library";
+import { findNotebook, useLibrary } from "../data/library";
 import { useColumns } from "./columnCount";
 import { ALL_NOTES, DEPTH, type Route, usePlace } from "./router";
 import { Stack } from "./Stack";
@@ -13,7 +13,7 @@ export function Columns({ render, nothing }: { render(route: Route): ReactNode; 
 	const columns = useColumns();
 	const [lists, open] = useMemo(() => {
 		const there = (route: Route) =>
-			route.screen !== "notes" || !route.notebookId || notebooks.some((each) => each.id === route.notebookId);
+			route.screen !== "notes" || !route.notebookId || Boolean(findNotebook(route.notebookId));
 		return [
 			stack.filter((route) => DEPTH[route.screen] === 1 && there(route)),
 			stack.filter((route) => DEPTH[route.screen] > 1),

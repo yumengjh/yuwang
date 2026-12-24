@@ -162,6 +162,39 @@ async function completeNotes(notes: Note[]) {
 
 /* ------------------------------ notebooks ------------------------------ */
 
+/** Notebooks that became one with another: which one, by the id of the one that is gone. */
+const JOINED = "yuwanglu:joined";
+function joined(): Record<string, string> {
+	try {
+		return JSON.parse(localStorage.getItem(JOINED) ?? "{}");
+	} catch {
+		return {};
+	}
+}
+function rememberJoined(into: Map<string, string>) {
+	if (!into.size) return;
+	try {
+		localStorage.setItem(JOINED, JSON.stringify({ ...joined(), ...Object.fromEntries(into) }));
+	} catch {
+		// Private mode or a full disk: what still names the old one goes to the first.
+	}
+}
+
+/** The notebook with this id, or the one it became. */
+export function findNotebook(id: string | null | undefined) {
+	const { notebooks } = library.get();
+	const here = notebooks.find((each) => each.id === id);
+	if (here || !id) return here;
+	const into = joined();
+	const seen = new Set<string>();
+	for (let next = into[id]; next && !seen.has(next); next = into[next]) {
+		seen.add(next);
+		const found = notebooks.find((each) => each.id === next);
+		if (found) return found;
+	}
+}
+const homeOf = (id: string) => (findNotebook(id) ?? library.get().notebooks[0])?.id ?? id;
+
 export function addNotebook(name: string, emoji: string) {
 	const notebook: Notebook = { id: newId(), name, emoji, createdAt: Date.now() };
 	change({ notebooks: [...library.get().notebooks, notebook] });
@@ -228,7 +261,9 @@ export function saveNote(id: string, notebookId: string, document: NoteDocument,
 	const now = Date.now();
 	const old = findAny(id);
 	return writeNote(
-		old ? { ...old, updatedAt: here ? now : old.updatedAt } : { id, notebookId, createdAt: now, updatedAt: now },
+		old
+			? { ...old, updatedAt: here ? now : old.updatedAt }
+			: { id, notebookId: homeOf(notebookId), createdAt: now, updatedAt: now },
 		document,
 		summary,
 	);
@@ -281,6 +316,12 @@ export async function removeHere(ids: string[]) {
 	const { notebooks } = library.get();
 	const notes = everything().filter((note) => gone.has(note.id));
 	const left = notebooks.filter((each) => !gone.has(each.id));
+	const into = new Map<string, string>();
+	for (const { id, name } of notebooks) {
+		const same = gone.has(id) && left.find((each) => each.name === name);
+		if (same) into.set(id, same.id);
+	}
+	rememberJoined(into);
 	change({ notebooks: left, ...sorted(everything().filter((note) => !gone.has(note.id))) });
 	// Two devices each kept another last one.
 	if (!left.length) addNotebook("随手记", "📝");
@@ -296,27 +337,34 @@ export function tidy() {
 	const { notebooks, notes } = library.get();
 	const homes = new Set(notebooks.map((each) => each.id));
 	const lost = notes.filter((note) => !homes.has(note.notebookId)).map((note) => note.id);
-	if (lost.length) moveNotes(lost, notebooks[0].id);
+	if (lost.length) void changeNotes(lost, (note) => ({ notebookId: homeOf(note.notebookId) }));
 }
 
 /**
- * Two devices that meet for the first time both have a "随手记", for one: of
- * notebooks that look the same the oldest takes the notes of the others.
+ * Two devices may each make a notebook of the same name, and all make the first
+ * ones: they become one, as the app has no two of a name. The oldest stays, the
+ * same on every device, and takes the notes of the others.
  */
-export async function joinNotebooks() {
+export function joinNotebooks() {
 	const kept = new Map<string, Notebook>();
-	for (const notebook of library.get().notebooks) {
-		const look = `${notebook.emoji ?? notebook.color} ${notebook.name}`;
-		const first = kept.get(look);
-		if (!first) {
-			kept.set(look, notebook);
-			continue;
-		}
-		const inside = everything().filter((note) => note.notebookId === notebook.id);
-		if (!(await changeNotes(inside.map((note) => note.id), () => ({ notebookId: first.id })))) return;
-		change({ notebooks: library.get().notebooks.filter((each) => each.id !== notebook.id) });
-		await keep(repository.deleteNotebook(notebook.id));
+	const into = new Map<string, string>();
+	for (const notebook of [...library.get().notebooks].sort(byAge)) {
+		const first = kept.get(notebook.name);
+		if (first) into.set(notebook.id, first.id);
+		else kept.set(notebook.name, notebook);
 	}
+	if (!into.size) return;
+	rememberJoined(into);
+	const inside = everything().filter((note) => into.has(note.notebookId));
+	// In the lists all at once: the sync never sees half of it. In the store the notes first.
+	const moved = changeNotes(
+		inside.map((note) => note.id),
+		(note) => ({ notebookId: into.get(note.notebookId) }),
+	);
+	change({ notebooks: [...kept.values()] });
+	void moved.then((safe) => {
+		if (safe) for (const id of into.keys()) void keep(repository.deleteNotebook(id));
+	});
 }
 
 export const pinNotes = (ids: string[], pinned: boolean) => void changeNotes(ids, () => ({ pinned }));
@@ -331,7 +379,8 @@ export const setReadOnly = (id: string, readOnly: boolean) =>
 /** A conflict copy is a note like any other from now on. */
 export const keepCopy = (id: string) => void changeNotes([id], () => ({ conflictOf: undefined }));
 
-export const moveNotes = (ids: string[], notebookId: string) => void changeNotes(ids, () => ({ notebookId }));
+export const moveNotes = (ids: string[], notebookId: string) =>
+	void changeNotes(ids, () => ({ notebookId: homeOf(notebookId) }));
 
 /** Into "recently deleted"; the message that says so can bring them back at once. */
 export async function deleteNotes(ids: string[]) {
@@ -343,13 +392,8 @@ export async function deleteNotes(ids: string[]) {
 }
 
 export function restoreNotes(ids: string[]) {
-	const { notebooks } = library.get();
-	const homes = new Set(notebooks.map((each) => each.id));
-	void changeNotes(ids, (note) => ({
-		deletedAt: undefined,
-		// Its notebook may be gone.
-		notebookId: homes.has(note.notebookId) ? note.notebookId : notebooks[0].id,
-	}));
+	// Its notebook may be gone.
+	void changeNotes(ids, (note) => ({ deletedAt: undefined, notebookId: homeOf(note.notebookId) }));
 }
 
 /** The versions first: should the app end in between, the note is still there to delete. */

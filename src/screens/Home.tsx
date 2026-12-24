@@ -2,7 +2,7 @@ import { from, Icon, IconButton, Screen, SwipeRow } from "@yumg/float-glass/reac
 import { useColumns } from "../app/columnCount";
 import { push, useBeside } from "../app/router";
 import { emojiOf } from "../data/emoji";
-import { newId, useLibrary } from "../data/library";
+import { findNotebook, newId, useLibrary } from "../data/library";
 import { useSettings } from "../data/settings";
 import type { Notebook } from "../data/types";
 import { askDeleteNotebook, editNotebook } from "./overlays";
@@ -11,7 +11,7 @@ import { useSyncing } from "./syncing";
 
 /** Where a note goes that is not started inside a notebook. */
 export function startingNotebook(notebooks: Notebook[], preferred: string | null) {
-	return (notebooks.find((each) => each.id === preferred) ?? notebooks[0]).id;
+	return (findNotebook(preferred) ?? notebooks[0]).id;
 }
 
 export function Home() {
@@ -24,7 +24,8 @@ export function Home() {
 	for (const { notebookId } of notes) counts.set(notebookId, (counts.get(notebookId) ?? 0) + 1);
 	const write = () =>
 		push({ screen: "note", noteId: newId(), notebookId: startingNotebook(notebooks, defaultNotebook), fresh: true });
-	const isShown = (notebookId: string | null) => (list?.screen === "notes" && list.notebookId === notebookId) || undefined;
+	const shown = list?.screen === "notes" ? (findNotebook(list.notebookId)?.id ?? null) : undefined;
+	const isShown = (notebookId: string | null) => shown === notebookId || undefined;
 	const page = (
 			<Screen
 				title="鱼忘"

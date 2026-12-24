@@ -108,7 +108,7 @@ function createReport() {
 }
 
 /** Once for this device and server, after both have all there is. */
-async function join(name: string, sync: LibrarySync, run: () => unknown) {
+async function join(name: string, sync: LibrarySync, run = () => {}) {
 	if (await repository.sync.get(name)) return;
 	await sync.sync();
 	await run();
@@ -138,13 +138,17 @@ async function begin({ syncServer, syncKey, syncStickers, syncConflicts }: Setti
 		// One small request while the app is on the screen, for two devices side by side.
 		pullInterval: 10_000,
 		onStatus(state, error) {
-			if (state === "synced") tidy();
+			if (state === "synced") {
+				// All that the server has is here now.
+				joinNotebooks();
+				tidy();
+			}
 			report("notes", state as PartState, error);
 			// Also what did not get through before.
 			if (state === "synced") void versions?.sync().catch(() => {});
 		},
 	});
-	const joined = join(NOTES_JOINED, notes, joinNotebooks);
+	const joined = join(NOTES_JOINED, notes);
 
 	let stickers: LibrarySync | null = null;
 	let versions: VersionsRunning | null = null;
