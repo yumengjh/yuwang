@@ -116,7 +116,8 @@ src/
                NoteList 画列表和画廊，choosing 是选择多篇
   styles/      base.css，只有这个 app 才有的样式：页面栈、笔记列表、待办、画廊、贴纸
 docs/          features.md 是功能清单，float-glass-ui.md 是界面规范，ui.md 是它在
-               这个 app 里的用法，desktop.md 是电脑版的设计，server.md 是同步用的服务器
+               这个 app 里的用法，desktop.md 是电脑版的设计，
+               yu-format.md 是备份文件的格式，server.md 是同步用的服务器
 ios/  android/ 原生工程
 desktop/       电脑版的窗口，用 Rust 写，不在下面的工作区里：构建服务器时不会带上它
 Cargo.toml         Rust 的工作区，成员是 crates/ 下的每一个
@@ -157,7 +158,7 @@ Android 上旧的系统 WebView（低于 105）不支持编辑器的部分样式
 - 历史版本在四张 `version:` 开头的表里，所有笔记共用，相同的内容只存一份。永久删除笔记时一起删除（`forgetVersions`）。
 - 数据库版本 2 加了贴纸的两张表，版本 3 加了历史版本的四张和同步的一张。升级只新建缺少的表，原来的笔记不动。以后再加表也这样做。
 - 浏览器里可能开着几个标签页，每次写完都用 `data/tabs.ts` 告诉别的，否则旧的那一份会盖掉新的。
-- **以后的全部导出和换手机**：还没有做，但内容都能从 `Repository` 读出来（`load`、`readDocument`、`loadStickers`），编号固定，图片存字节，不存临时地址；加新的数据时也要这样，并放进这个接口。不在里面的只有设置（`localStorage`）。
+- **以后的全部导出和换手机**：还没有做，用自己的 `.yu` 文件，设计在 [docs/yu-format.md](docs/yu-format.md)。内容都能从 `Repository` 读出来（`load`、`readDocument`、`loadStickers`），编号固定，图片存字节，不存临时地址；加新的数据时也要这样，并放进这个接口。不在里面的只有设置（`localStorage`）。
 - 缩略图取第一张图片或画板，没有时取第一张贴纸，长边 360px 的 JPEG。别的网站上的图片如果不允许读取，就没有缩略图。
 
 ## 界面
