@@ -1,13 +1,13 @@
 import { OverlayHost, type Overlays, ToastHost, UiProvider } from "@yumg/float-glass/react";
 import { type ReactNode, useEffect } from "react";
 import { Columns } from "./app/Columns";
-import { closeOverlay, type Route, showOverlay, usePlace } from "./app/router";
-import { loadLibrary, useLibrary } from "./data/library";
-import { emojiFont, useSettings } from "./data/settings";
+import { closeOverlay, type Route, showOverlay, start, usePlace } from "./app/router";
+import { getLibrary, loadLibrary, useLibrary } from "./data/library";
+import { emojiFont, settings, useSettings } from "./data/settings";
 import { startSync } from "./editor/sync";
 import { platform } from "./platform";
 import { Deleted } from "./screens/Deleted";
-import { Home } from "./screens/Home";
+import { Home, newNote } from "./screens/Home";
 import { NoteScreen } from "./screens/Note";
 import { Notes } from "./screens/Notes";
 import { SettingsScreen } from "./screens/SettingsScreen";
@@ -69,6 +69,12 @@ export function App() {
 	useEffect(() => {
 		document.documentElement.dataset.emoji = emojiFont(emoji) ? "android" : "system";
 	}, [emoji]);
+
+	// Not before: a new note needs a notebook.
+	const ready = status === "ready";
+	useEffect(() => {
+		if (ready) platform.onWrite?.(() => start(newNote(getLibrary().notebooks, settings.get().defaultNotebook)));
+	}, [ready]);
 
 	if (status === "loading") return null;
 	if (status === "failed")

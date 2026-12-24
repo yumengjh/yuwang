@@ -1,7 +1,7 @@
 import { from, Icon, IconButton, Screen, SwipeRow } from "@yumg/float-glass/react";
 import { isInView } from "@yumg/yuetodo/tasks";
 import { useColumns } from "../app/columnCount";
-import { push, useBeside } from "../app/router";
+import { push, type Route, useBeside } from "../app/router";
 import { emojiOf } from "../data/emoji";
 import { findNotebook, newId, useLibrary } from "../data/library";
 import { useSettings } from "../data/settings";
@@ -15,6 +15,14 @@ export function startingNotebook(notebooks: Notebook[], preferred: string | null
 	return (findNotebook(preferred) ?? notebooks[0]).id;
 }
 
+/** A new note that is not started inside a notebook. */
+export const newNote = (notebooks: Notebook[], preferred: string | null): Route => ({
+	screen: "note",
+	noteId: newId(),
+	notebookId: startingNotebook(notebooks, preferred),
+	fresh: true,
+});
+
 export function Home() {
 	const { notebooks, notes, deleted } = useLibrary();
 	const { defaultNotebook } = useSettings();
@@ -25,8 +33,7 @@ export function Home() {
 	for (const { notebookId } of notes) counts.set(notebookId, (counts.get(notebookId) ?? 0) + 1);
 	let toDo = 0;
 	for (const { tasks } of notes) for (const task of tasks ?? []) if (!task.checked && isInView(task, "all")) toDo++;
-	const write = () =>
-		push({ screen: "note", noteId: newId(), notebookId: startingNotebook(notebooks, defaultNotebook), fresh: true });
+	const write = () => push(newNote(notebooks, defaultNotebook));
 	const shown = list?.screen === "notes" ? (findNotebook(list.notebookId)?.id ?? null) : undefined;
 	const isShown = (notebookId: string | null) => shown === notebookId || undefined;
 	const page = (

@@ -255,9 +255,18 @@ iPhone 13 Pro 及以后的 Pro 机型是 120Hz。菜单和面板的动画在 iPh
 - 笔记列表的预览里显示“[画板]”。
 - 画板的代码在打开时才加载。
 
+## 小组件
+
+`ios/App/Widget/WriteWidget.swift`，原生画的，用不了包里的变量，所以颜色在它自己的 `Assets.xcassets`：`Paper` 是底色，`Accent` 是主色。鱼和笔是 `public/fish.svg` 和包里的 `write` 图标，改了要一起改。
+
+- 主屏幕：左上角一条鱼，左下角「写笔记」，右下角一个实心主色的圆按钮。整块都能点。
+- 锁定屏幕：一个圆，里面只有笔。
+- 系统把主屏幕换成单色或透明时，颜色都没有了，只剩深浅：圆按钮的底变淡，笔才看得出；鱼的眼睛是挖空的。
+- 点了之后打开 `yuwanglu://write`，由 `platform.onWrite` 接住，再用 `router.ts` 的 `start()` 打开：首页上面盖一篇新笔记，**换掉**原来开着的所有页面，不越叠越多。app 没在运行时，等笔记读出来以后再打开。
+
 ## 底色
 
-`#FBFBFD` / `#1C1C1E`。除了包里的 `--ui-paper`，原生工程里也各有一份，要一起改（iOS 上打开后会跟随页面当前的底色，包括在 app 里单独选的主题，这里的只用于启动时）：Android 的 `values/background.xml`、`values-night/background.xml`，iOS 的 `Background.colorset` 和 `LaunchScreen.storyboard`。
+`#FBFBFD` / `#1C1C1E`。除了包里的 `--ui-paper`，原生工程里也各有一份，要一起改（iOS 上打开后会跟随页面当前的底色，包括在 app 里单独选的主题，这里的只用于启动时）：Android 的 `values/background.xml`、`values-night/background.xml`，iOS 的 `Background.colorset` 和 `LaunchScreen.storyboard`，以及小组件的 `Paper.colorset`。
 
 ## 旧的 Android WebView
 

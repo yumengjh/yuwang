@@ -125,6 +125,18 @@ function enter(stack: Route[], jump: boolean) {
 	place.set({ stack, overlay: null, dragged: false, at });
 }
 
+/**
+ * From outside the app, such as its widget: this page over the first one, in
+ * place of all that was open.
+ */
+export function start(route: Route) {
+	const { overlay } = place.get();
+	(document.activeElement as HTMLElement | null)?.blur();
+	enter([{ screen: "home" }, route], true);
+	// What draws itself over the pages, such as a board, would stay.
+	overlay?.leave?.();
+}
+
 export function back(options?: { dragged: boolean }) {
 	const { stack, at } = place.get();
 	if (stack.length < 2) return;

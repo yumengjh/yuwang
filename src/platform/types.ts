@@ -22,6 +22,8 @@ export interface Platform {
 	followKeyboard?(): void;
 	/** Where the page does not reach the edges of the screen, and is told otherwise. */
 	fitSafeArea?(): void;
+	/** The widget asks for a new note; also when that is what started the app. */
+	onWrite?(write: () => void): void;
 	/** Android's back button. `goBack` says false when there is nothing to go back to. */
 	onBackButton?(goBack: () => boolean): void;
 }
