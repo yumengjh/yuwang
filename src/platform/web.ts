@@ -1,5 +1,6 @@
 import { fitSafeArea } from "@yumg/float-glass";
 import { toast } from "@yumg/float-glass/react";
+import { copy } from "./copy";
 import type { Platform } from "./types";
 
 /** In a browser, on a phone or a computer. */
@@ -29,7 +30,7 @@ export const web: Platform = {
 	/** Many browsers on computers have nothing to share with: there it is copied. */
 	async shareText(text) {
 		if (!navigator.share) {
-			await navigator.clipboard.writeText(text);
+			await copy(text);
 			toast("已复制");
 			return;
 		}

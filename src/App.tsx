@@ -2,6 +2,7 @@ import { OverlayHost, type Overlays, ToastHost, UiProvider } from "@yumg/float-g
 import { type ReactNode, useEffect, useLayoutEffect, useState } from "react";
 import { Columns } from "./app/Columns";
 import { begin, closeOverlay, type Route, showOverlay, start, usePlace } from "./app/router";
+import { useAppShortcuts } from "./app/shortcuts";
 import { getLibrary, loadLibrary, useLibrary } from "./data/library";
 import { emojiFont, settings, useSettings } from "./data/settings";
 import { startSync } from "./editor/sync";
@@ -39,7 +40,7 @@ function render(route: Route) {
 	}
 }
 
-const LABELS = { back: "返回", cancel: "取消" };
+const LABELS = { back: "返回", cancel: "取消", close: "关闭" };
 
 /** The package's parts, with the app's history: going back closes what is open. */
 function Ui({ children }: { children: ReactNode }) {
@@ -57,9 +58,14 @@ function Ui({ children }: { children: ReactNode }) {
 	);
 }
 
+function AppShortcuts() {
+	useAppShortcuts();
+	return null;
+}
+
 export function App() {
 	const { status } = useLibrary();
-	const { theme, glass, emoji } = useSettings();
+	const { theme, glass, emoji, spacing } = useSettings();
 	useEffect(() => {
 		document.documentElement.dataset.theme = theme;
 		platform.setTheme(theme);
@@ -68,6 +74,10 @@ export function App() {
 	useEffect(() => {
 		document.documentElement.dataset.glass = glass ? "on" : "off";
 	}, [glass]);
+
+	useEffect(() => {
+		document.documentElement.dataset.spacing = spacing ? "on" : "off";
+	}, [spacing]);
 
 	useEffect(() => {
 		document.documentElement.dataset.emoji = emojiFont(emoji) ? "android" : "system";
@@ -102,6 +112,7 @@ export function App() {
 		);
 	return (
 		<Ui>
+			<AppShortcuts />
 			<Columns
 				render={render}
 				nothing={

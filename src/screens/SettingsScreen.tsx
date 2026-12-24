@@ -4,18 +4,23 @@ import { useColumns } from "../app/columnCount";
 import { push, type Route, showOverlay, usePage } from "../app/router";
 import { emojiOf } from "../data/emoji";
 import { findNotebook, useLibrary } from "../data/library";
-import { changeSettings, useSettings } from "../data/settings";
+import { changeSettings, type Settings, useSettings } from "../data/settings";
 import { loadStickers, useStickers } from "../data/stickers";
 import type { Notebook } from "../data/types";
 import { inboxOf } from "../editor/todo";
 import { platform } from "../platform";
+import { MOD } from "../platform/keys";
 import { startingNotebook, startNoteOf, startRoute } from "./Home";
 import { SortSegments } from "./Notes";
 import { pickNotebook } from "./overlays";
+import { showShortcuts } from "./Shortcuts";
 import { SyncRow } from "./Sync";
 
 /** With a mouse there is no toolbar above a keyboard. */
 const TOUCH = !matchMedia("(pointer: fine)").matches;
+/** What older phones cannot draw is not offered. */
+const FADES = CSS.supports("selector(:has(a))");
+const SPACES = CSS.supports("text-autospace", "normal");
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
 	return (
@@ -23,6 +28,23 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
 			<span className="ui-row-label">{label}</span>
 			{children}
 		</div>
+	);
+}
+
+type Switched = { [K in keyof Settings]: Settings[K] extends boolean ? K : never }[keyof Settings];
+
+/** Something that is on or off. */
+function Switch({ label, of }: { label: string; of: Switched }) {
+	const on = useSettings()[of];
+	return (
+		<Row label={label}>
+			<Segments
+				label={label}
+				value={on ? "on" : "off"}
+				options={[["on", "打开"], ["off", "关闭"]] as const}
+				onChange={(next) => changeSettings({ [of]: next === "on" })}
+			/>
+		</Row>
 	);
 }
 
@@ -66,7 +88,7 @@ export function SettingsScreen() {
 	const { onBack } = usePage();
 	const settings = useSettings();
 	const columns = useColumns();
-	const { theme, glass, pullDown, toolbar, font, textSize, textWidth, emoji, readOnly, defaultNotebook, todoNote, syncServer, syncStickers } =
+	const { theme, toolbar, font, textSize, codeSize, textWidth, emoji, defaultNotebook, todoNote, syncServer, syncStickers } =
 		settings;
 	const stickers = useStickers()?.reduce((n, pack) => n + pack.stickers.length, 0);
 	useEffect(() => void loadStickers().catch(console.error), []);
@@ -94,14 +116,7 @@ export function SettingsScreen() {
 						/>
 					</Row>
 				)}
-				<Row label="毛玻璃">
-					<Segments
-						label="毛玻璃"
-						value={glass ? "on" : "off"}
-						options={[["on", "打开"], ["off", "关闭"]] as const}
-						onChange={(next) => changeSettings({ glass: next === "on" })}
-					/>
-				</Row>
+				<Switch label="毛玻璃" of="glass" />
 			</div>
 			<p className="ui-hint">关闭后，浮在内容上的按钮和菜单用实色，不再透出后面的内容。</p>
 			<h2 className="ui-heading">正文</h2>
@@ -122,6 +137,14 @@ export function SettingsScreen() {
 						onChange={(next) => changeSettings({ textSize: next })}
 					/>
 				</Row>
+				<Row label="代码字号">
+					<Segments
+						label="代码字号"
+						value={codeSize}
+						options={[["small", "小"], ["medium", "标准"], ["large", "大"]] as const}
+						onChange={(next) => changeSettings({ codeSize: next })}
+					/>
+				</Row>
 				{columns > 1 ? (
 					<Row label="宽度">
 						<Segments
@@ -132,41 +155,45 @@ export function SettingsScreen() {
 						/>
 					</Row>
 				) : null}
+				{SPACES ? <Switch label="中英文间距" of="spacing" /> : null}
 				<div className="ui-row">
 					<span className="sample" data-font={font} data-text-size={textSize}>
-						鱼的记忆只有七秒，所以要写下来。
+						鱼的记忆只有7秒，所以要用App写下来。
+						<code data-code-size={codeSize}>const seconds = 7;</code>
 					</span>
 				</div>
 			</div>
-			{TOUCH ? (
+			<h2 className="ui-heading">写作</h2>
+			<div className="ui-card">
+				{FADES ? <Switch label="专注模式" of="focusMode" /> : null}
+				<Switch label="打字机滚动" of="typewriter" />
+				{TOUCH ? <Switch label="下拉收起键盘" of="pullDown" /> : null}
+			</div>
+			<p className="ui-hint">
+				{FADES ? "专注模式只突出正在写的一段，其余变淡。" : null}
+				打字机滚动让正在写的一行停在同样的高度。
+				{TOUCH ? "下拉收起：按住键盘上方的工具栏往下拖，键盘就收起来。" : null}
+			</p>
+			{TOUCH ? null : (
 				<>
-					<h2 className="ui-heading">键盘</h2>
-					<div className="ui-card">
-						<Row label="下拉收起">
+					<div className="ui-card ui-apart">
+						<Row label="工具栏">
 							<Segments
-								label="下拉收起"
-								value={pullDown ? "on" : "off"}
-								options={[["on", "打开"], ["off", "关闭"]] as const}
-								onChange={(next) => changeSettings({ pullDown: next === "on" })}
-							/>
-						</Row>
-					</div>
-					<p className="ui-hint">按住键盘上方的工具栏往下拖，收起键盘。工具栏最右边的按钮也可以收起。</p>
-				</>
-			) : (
-				<>
-					<h2 className="ui-heading">工具栏</h2>
-					<div className="ui-card">
-						<Row label="位置">
-							<Segments
-								label="工具栏的位置"
+								label="工具栏"
 								value={toolbar}
-								options={[["top", "上面"], ["bottom", "下面"]] as const}
+								options={[["top", "上面"], ["bottom", "下面"], ["none", "隐藏"]] as const}
 								onChange={(next) => changeSettings({ toolbar: next })}
 							/>
 						</Row>
+						<Switch label="选中文字时的浮动工具栏" of="inlineToolbar" />
+						<Switch label="字数统计" of="counter" />
+						<button type="button" className="ui-row" onClick={showShortcuts}>
+							<span className="ui-row-label">快捷键</span>
+							<span className="ui-row-value">{MOD} /</span>
+							<Icon name="next" size={16} />
+						</button>
 					</div>
-					<p className="ui-hint">写笔记时的格式工具，放在笔记的上面或下面。</p>
+					<p className="ui-hint">隐藏工具栏后，用 / 插入内容，用浮动工具栏或快捷键改格式。字数在笔记的右下角。</p>
 				</>
 			)}
 			<h2 className="ui-heading">启动</h2>
@@ -208,14 +235,7 @@ export function SettingsScreen() {
 			</div>
 			<p className="ui-hint">在某个本子里新建的笔记，直接存进那个本子。在“待办”页面添加的，都加进选好的那篇笔记。</p>
 			<div className="ui-card ui-apart">
-				<Row label="默认只读">
-					<Segments
-						label="默认只读"
-						value={readOnly ? "on" : "off"}
-						options={[["on", "打开"], ["off", "关闭"]] as const}
-						onChange={(next) => changeSettings({ readOnly: next === "on" })}
-					/>
-				</Row>
+				<Switch label="默认只读" of="readOnly" />
 			</div>
 			<p className="ui-hint">打开后，笔记先只能看，点右上角的笔再修改。某一篇想不一样，在它的“更多”里改“只读”。</p>
 			<h2 className="ui-heading">贴纸</h2>

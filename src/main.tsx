@@ -16,6 +16,7 @@ const page = document.documentElement;
 page.dataset.platform = platform.name;
 page.dataset.theme = settings.get().theme;
 page.dataset.glass = settings.get().glass ? "on" : "off";
+page.dataset.spacing = settings.get().spacing ? "on" : "off";
 page.dataset.emoji = emojiFont(settings.get().emoji) ? "android" : "system";
 
 // Ask the browser not to clear the notes when the phone runs out of space.

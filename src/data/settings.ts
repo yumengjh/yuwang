@@ -8,11 +8,23 @@ export interface Settings {
 	/** Pulling the toolbar down puts the keyboard away. */
 	pullDown: boolean;
 	/** Where the tools for a mouse are; with a finger they are above the keyboard. */
-	toolbar: "top" | "bottom";
+	toolbar: "top" | "bottom" | "none";
+	/** With a mouse: the small one over selected text. */
+	inlineToolbar: boolean;
+	/** With a mouse: how much is written, in the corner of a note. */
+	counter: boolean;
+	/** All but the paragraph being written fades. */
+	focusMode: boolean;
+	/** The line being written stays at the same height. */
+	typewriter: boolean;
+	/** A little air between Chinese and Latin letters or digits; the text itself has none. */
+	spacing: boolean;
 	font: "sans" | "serif";
 	/** Android's emoji on every phone, or the phone's own. */
 	emoji: "android" | "system";
 	textSize: "small" | "medium" | "large";
+	/** Of the code in blocks. */
+	codeSize: "small" | "medium" | "large";
 	/** Where pages stand side by side: easy to read, or all the width there is. */
 	textWidth: "standard" | "full";
 	/** There as well: an open note has the window to itself. */
@@ -54,9 +66,15 @@ const defaults: Settings = {
 	glass: true,
 	pullDown: true,
 	toolbar: "top",
+	inlineToolbar: true,
+	counter: true,
+	focusMode: false,
+	typewriter: false,
+	spacing: true,
 	font: "sans",
 	emoji: "android",
 	textSize: "medium",
+	codeSize: "medium",
 	textWidth: "standard",
 	listsHidden: false,
 	outlineHidden: false,

@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { type Anchor, BottomBar, from, IconButton, Islands, Menu, type MenuItem, TextButton, toast } from "@yumg/float-glass/react";
-import { useColumns } from "../app/columnCount";
-import { goBack, isOpen, push, showOverlay, useMode, usePage } from "../app/router";
+import { type Anchor, BottomBar, from, IconButton, Islands, Menu, type MenuItem, Segments, TextButton, toast } from "@yumg/float-glass/react";
+import { alone, useColumns, useRoomForTwo } from "../app/columnCount";
+import { closeOverlay, goBack, isCovered, isOpen, push, showOverlay, useMode, usePage } from "../app/router";
 import { followEdge } from "../app/Stack";
 import { daysLeft, longDate } from "../data/dates";
 import {
@@ -23,10 +23,31 @@ import type { NoteDocument } from "../data/types";
 import { emptyDocument, summarize, toPlainText } from "../editor/document";
 import { type EditorHandle, NoteEditor } from "../editor/NoteEditor";
 import { type OpenDocument, type OpenNote, openNotes, useRunningSync } from "../editor/sync";
+import { MOUSE, VIEWS, type View } from "../editor/options";
 import { platform } from "../platform";
+import { copy } from "../platform/copy";
+import { withMod } from "../platform/keys";
+import { Counter, createStats, StatsLines } from "./Counter";
 import { restore } from "./Deleted";
 import { createOutline, hasOutline, OutlineIsland, showOutline, useHasOutline, useOutlineRoom } from "./Outline";
 import { ask, askErase, askMoveNotes } from "./overlays";
+import { showShortcuts } from "./Shortcuts";
+
+const VIEW_NAMES: Record<View, string> = { wysiwyg: "编辑", split: "对照", source: "源码", preview: "预览" };
+/** Without the two beside each other, which need the room. */
+const NARROW_VIEWS = VIEWS.filter((view) => view !== "split");
+
+/** Copying has to begin right in the press; the menu goes after that. */
+const copied = (copying: Promise<void>) => {
+	copying.then(
+		() => toast("已复制"),
+		(error) => {
+			console.error(error);
+			toast("没有复制成功，请再试一次");
+		},
+	);
+	closeOverlay();
+};
 
 /** Sharing ends in the system's sheet; not getting there is said. */
 const share = (sharing: Promise<void>) =>
@@ -63,7 +84,7 @@ interface Props {
 
 export function NoteScreen({ noteId, notebookId, fresh, at }: Props) {
 	const { notebooks, notes, deleted } = useLibrary();
-	const { readOnly: byDefault, listsHidden, outlineHidden } = useSettings();
+	const { readOnly: byDefault, listsHidden, outlineHidden, focusMode, counter } = useSettings();
 	const { leave, onBack } = usePage();
 	const page = useToolsRoom();
 	const note = notes.find((each) => each.id === noteId) ?? deleted.find((each) => each.id === noteId);
@@ -101,7 +122,32 @@ export function NoteScreen({ noteId, notebookId, fresh, at }: Props) {
 	const [outline] = useState(createOutline);
 	const outlined = useHasOutline(outline);
 	const outlineRoom = useOutlineRoom(page) && columns > 1;
-	const outlineShown = outlined && outlineRoom && !outlineHidden;
+	const [stats] = useState(createStats);
+	// How it is shown is for now: opened again, a note is there to be written.
+	const [view, setView] = useState<View>("wysiwyg");
+	const views = useRoomForTwo() ? VIEWS : NARROW_VIEWS;
+	const other = view !== "wysiwyg";
+	const leaveView = useMode(other, () => setView("wysiwyg"));
+	useEffect(() => {
+		if (!views.includes(view)) setView("wysiwyg");
+	}, [views, view]);
+	useLayoutEffect(() => {
+		if (view !== "split") return;
+		alone.set(true);
+		return () => alone.set(false);
+	}, [view]);
+	useEffect(() => {
+		if (view !== "source" && view !== "preview") return;
+		const onKey = (e: KeyboardEvent) => {
+			if (!withMod(e) || e.altKey || e.shiftKey || e.code !== "KeyF" || isCovered()) return;
+			e.preventDefault();
+			editor.current?.find();
+		};
+		window.addEventListener("keydown", onKey);
+		return () => window.removeEventListener("keydown", onKey);
+	}, [view]);
+	// Beside the text there is no room left, and in its source nothing to go to.
+	const outlineShown = outlined && outlineRoom && !outlineHidden && !other;
 	const goTo = (id: string) => editor.current?.goTo(id);
 	const empty = useRef(false);
 
@@ -205,9 +251,34 @@ export function NoteScreen({ noteId, notebookId, fresh, at }: Props) {
 		);
 
 	const readOnly = trashed || (locked && !writing);
+	const copyAll = () => {
+		const text = toPlainText(editor.current?.document() ?? []);
+		const html = editor.current?.html() ?? "";
+		copied(copy(text, html.length > (platform.mostCopied ?? Number.POSITIVE_INFINITY) ? undefined : html));
+	};
+	const exportMenu = (anchor: Anchor) => {
+		const file = (format: "md" | "html") => () => {
+			const made = editor.current?.file(format);
+			if (made) void share(platform.shareFile(made));
+		};
+		showOverlay(
+			<Menu
+				anchor={anchor}
+				label="导出"
+				groups={[
+					[
+						{ label: "Markdown 文件", icon: "file", run: file("md") },
+						{ label: "网页（HTML）", icon: "file", run: file("html") },
+					],
+					[{ label: "复制 Markdown", icon: "copy", opens: true, run: () => copied(copy(editor.current?.markdown() ?? "")) }],
+				]}
+			/>,
+		);
+	};
 	const menu = (anchor: Anchor) => {
 		if (!note) return;
 		const written = () => editor.current?.document() ?? [];
+		const counted = stats.get();
 		const groups: MenuItem[][] = trashed
 			? [
 					[
@@ -231,7 +302,7 @@ export function NoteScreen({ noteId, notebookId, fresh, at }: Props) {
 						...(columns === 1 && hasOutline(outline)
 							? [{ label: "目录", icon: "outline" as const, opens: true, run: () => showOutline(anchor, outline, goTo) }]
 							: []),
-						{ label: "全选", icon: "selectAll", disabled: readOnly, run: () => editor.current?.selectAll() },
+						{ label: "全选", icon: "selectAll", disabled: readOnly || (other && view !== "split"), run: () => editor.current?.selectAll() },
 						{
 							label: "移到其他本子…",
 							icon: "move",
@@ -263,17 +334,23 @@ export function NoteScreen({ noteId, notebookId, fresh, at }: Props) {
 						{ label: "版本历史", icon: "history", run: () => editor.current?.history() },
 					],
 					[
+						{ label: "复制全文", icon: "copy", opens: true, run: copyAll },
 						{ label: "分享文字", icon: "share", run: () => void share(platform.shareText(toPlainText(written()))) },
-						{
-							label: "导出 Markdown",
-							icon: "file",
-							run: () => {
-								const name = note.title.replace(/[\\/:*?"<>|\s]+/g, " ").trim().slice(0, 60) || "笔记";
-								const file = new File([editor.current?.markdown() ?? ""], `${name}.md`, { type: "text/markdown" });
-								void share(platform.shareFile(file));
-							},
-						},
+						{ label: "导出…", icon: "file", opens: true, run: () => exportMenu(anchor) },
 					],
+					...(MOUSE
+						? [
+								[
+									{
+										label: "专注模式",
+										icon: "focus" as const,
+										checked: focusMode,
+										run: () => changeSettings({ focusMode: !focusMode }),
+									},
+									{ label: "快捷键", icon: "keyboard" as const, opens: true, run: showShortcuts },
+								],
+							]
+						: []),
 					[
 						{
 							label: "删除笔记",
@@ -287,9 +364,18 @@ export function NoteScreen({ noteId, notebookId, fresh, at }: Props) {
 			<Menu
 				anchor={anchor}
 				label="更多"
+				head={
+					<Segments
+						label="视图"
+						value={view}
+						options={views.map((each) => [each, VIEW_NAMES[each]] as const)}
+						onChange={(next) => closeOverlay(() => setView(next))}
+					/>
+				}
 				groups={groups}
 				foot={
 					<>
+						{counted ? <StatsLines stats={counted} /> : null}
 						<span>{notebooks.find((each) => each.id === note.notebookId)?.name}</span>
 						<span>修改于 {longDate(note.updatedAt)}</span>
 						<span>创建于 {longDate(note.createdAt)}</span>
@@ -321,6 +407,10 @@ export function NoteScreen({ noteId, notebookId, fresh, at }: Props) {
 					readOnly={readOnly}
 					onSave={save}
 					onOutline={outline.set}
+					view={view}
+					views={views}
+					onView={setView}
+					onStats={stats.set}
 					sync={link?.sync}
 					onHistory={(close) => setHistory(() => close)}
 					confirm={ask}
@@ -330,7 +420,7 @@ export function NoteScreen({ noteId, notebookId, fresh, at }: Props) {
 				<Islands
 					onBack={onBack}
 					left={
-						columns > 1 && !onBack ? (
+						columns > 1 && !onBack && view !== "split" ? (
 							<IconButton
 								icon="sidebar"
 								label={listsHidden ? "显示列表" : "收起列表"}
@@ -342,7 +432,10 @@ export function NoteScreen({ noteId, notebookId, fresh, at }: Props) {
 					{note?.conflictOf && !trashed ? (
 						<TextButton label="冲突副本" onClick={(button) => copyMenu(from(button))} />
 					) : null}
-					{locked && !trashed && !gone ? (
+					{other && !gone ? (
+						<IconButton icon="edit" label={`离开${VIEW_NAMES[view]}，回到编辑`} onClick={leaveView} />
+					) : null}
+					{locked && !trashed && !gone && !other ? (
 						<IconButton
 							icon={writing ? "check" : "edit"}
 							label={writing ? "完成" : "修改"}
@@ -352,7 +445,7 @@ export function NoteScreen({ noteId, notebookId, fresh, at }: Props) {
 							}}
 						/>
 					) : null}
-					{outlined && columns > 1 && !gone ? (
+					{outlined && columns > 1 && !gone && !other ? (
 						<IconButton
 							icon="outline"
 							label={!outlineRoom ? "目录" : outlineShown ? "收起目录" : "显示目录"}
@@ -367,6 +460,7 @@ export function NoteScreen({ noteId, notebookId, fresh, at }: Props) {
 				</Islands>
 			)}
 			{outlineShown && !history && !gone ? <OutlineIsland outline={outline} onGo={goTo} /> : null}
+			{MOUSE && counter && !trashed && !history && !gone ? <Counter stats={stats} /> : null}
 			{trashed && note?.deletedAt && !history ? (
 				<BottomBar>
 					<div className="ui-glass ui-bar">

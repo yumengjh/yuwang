@@ -6,6 +6,7 @@ import { deleteNotes, findNotebook, newId, useLibrary } from "../data/library";
 import { changeSettings, type Settings, useSettings } from "../data/settings";
 import { ChoosingBar, useChoosing } from "./choosing";
 import { startingNotebook } from "./Home";
+import { askImport } from "./importing";
 import { NoteList } from "./NoteList";
 import { askDeleteNotebook, askMoveNotes, editNotebook, noteActions, pinAction } from "./overlays";
 import { Searchable } from "./Searchable";
@@ -55,6 +56,14 @@ export function Notes({ notebookId }: { notebookId: string | null }) {
 				{ label: "选择笔记", icon: "select", disabled: !inside.length, run: choosing.start },
 			],
 		];
+		groups.push([
+			{
+				label: "导入…",
+				icon: "import",
+				opens: true,
+				run: () => askImport(notebook?.id ?? startingNotebook(notebooks, defaultNotebook)),
+			},
+		]);
 		if (byHand) groups.push([{ label: "立即同步", icon: "sync", run: () => void askAndTell() }]);
 		if (notebook)
 			groups.push(

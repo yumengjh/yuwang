@@ -14,6 +14,8 @@ export interface Platform {
 	setTheme(theme: "auto" | "light" | "dark"): void;
 	/** Offer a file to other apps, to save or send: a web view has no downloads. */
 	shareFile(file: File): Promise<void>;
+	/** More than this many characters are too much for the clipboard: pictures inside a text soon are. */
+	mostCopied?: number;
 	/** Offer some text to other apps. */
 	shareText(text: string): Promise<void>;
 	/** Find the subject of a picture: a PNG of the same size, the rest transparent; null without one. */

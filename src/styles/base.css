@@ -42,6 +42,9 @@ body {
 	-webkit-font-smoothing: antialiased;
 	-webkit-text-size-adjust: 100%;
 }
+:root[data-spacing="off"] body {
+	text-autospace: no-autospace;
+}
 /* Weak on purpose: any class wins over it. */
 :where(#root) button {
 	margin: 0;
@@ -235,6 +238,77 @@ body {
 }
 .headings button:active {
 	background: var(--ui-press);
+}
+
+/* How much is written: in the corner, out of the way of the text. */
+.counter {
+	position: absolute;
+	z-index: 3;
+	right: 14px;
+	bottom: 14px;
+	height: 30px;
+	padding: 0 12px;
+	border-radius: 15px;
+	color: var(--ui-soft);
+	font-size: 13px;
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+	animation: ui-fade 0.18s;
+}
+/* The tools at the bottom are as wide as the page may be: it stands on them. */
+.note-editor[data-tools="bottom"] ~ .counter {
+	bottom: 76px;
+}
+@media (hover: hover) {
+	.counter:hover {
+		color: var(--ui-ink);
+	}
+}
+.counts {
+	margin: 8px 12px;
+	border-spacing: 6px;
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+.counts th {
+	color: var(--ui-soft);
+	font-weight: 400;
+	text-align: end;
+}
+.counts th[scope="row"] {
+	padding-right: 14px;
+	text-align: start;
+}
+.counts td {
+	text-align: end;
+}
+
+/* The list of shortcuts: as many columns as there is room for. */
+.shortcuts {
+	columns: 2;
+	column-gap: 36px;
+}
+.shortcuts section {
+	break-inside: avoid;
+	margin-bottom: 18px;
+}
+.shortcuts h3 {
+	margin: 0 0 4px;
+	color: var(--ui-soft);
+	font-size: 13px;
+	font-weight: 400;
+}
+.shortcuts section > div {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	min-height: 32px;
+}
+@media (max-width: 640px) {
+	.shortcuts {
+		columns: 1;
+	}
 }
 
 /* What was found, over the page it was searched from. */
@@ -623,6 +697,19 @@ mark {
 }
 .sample[data-text-size="large"] {
 	font-size: 20px;
+}
+.sample code {
+	display: block;
+	margin-top: 6px;
+	color: var(--ui-soft);
+	font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+	font-size: 13.44px;
+}
+.sample code[data-code-size="small"] {
+	font-size: 12px;
+}
+.sample code[data-code-size="large"] {
+	font-size: 16px;
 }
 .sample[data-font="serif"] {
 	font-family: "Songti SC", "Noto Serif CJK SC", serif;

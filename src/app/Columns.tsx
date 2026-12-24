@@ -1,7 +1,7 @@
 import { type ReactNode, useEffect, useMemo, useRef } from "react";
 import { findNotebook, useLibrary } from "../data/library";
 import { changeSettings, settings, useSettings } from "../data/settings";
-import { useColumns } from "./columnCount";
+import { alone, useColumns } from "./columnCount";
 import { ALL_NOTES, DEPTH, type Route, usePlace } from "./router";
 import { Stack } from "./Stack";
 
@@ -25,13 +25,15 @@ export function Columns({ render, nothing }: { render(route: Route): ReactNode; 
 
 	const { listsHidden } = useSettings();
 	const noted = columns > 1 && open.some((route) => route.screen === "note");
-	const whole = noted && listsHidden;
+	const byItself = alone.use();
+	const whole = noted && (listsHidden || byItself);
 	useEffect(() => {
 		if (!noted) return;
 		const onKey = (e: KeyboardEvent) => {
 			// By its place: with a Chinese keyboard the key writes "、".
 			if (e.code !== "Backslash" || !(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey) return;
 			e.preventDefault();
+			if (alone.get()) return;
 			changeSettings({ listsHidden: !settings.get().listsHidden });
 		};
 		window.addEventListener("keydown", onKey);

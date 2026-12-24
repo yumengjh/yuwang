@@ -14,5 +14,14 @@ const count = () => (!roomy() ? 1 : three.matches ? 3 : two.matches ? 2 : 1);
 const columns = createStore<1 | 2 | 3>(count());
 for (const query of [two, three]) query.addEventListener("change", () => columns.set(count()));
 
+/** The open note has the window to itself for now, whatever the setting says: its text is shown twice. */
+export const alone = createStore(false);
+
+/** Whether the text and its source have room beside each other, also on a phone that lies on its side. */
+const wide = matchMedia("(min-width: 720px)");
+const roomForTwo = createStore(wide.matches);
+wide.addEventListener("change", () => roomForTwo.set(wide.matches));
+export const useRoomForTwo = roomForTwo.use;
+
 export const columnCount = columns.get;
 export const useColumns = columns.use;

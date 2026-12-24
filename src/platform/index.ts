@@ -72,6 +72,8 @@ const android: Platform = {
 	name: "android",
 	kept,
 	androidEmoji: true,
+	// What one app hands to another has to fit in a megabyte.
+	mostCopied: 400_000,
 	edgeSwipeBack: false,
 	shareFile,
 	shareText,

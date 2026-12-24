@@ -1,5 +1,6 @@
 import { floatGlass } from "@yumg/float-glass";
-import type { Block, DocumentOutline, EditorChange, FolioAPI, FolioOptions } from "@yumg/yueditor/react";
+import { toast } from "@yumg/float-glass/react";
+import type { Block, DocumentOutline, EditorChange, FolioAPI, FolioOptions, TextStats } from "@yumg/yueditor/react";
 import { FolioEditor } from "@yumg/yueditor/react";
 import type { SyncProvider } from "@yumg/yueditor/sync";
 import "@yumg/yueditor/style.css";
@@ -7,25 +8,26 @@ import { type Ref, useEffect, useImperativeHandle, useMemo, useRef } from "react
 import type { NoteDocument } from "../data/types";
 import { emojiFont, useSettings } from "../data/settings";
 import "./board";
+import { MOUSE, PLUGINS, type View } from "./options";
 import { noteStickers } from "./stickers";
 import { todos } from "./todo";
 import { versionChangesOf, versionsDue } from "./syncVersions";
 import { keepFirst, versionStoreOf } from "./versions";
 
 const SAVE_MS = 400;
-const PLACEHOLDERS = { placeholder: { h1: "标题", paragraph: "写点什么…" } };
 const ignore = () => {};
-/** With a mouse there is no keyboard to put the tools above: they stay at the top or the bottom. */
-const MOUSE = matchMedia("(pointer: fine)").matches;
-/** One list for good: the editor would set the plugins up anew for another. */
-const PLUGINS = [todos];
+const PLACEHOLDERS = { placeholder: { h1: "标题", paragraph: MOUSE ? "写点什么，输入 / 插入内容…" : "写点什么…" } };
 const TOOLS: FolioOptions["toolbar"] = ["undo", "redo", "|", ...floatGlass.defaults.toolbar];
 
 /** What the app asks of an open note. */
 export interface EditorHandle {
 	document(): NoteDocument;
 	markdown(): string;
-	/** Open the find panel. */
+	/** With the look, for other apps. */
+	html(): string;
+	/** The note as a file, named after its title. */
+	file(format: "md" | "html"): File | null;
+	/** Open the find panel, in the text itself. */
 	find(): void;
 	/** Select the whole note, to copy or delete it. */
 	selectAll(): void;
@@ -60,6 +62,13 @@ export function NoteEditor(props: {
 	onSave(document: NoteDocument, here: boolean): Promise<boolean>;
 	/** The headings, and which one is in view: at first, and whenever that changes. */
 	onOutline(outline: DocumentOutline): void;
+	/** How the note is shown; the editor's shortcuts change it as well. */
+	view: View;
+	/** The ones there is room for; keep the list. */
+	views: View[];
+	onView(view: View): void;
+	/** How much is written, and how much of it selected. */
+	onStats(stats: TextStats): void;
 	/** Follows the note on the server; keep the object. */
 	sync?: SyncProvider;
 	/** The versions cover the note, and what closes them; null: not any more. */
@@ -67,7 +76,8 @@ export function NoteEditor(props: {
 	/** Before a version is restored or deleted. */
 	confirm(message: string): Promise<boolean>;
 }) {
-	const { theme, font, textSize, textWidth, pullDown, toolbar, emoji } = useSettings();
+	const { theme, font, textSize, codeSize, textWidth, pullDown, toolbar, inlineToolbar, focusMode, typewriter, spacing, emoji } =
+		useSettings();
 	const editor = useRef<FolioAPI | null>(null);
 	const onSave = useRef(props.onSave);
 	onSave.current = props.onSave;
@@ -121,7 +131,16 @@ export function NoteEditor(props: {
 		() => ({
 			document: () => editor.current?.getBlocks() ?? [],
 			markdown: () => editor.current?.getMarkdown() ?? "",
-			find: () => editor.current?.openFind(),
+			html: () => editor.current?.getHTML() ?? "",
+			file: (format) => editor.current?.getFile(format) ?? null,
+			find: () => {
+				const api = editor.current;
+				if (!api) return;
+				if (api.getMode() === "wysiwyg" || api.getMode() === "split") return api.openFind();
+				api.setMode("wysiwyg");
+				// Its panel comes with the text.
+				requestAnimationFrame(() => requestAnimationFrame(() => api.openFind()));
+			},
 			selectAll: () => editor.current?.selectAll(),
 			goTo: (id) => editor.current?.scrollToBlock(id, "start"),
 			history: () => editor.current?.openHistory(),
@@ -133,6 +152,22 @@ export function NoteEditor(props: {
 
 	const unwatch = useRef<(() => void) | null>(null);
 	useEffect(() => () => unwatch.current?.(), []);
+
+	const settings = useMemo(
+		() => ({
+			font,
+			outline: false,
+			width: "narrow" as const,
+			toolbar: MOUSE && toolbar !== "none",
+			inlineToolbar,
+			focusMode,
+			typewriter,
+			spacing,
+		}),
+		[font, toolbar, inlineToolbar, focusMode, typewriter, spacing],
+	);
+	// The editor takes them as it opens, and later only like this.
+	useEffect(() => editor.current?.setSettings(settings), [settings]);
 
 	const { hideDone = false } = props;
 	useEffect(() => {
@@ -155,7 +190,13 @@ export function NoteEditor(props: {
 	}, [flush]);
 
 	return (
-		<div className="note-editor" data-text-size={textSize} data-text-width={textWidth}>
+		<div
+			className="note-editor"
+			data-text-size={textSize}
+			data-code-size={codeSize}
+			data-text-width={textWidth}
+			data-tools={settings.toolbar ? toolbar : undefined}
+		>
 			<FolioEditor
 				immediate
 				locale="zh"
@@ -167,17 +208,20 @@ export function NoteEditor(props: {
 				stickers={noteStickers}
 				plugins={PLUGINS}
 				onThemeChange={ignore}
-				settings={{ font, outline: false, width: "narrow", toolbar: MOUSE }}
+				settings={settings}
 				readOnly={props.readOnly}
 				header={false}
 				toolbar={MOUSE ? TOOLS : false}
-				toolbarPlacement={toolbar}
+				toolbarPlacement={toolbar === "bottom" ? "bottom" : "top"}
 				statusbar={false}
 				versions={versions}
 				sync={props.sync}
 				confirm={props.confirm}
 				dropImport={false}
-				modes={["wysiwyg"]}
+				mode={props.view}
+				modes={props.views}
+				onModeChange={props.onView}
+				onSave={() => void flush().then((kept) => kept && toast("已保存"))}
 				touchZoom={false}
 				keyboardPullDown={pullDown}
 				onChange={onChange}
@@ -187,7 +231,13 @@ export function NoteEditor(props: {
 					if (props.autoFocus) api.focus("start");
 					if (props.at) api.scrollToBlock(props.at);
 					unwatch.current?.();
-					unwatch.current = api.subscribeOutline((outline) => latest.current.onOutline(outline));
+					const offs = [
+						api.subscribeOutline((outline) => latest.current.onOutline(outline)),
+						api.subscribeStats((stats) => latest.current.onStats(stats)),
+					];
+					unwatch.current = () => {
+						for (const off of offs) off();
+					};
 				}}
 			/>
 		</div>

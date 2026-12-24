@@ -49,6 +49,8 @@ const samePages = (a: Route[], b: Route[]) => a.length === b.length && a.every((
 export interface Overlay extends UiOverlay {
 	/** Draws itself, outside the app's pages; called when the user goes back. */
 	leave?: () => void;
+	/** Only a state of a page, see `useMode`: the app works on as before. */
+	mode?: boolean;
 }
 interface Place {
 	stack: Route[];
@@ -180,6 +182,9 @@ export function goBack() {
 	return true;
 }
 
+/** Whether something lies over the pages that is to be dealt with first. */
+export const isCovered = () => Boolean(place.get().overlay && !place.get().overlay?.mode);
+
 let overlays = 0;
 
 /** Open a popover or dialog, or put another one in place of the open one. */
@@ -195,13 +200,13 @@ export function showOverlay(node: ReactNode, { modal = false } = {}) {
  * going back leaves it. Returns what to call once it closed, in any way; that
  * says whether it was still there.
  */
-export function coverScreen(leave: () => void) {
+export function coverScreen(leave: () => void, mode = false) {
 	const now = place.get();
 	const id = overlays++;
 	// Coming back from a page that was opened on top, the entry is still there.
 	const there = now.overlay || (history.state as Entry | null)?.overlay;
 	const at = there ? now.at : add({ stack: now.stack, overlay: true });
-	place.set({ ...now, at, overlay: { id, node: null, modal: false, leave } });
+	place.set({ ...now, at, overlay: { id, node: null, modal: false, leave, mode } });
 	return () => {
 		const covered = place.get().overlay?.id === id;
 		if (covered) closeOverlay();
@@ -263,7 +268,7 @@ export function useMode(active: boolean, leave: () => void) {
 	const own = useRef(Number.POSITIVE_INFINITY);
 	useEffect(() => {
 		if (!active || overlay || goingBack || at > own.current) return;
-		uncover.current = coverScreen(() => latest.current());
+		uncover.current = coverScreen(() => latest.current(), true);
 		own.current = place.get().at;
 	}, [active, overlay, at]);
 	useEffect(() => {
