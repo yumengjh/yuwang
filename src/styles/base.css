@@ -3,12 +3,7 @@
  * those of @yumg/float-glass; see docs/ui.md.
  */
 
-:root[data-skin] {
-	/* Android's come from Capacitor, iOS's from the browser. */
-	--ui-safe-top: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
-	--ui-safe-bottom: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
-}
-/* Its Chinese font has a regular and a bold, and shows 600 as the regular. */
+/* Android's Chinese font has a regular and a bold, and shows 600 as the regular. */
 :root[data-platform="android"] {
 	--ui-strong: 700;
 }

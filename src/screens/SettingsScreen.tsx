@@ -25,7 +25,8 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
 export function SettingsScreen() {
 	const { notebooks, notes } = useLibrary();
 	const { onBack } = usePage();
-	const { theme, glass, pullDown, font, textSize, emoji, readOnly, defaultNotebook, syncServer, syncStickers } = useSettings();
+	const { theme, glass, pullDown, toolbar, font, textSize, emoji, readOnly, defaultNotebook, syncServer, syncStickers } =
+		useSettings();
 	const stickers = useStickers()?.reduce((n, pack) => n + pack.stickers.length, 0);
 	useEffect(() => void loadStickers().catch(console.error), []);
 	const home = startingNotebook(notebooks, defaultNotebook);
@@ -100,7 +101,22 @@ export function SettingsScreen() {
 					</div>
 					<p className="ui-hint">按住键盘上方的工具栏往下拖，收起键盘。工具栏最右边的按钮也可以收起。</p>
 				</>
-			) : null}
+			) : (
+				<>
+					<h2 className="ui-heading">工具栏</h2>
+					<div className="ui-card">
+						<Row label="位置">
+							<Segments
+								label="工具栏的位置"
+								value={toolbar}
+								options={[["top", "上面"], ["bottom", "下面"]] as const}
+								onChange={(next) => changeSettings({ toolbar: next })}
+							/>
+						</Row>
+					</div>
+					<p className="ui-hint">写笔记时的格式工具，放在笔记的上面或下面。</p>
+				</>
+			)}
 			<h2 className="ui-heading">笔记</h2>
 			<div className="ui-card">
 				<Row label="排序">

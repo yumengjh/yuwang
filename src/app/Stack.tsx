@@ -82,10 +82,22 @@ export function Stack({ stack, render }: { stack: Route[]; render(route: Route):
 	);
 }
 
+interface Dragged {
+	top: HTMLElement;
+	/** Moves along behind it; what does not, needs no naming. */
+	under: HTMLElement | null;
+}
+
+function topPage(root: HTMLElement): Dragged | null {
+	const top = root.querySelector<HTMLElement>('[data-place="top"]');
+	const under = top?.previousElementSibling as HTMLElement | null;
+	return top && under && { top, under };
+}
+
 /** Drag the top page away from the left edge, with the one under it in view. */
-function followEdge(root: HTMLElement, goBack: () => void) {
+export function followEdge(root: HTMLElement, goBack: () => void, find = topPage) {
 	let start: { x: number; y: number; at: number } | null = null;
-	let pages: { top: HTMLElement; under: HTMLElement } | null = null;
+	let pages: Dragged | null = null;
 	let x = 0;
 
 	const move = (dx: number, smooth: boolean) => {
@@ -95,6 +107,8 @@ function followEdge(root: HTMLElement, goBack: () => void) {
 			[pages.top, `translateX(${dx}px)`],
 			[pages.under, `translateX(${-28 * (1 - part)}%)`],
 		] as const) {
+			if (!el) continue;
+			el.style.visibility = "visible";
 			el.style.animation = "none";
 			el.style.transition = smooth ? "transform .28s cubic-bezier(.2,.9,.25,1)" : "none";
 			el.style.transform = to;
@@ -103,6 +117,8 @@ function followEdge(root: HTMLElement, goBack: () => void) {
 	const reset = () => {
 		if (!pages) return;
 		for (const el of [pages.top, pages.under]) {
+			if (!el) continue;
+			el.style.visibility = "";
 			el.style.transition = "";
 			el.style.transform = "";
 		}
@@ -129,11 +145,10 @@ function followEdge(root: HTMLElement, goBack: () => void) {
 				return;
 			}
 			if (x < 8) return;
-			const top = root.querySelector<HTMLElement>('[data-place="top"]');
-			const under = top?.previousElementSibling as HTMLElement | null;
-			if (!top || !under) return;
+			const found = find(root);
+			if (!found) return;
 			(document.activeElement as HTMLElement | null)?.blur();
-			pages = { top, under };
+			pages = found;
 			root.setAttribute("data-dragging", "");
 		}
 		e.preventDefault();

@@ -1,3 +1,4 @@
+import { fitSafeArea } from "@yumg/float-glass";
 import { toast } from "@yumg/float-glass/react";
 import type { Platform } from "./types";
 
@@ -13,6 +14,7 @@ export const web: Platform = {
 			meta.content = scheme === "dark" ? "#1c1c1e" : "#fbfbfd";
 		}
 	},
+	fitSafeArea,
 	followKeyboard() {
 		const view = window.visualViewport;
 		if (!view) return;

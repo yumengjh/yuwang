@@ -7,6 +7,8 @@ export interface Settings {
 	glass: boolean;
 	/** Pulling the toolbar down puts the keyboard away. */
 	pullDown: boolean;
+	/** Where the tools for a mouse are; with a finger they are above the keyboard. */
+	toolbar: "top" | "bottom";
 	font: "sans" | "serif";
 	/** Android's emoji on every phone, or the phone's own. */
 	emoji: "android" | "system";
@@ -37,6 +39,7 @@ const defaults: Settings = {
 	theme: "auto",
 	glass: true,
 	pullDown: true,
+	toolbar: "top",
 	font: "sans",
 	emoji: "android",
 	textSize: "medium",

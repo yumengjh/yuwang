@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { type Anchor, BottomBar, from, IconButton, Islands, Menu, type MenuItem, TextButton, toast } from "@yumg/float-glass/react";
-import { isOpen, push, showOverlay, useMode, usePage } from "../app/router";
+import { goBack, isOpen, push, showOverlay, useMode, usePage } from "../app/router";
+import { followEdge } from "../app/Stack";
 import { daysLeft, longDate } from "../data/dates";
 import {
 	deleteNotes,
@@ -31,10 +32,29 @@ const share = (sharing: Promise<void>) =>
 		toast("没有分享成功，请再试一次");
 	});
 
+/** The tools for a mouse are in the row of the page's own buttons, between them. */
+function useToolsRoom() {
+	const page = useRef<HTMLDivElement>(null);
+	useLayoutEffect(() => {
+		for (const side of ["left", "right"]) {
+			const buttons = page.current?.querySelector<HTMLElement>(`:scope > .ui-layer > .ui-top-${side}`);
+			page.current?.style.setProperty(`--ui-tools-${side}`, `${buttons ? buttons.offsetWidth + 20 : 12}px`);
+		}
+	});
+	return page;
+}
+
+/** The page of the versions that going back takes away; the editor marks it. */
+function versionsPage(note: HTMLElement) {
+	const top = note.querySelector<HTMLElement>(".fo-versions [data-leaves]");
+	return top && { top, under: top.previousElementSibling as HTMLElement | null };
+}
+
 export function NoteScreen({ noteId, notebookId, fresh }: { noteId: string; notebookId: string; fresh?: boolean }) {
 	const { notebooks, notes, deleted } = useLibrary();
 	const { readOnly: byDefault } = useSettings();
 	const { leave, onBack } = usePage();
+	const page = useToolsRoom();
 	const note = notes.find((each) => each.id === noteId) ?? deleted.find((each) => each.id === noteId);
 	const [document, setDocument] = useState<NoteDocument | "failed" | null>(() => (fresh && !note ? emptyDocument() : null));
 	const removed = useRef(false);
@@ -51,7 +71,11 @@ export function NoteScreen({ noteId, notebookId, fresh }: { noteId: string; note
 	const [writing, setWriting] = useState(Boolean(fresh && !note));
 	/** Closes the versions, while they cover the note. */
 	const [history, setHistory] = useState<(() => void) | null>(null);
-	useMode(history !== null, () => history?.());
+	const versions = history !== null;
+	useMode(versions, () => history?.());
+	useEffect(() => {
+		if (versions && platform.edgeSwipeBack && page.current) return followEdge(page.current, goBack, versionsPage);
+	}, [versions, page]);
 	// Setting up the editor takes a moment, in which the page could not start to
 	// move: let it start first.
 	const [moving, setMoving] = useState(false);
@@ -243,7 +267,7 @@ export function NoteScreen({ noteId, notebookId, fresh }: { noteId: string; note
 	};
 
 	return (
-		<div className="ui-screen">
+		<div className="ui-screen" ref={page}>
 			{gone ? (
 				<div className="empty whole">
 					<p>这篇笔记已经删除</p>

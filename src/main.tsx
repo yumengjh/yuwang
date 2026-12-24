@@ -22,5 +22,6 @@ void navigator.storage?.persist?.();
 void loadLibrary().then(startSync);
 platform.onBackButton?.(goBack);
 platform.followKeyboard?.();
+platform.fitSafeArea?.();
 
 createRoot(document.getElementById("root") as HTMLElement).render(<App />);

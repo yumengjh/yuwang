@@ -14,7 +14,7 @@ import { keepFirst, versionStoreOf } from "./versions";
 const SAVE_MS = 400;
 const PLACEHOLDERS = { placeholder: { h1: "标题", paragraph: "写点什么…" } };
 const ignore = () => {};
-/** With a mouse there is no keyboard to put the tools above: they stay at the bottom. */
+/** With a mouse there is no keyboard to put the tools above: they stay at the top or the bottom. */
 const MOUSE = matchMedia("(pointer: fine)").matches;
 const TOOLS: FolioOptions["toolbar"] = ["undo", "redo", "|", ...floatGlass.defaults.toolbar];
 
@@ -54,7 +54,7 @@ export function NoteEditor(props: {
 	/** Before a version is restored or deleted. */
 	confirm(message: string): Promise<boolean>;
 }) {
-	const { theme, font, textSize, pullDown, emoji } = useSettings();
+	const { theme, font, textSize, pullDown, toolbar, emoji } = useSettings();
 	const editor = useRef<FolioAPI | null>(null);
 	const onSave = useRef(props.onSave);
 	onSave.current = props.onSave;
@@ -147,6 +147,7 @@ export function NoteEditor(props: {
 				readOnly={props.readOnly}
 				header={false}
 				toolbar={MOUSE ? TOOLS : false}
+				toolbarPlacement={toolbar}
 				statusbar={false}
 				versions={versions}
 				sync={props.sync}

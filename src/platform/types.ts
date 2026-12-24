@@ -20,6 +20,8 @@ export interface Platform {
 	cutout?(image: Blob): Promise<Blob | null>;
 	/** Keep `--keyboard` the height of what the keyboard covers, where it covers the page. */
 	followKeyboard?(): void;
+	/** Where the page does not reach the edges of the screen, and is told otherwise. */
+	fitSafeArea?(): void;
 	/** Android's back button. `goBack` says false when there is nothing to go back to. */
 	onBackButton?(goBack: () => boolean): void;
 }
