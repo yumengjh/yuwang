@@ -1,6 +1,6 @@
 import { type ReactNode, useDeferredValue, useMemo, useRef, useState } from "react";
 import { BottomBar, Icon, IconButton, type IconName, Segments } from "@yumg/float-glass/react";
-import { push, useMode } from "../app/router";
+import { push, useBeside, useMode } from "../app/router";
 import { useLibrary } from "../data/library";
 import { findNotes } from "../data/search";
 import { NOTE_PARTS, type Notebook, type NotePart } from "../data/types";
@@ -80,6 +80,7 @@ export function Searchable(props: {
 
 function Results({ query, notebook }: { query: string; notebook?: Notebook }) {
 	const { notes, notebooks } = useLibrary();
+	const beside = useBeside();
 	const [part, setPart] = useState<NotePart | null>(null);
 	const [everywhere, setEverywhere] = useState(!notebook);
 	const words = useDeferredValue(query);
@@ -133,6 +134,7 @@ function Results({ query, notebook }: { query: string; notebook?: Notebook }) {
 				<NoteList
 					groups={[{ label: "", notes: found.slice(0, MOST).map(({ note }) => note) }]}
 					notebooks={everywhere ? notebooks : undefined}
+					current={beside.note}
 					query={words}
 					line={(note) => lines.get(note.id) ?? ""}
 					onOpen={(note) => push({ screen: "note", noteId: note.id, notebookId: note.notebookId })}

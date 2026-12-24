@@ -1,6 +1,7 @@
 import type { Overlay as UiOverlay } from "@yumg/float-glass/react";
 import { createContext, type ReactNode, useContext, useEffect, useRef } from "react";
 import { createStore } from "../data/store";
+import { columnCount, useColumns } from "./columnCount";
 
 export type Route =
 	| { screen: "home" }
@@ -12,12 +13,32 @@ export type Route =
 	| { screen: "note"; noteId: string; notebookId: string; fresh?: boolean }
 	| { screen: "settings" }
 	/** The user's own stickers. */
-	| { screen: "stickers" };
+	| { screen: "stickers" }
+	| { screen: "sync" };
+
+/**
+ * How deep each page lies. Where pages stand side by side, one takes the place
+ * of another that is as deep, and of what lay on top of that.
+ */
+export const DEPTH: Record<Route["screen"], number> = {
+	home: 0,
+	notes: 1,
+	deleted: 1,
+	note: 2,
+	settings: 2,
+	stickers: 3,
+	sync: 3,
+};
+/** A note is the same one in whichever way it was opened. */
+export const sameRoute = (a: Route, b: Route) =>
+	a.screen === "note" && b.screen === "note" ? a.noteId === b.noteId : JSON.stringify(a) === JSON.stringify(b);
+const samePages = (a: Route[], b: Route[]) => a.length === b.length && a.every((route, i) => sameRoute(route, b[i]));
 
 /**
  * Pages lie on a stack, and one popover or dialog may lie on top. Both are
- * entries of the browser's history, so every way of going back does the same. The stack is in the entry:
- * it survives the system dropping the page while the app is in the background.
+ * entries of the browser's history, so every way of going back does the same.
+ * The stack is in the entry: it survives the system dropping the page while the
+ * app is in the background.
  */
 export interface Overlay extends UiOverlay {
 	/** Draws itself, outside the app's pages; called when the user goes back. */
@@ -28,42 +49,100 @@ interface Place {
 	overlay: Overlay | null;
 	/** The last page went by hand; it needs no animation. */
 	dragged: boolean;
+	/** The number of the entry this is. */
+	at: number;
 }
 interface Entry {
 	stack: Route[];
+	/** Entries are numbered, to tell going back from going forward. */
+	at: number;
 	overlay?: true;
+	/** Took the place of other pages: the entry before is not the page below. */
+	jump?: true;
 }
 
-const saved = (history.state as Entry | null)?.stack;
-const place = createStore<Place>({ stack: saved ?? [{ screen: "home" }], overlay: null, dragged: false });
-history.replaceState({ stack: place.get().stack } satisfies Entry, "");
+const saved = history.state as Entry | null;
+const place = createStore<Place>({
+	stack: saved?.stack ?? [{ screen: "home" }],
+	overlay: null,
+	dragged: false,
+	at: saved?.at ?? 0,
+});
+history.replaceState({ stack: place.get().stack, at: place.get().at } satisfies Entry, "");
 export const usePlace = place.use;
+
+/** Add an entry on top of this one; returns its number. */
+function add(entry: Omit<Entry, "at">) {
+	const at = place.get().at + 1;
+	history.pushState({ ...entry, at } satisfies Entry, "");
+	return at;
+}
 
 let afterClose: (() => void) | null = null;
 let dragged = false;
+/** Going back from a page takes a moment; nothing may be added meanwhile. */
+let goingBack = false;
 
 window.addEventListener("popstate", (e) => {
-	const entry = (e.state as Entry | null) ?? { stack: [{ screen: "home" }] };
-	const { overlay } = place.get();
-	place.set({ stack: entry.stack, overlay: entry.overlay ? overlay : null, dragged });
+	const entry = (e.state as Entry | null) ?? { stack: [{ screen: "home" }], at: 0 };
+	const { overlay, stack, at } = place.get();
+	goingBack = false;
+	// Safari and Chrome move the page along with the finger themselves.
+	const moved = dragged || e.hasUAVisualTransition;
+	place.set({ stack: entry.stack, overlay: entry.overlay ? overlay : null, dragged: moved, at: entry.at });
 	dragged = false;
 	if (!entry.overlay) overlay?.leave?.();
 	const next = afterClose;
 	afterClose = null;
 	next?.();
+	// What lay over the pages may be gone already, such as the versions of a note
+	// after another one was chosen beside it. Its entry shows nothing new: go on.
+	if (!overlay && samePages(stack, entry.stack))
+		window.setTimeout(() => {
+			if (place.get().at === entry.at && !place.get().overlay) history.go(entry.at < at ? -1 : 1);
+		});
 });
 
 export function push(route: Route) {
+	const { stack } = place.get();
+	const beside = columnCount() > 1;
+	const depth = DEPTH[route.screen];
+	const below = beside ? stack.filter((each) => DEPTH[each.screen] < depth) : stack;
+	// Open already, beside the list it was chosen from.
+	const open = stack.find((each) => DEPTH[each.screen] === depth) ?? (columnCount() === 3 ? ALL_NOTES : null);
+	// Unless another page lies on it, such as the stickers on the settings: then it comes back.
+	const covered = depth > 1 && DEPTH[stack[stack.length - 1].screen] > depth;
+	if (beside && open && !covered && sameRoute(open, route)) return;
 	(document.activeElement as HTMLElement | null)?.blur();
-	const stack = [...place.get().stack, route];
-	history.pushState({ stack } satisfies Entry, "");
-	place.set({ stack, overlay: null, dragged: false });
+	enter([...below, route], below.length < stack.length);
+}
+
+function enter(stack: Route[], jump: boolean) {
+	const at = add({ stack, ...(jump ? { jump } : {}) });
+	place.set({ stack, overlay: null, dragged: false, at });
 }
 
 export function back(options?: { dragged: boolean }) {
-	if (place.get().stack.length < 2) return;
+	const { stack, at } = place.get();
+	if (stack.length < 2) return;
+	if ((history.state as Entry | null)?.jump) {
+		const rest = stack.slice(0, -1);
+		history.replaceState({ stack: rest, at, jump: true } satisfies Entry, "");
+		place.set({ stack: rest, overlay: null, dragged: options?.dragged ?? false, at });
+		return;
+	}
 	dragged = options?.dragged ?? false;
+	goingBack = true;
 	history.back();
+}
+
+/** Leave a page: go back from it, or take it away from under the note beside it. */
+export function leave(route: Route, options?: { dragged: boolean }) {
+	const { stack } = place.get();
+	const top = stack[stack.length - 1];
+	if (sameRoute(top, route)) return back(options);
+	const rest = stack.filter((each) => !sameRoute(each, route));
+	if (rest.length < stack.length) enter(rest, true);
 }
 
 /** Close what is open, or leave the page; false on the first page. */
@@ -80,10 +159,8 @@ let overlays = 0;
 export function showOverlay(node: ReactNode, { modal = false } = {}) {
 	const now = place.get();
 	if (modal) (document.activeElement as HTMLElement | null)?.blur();
-	if (!now.overlay) {
-		history.pushState({ stack: now.stack, overlay: true } satisfies Entry, "");
-	}
-	place.set({ ...now, overlay: { id: overlays++, node, modal } });
+	const at = now.overlay ? now.at : add({ stack: now.stack, overlay: true });
+	place.set({ ...now, at, overlay: { id: overlays++, node, modal } });
 }
 
 /**
@@ -95,10 +172,9 @@ export function coverScreen(leave: () => void) {
 	const now = place.get();
 	const id = overlays++;
 	// Coming back from a page that was opened on top, the entry is still there.
-	if (!now.overlay && !(history.state as Entry | null)?.overlay) {
-		history.pushState({ stack: now.stack, overlay: true } satisfies Entry, "");
-	}
-	place.set({ ...now, overlay: { id, node: null, modal: false, leave } });
+	const there = now.overlay || (history.state as Entry | null)?.overlay;
+	const at = there ? now.at : add({ stack: now.stack, overlay: true });
+	place.set({ ...now, at, overlay: { id, node: null, modal: false, leave } });
 	return () => {
 		const covered = place.get().overlay?.id === id;
 		if (covered) closeOverlay();
@@ -106,28 +182,63 @@ export function coverScreen(leave: () => void) {
 	};
 }
 
-/** Whether a page is the one in front. */
-export const InFront = createContext(true);
+interface Page {
+	route: Route;
+	/** The first of its column, with nothing to go back to. */
+	first: boolean;
+}
+export const PageContext = createContext<Page>({ route: { screen: "home" }, first: true });
+
+/** For a page: how to leave it, and the same for its button, where it has one. */
+export function usePage() {
+	const { route, first } = useContext(PageContext);
+	const go = () => leave(route);
+	return { leave: go, onBack: first ? undefined : go };
+}
+
+/** The list there is before one was chosen. */
+export const ALL_NOTES: Route = { screen: "notes", notebookId: null };
+
+/** What is open beside the lists, to be marked in them. On a phone nothing is. */
+export function useBeside(): { note?: string; list?: Route } {
+	const { stack } = usePlace();
+	const columns = useColumns();
+	if (columns === 1) return {};
+	const note = stack.find((each) => each.screen === "note");
+	return {
+		note: note?.noteId,
+		list: columns === 3 ? (stack.find((each) => DEPTH[each.screen] === 1) ?? ALL_NOTES) : undefined,
+	};
+}
+
+/** Whether the note is open, here or under another page. */
+export const isOpen = (noteId: string) =>
+	place.get().stack.some((each) => each.screen === "note" && each.noteId === noteId);
 
 /**
  * A state of a page that going back leaves first, such as searching. A menu may
- * open and close meanwhile, and so may a page on top. Returns what leaves it.
+ * open and close meanwhile, and so may a page on top or beside it, which going
+ * back is about first. Returns what leaves it.
  */
 export function useMode(active: boolean, leave: () => void) {
-	const front = useContext(InFront);
-	const { overlay } = usePlace();
+	const { overlay, at } = usePlace();
 	const latest = useRef(leave);
 	latest.current = leave;
 	const uncover = useRef<(() => boolean) | null>(null);
+	/** The number of its own entry; pages opened since then have higher ones. */
+	const own = useRef(Number.POSITIVE_INFINITY);
 	useEffect(() => {
-		if (active && front && !overlay) uncover.current = coverScreen(() => latest.current());
-	}, [active, front, overlay]);
+		if (!active || overlay || goingBack || at > own.current) return;
+		uncover.current = coverScreen(() => latest.current());
+		own.current = place.get().at;
+	}, [active, overlay, at]);
 	useEffect(() => {
 		if (!active) return;
 		return () => {
 			// Left by the page itself: its entry goes too.
 			uncover.current?.();
 			uncover.current = null;
+			own.current = Number.POSITIVE_INFINITY;
 		};
 	}, [active]);
 	return () => {

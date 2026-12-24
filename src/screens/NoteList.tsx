@@ -10,6 +10,8 @@ interface Props {
 	view?: "list" | "gallery";
 	/** Where each note is, when they are from several notebooks. */
 	notebooks?: Notebook[];
+	/** The one that is open beside the list. */
+	current?: string;
 	/** Notes are being chosen: a tap adds or takes away. */
 	chosen?: ReadonlySet<string> | null;
 	onOpen(note: Note): void;
@@ -42,12 +44,18 @@ export function NoteList(props: Props) {
 				{group.notes.map((note) => {
 					const home = notebooks?.find((each) => each.id === note.notebookId);
 					const when = props.when?.(note) ?? shortDate(note.updatedAt);
-					const place = home ? (
-						<span className="note-home">
-							<span className="ui-emoji ui-small">{emojiOf(home)}</span>
-							<span>{home.name}</span>
-						</span>
-					) : null;
+					const place =
+						home || note.conflictOf ? (
+							<span className="note-home">
+								{home ? (
+									<>
+										<span className="ui-emoji ui-small">{emojiOf(home)}</span>
+										<span>{home.name}</span>
+									</>
+								) : null}
+								{note.conflictOf ? <small>冲突副本</small> : null}
+							</span>
+						) : null;
 					const body = gallery ? (
 						<>
 							<Sheet note={note} />
@@ -81,6 +89,7 @@ export function NoteList(props: Props) {
 							key={note.id}
 							label={note.title}
 							tile={gallery}
+							current={note.id === props.current}
 							onClick={() => props.onOpen(note)}
 							actions={props.actions(note)}
 							lead={props.lead?.(note)}

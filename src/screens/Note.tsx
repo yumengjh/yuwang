@@ -1,14 +1,28 @@
 import { useEffect, useRef, useState } from "react";
 import { type Anchor, BottomBar, from, IconButton, Islands, Menu, type MenuItem, TextButton, toast } from "@yumg/float-glass/react";
-import { back, showOverlay } from "../app/router";
+import { isOpen, push, showOverlay, useMode, usePage } from "../app/router";
 import { daysLeft, longDate } from "../data/dates";
-import { deleteNotes, eraseNotes, findNote, pinNotes, readDocument, saveNote, useLibrary } from "../data/library";
+import {
+	deleteNotes,
+	eraseNotes,
+	findAny,
+	isReadOnly,
+	keepCopy,
+	pinNotes,
+	readDocument,
+	saveNote,
+	setReadOnly,
+	useLibrary,
+	writtenElsewhere,
+} from "../data/library";
+import { useSettings } from "../data/settings";
 import type { NoteDocument } from "../data/types";
 import { emptyDocument, summarize, toPlainText } from "../editor/document";
 import { type EditorHandle, NoteEditor } from "../editor/NoteEditor";
+import { type OpenDocument, openNotes, useRunningSync } from "../editor/sync";
 import { platform } from "../platform";
 import { restore } from "./Deleted";
-import { askErase, askMoveNotes } from "./overlays";
+import { ask, askErase, askMoveNotes } from "./overlays";
 
 /** Sharing ends in the system's sheet; not getting there is said. */
 const share = (sharing: Promise<void>) =>
@@ -19,11 +33,25 @@ const share = (sharing: Promise<void>) =>
 
 export function NoteScreen({ noteId, notebookId, fresh }: { noteId: string; notebookId: string; fresh?: boolean }) {
 	const { notebooks, notes, deleted } = useLibrary();
+	const { readOnly: byDefault } = useSettings();
+	const { leave, onBack } = usePage();
 	const note = notes.find((each) => each.id === noteId) ?? deleted.find((each) => each.id === noteId);
 	const [document, setDocument] = useState<NoteDocument | "failed" | null>(() => (fresh && !note ? emptyDocument() : null));
-	// Opened out of "recently deleted": to read, until it is restored. Not when
-	// it is deleted here, as the page is leaving then.
-	const [trashed, setTrashed] = useState(Boolean(note?.deletedAt));
+	const removed = useRef(false);
+	// In "recently deleted": to read, until it is restored. Not when it is
+	// deleted here, as the page is leaving then.
+	const trashed = Boolean(note?.deletedAt) && !removed.current;
+	// It was there and is no more: erased from the list beside it, or in another
+	// tab, or the browser went back to it.
+	const known = useRef(!fresh);
+	if (note) known.current = true;
+	const gone = known.current && !note && !removed.current;
+	const locked = note ? isReadOnly(note, byDefault) : byDefault && Boolean(fresh);
+	// Writing in a note that opens to read, until it is left.
+	const [writing, setWriting] = useState(Boolean(fresh && !note));
+	/** Closes the versions, while they cover the note. */
+	const [history, setHistory] = useState<(() => void) | null>(null);
+	useMode(history !== null, () => history?.());
 	// Setting up the editor takes a moment, in which the page could not start to
 	// move: let it start first.
 	const [moving, setMoving] = useState(false);
@@ -34,8 +62,37 @@ export function NoteScreen({ noteId, notebookId, fresh }: { noteId: string; note
 		return () => cancelAnimationFrame(frame);
 	}, []);
 	const editor = useRef<EditorHandle>(null);
-	const removed = useRef(false);
 	const empty = useRef(false);
+
+	const elsewhere = writtenElsewhere.use();
+	const seen = useRef(elsewhere);
+	useEffect(() => {
+		if (elsewhere === seen.current) return;
+		seen.current = elsewhere;
+		// Read again, and set up anew with what is there now.
+		if (elsewhere?.noteId === noteId) setDocument(null);
+	}, [elsewhere, noteId]);
+
+	// Before the text is read: from then on this page gets what other devices
+	// write, and nothing is written behind its back.
+	const sync = useRunningSync();
+	const [link, setLink] = useState<OpenDocument | null>(null);
+	useEffect(() => {
+		if (!sync) return;
+		const opened = sync.open(noteId);
+		setLink(opened);
+		return () => {
+			opened.close();
+			setLink(null);
+		};
+	}, [sync, noteId]);
+	useEffect(() => {
+		const saveNow = async () => (await editor.current?.flush()) ?? true;
+		openNotes.set(noteId, saveNow);
+		return () => {
+			if (openNotes.get(noteId) === saveNow) openNotes.delete(noteId);
+		};
+	}, [noteId]);
 
 	useEffect(() => {
 		if (document) return;
@@ -49,24 +106,21 @@ export function NoteScreen({ noteId, notebookId, fresh }: { noteId: string; note
 		};
 	}, [noteId, document]);
 
-	const save = (next: NoteDocument) => {
-		if (removed.current || trashed) return;
+	const save = async (next: NoteDocument, here: boolean) => {
+		// Erased meanwhile, saving would bring it back.
+		if (removed.current || (known.current && !findAny(noteId))) return false;
 		const summary = summarize(next);
-		empty.current = !summary;
+		if (summary || here) empty.current = !summary;
 		// Nothing written yet: there is no note to keep.
-		if (!summary && !findNote(noteId)) return;
-		void saveNote(
-			noteId,
-			findNote(noteId)?.notebookId ?? notebookId,
-			next,
-			summary ?? { title: "新笔记", preview: "", text: "", has: [] },
-		);
+		if (!summary && !findAny(noteId)) return true;
+		return saveNote(noteId, notebookId, next, summary, here);
 	};
-	// A note emptied by hand goes when it is left. After the editor's last save.
+	// A note emptied by hand goes when it is left. After the editor's last save;
+	// not when the window only got another number of columns.
 	useEffect(
 		() => () => {
 			window.setTimeout(() => {
-				if (empty.current && !removed.current) void eraseNotes([noteId]);
+				if (empty.current && !removed.current && !isOpen(noteId)) void eraseNotes([noteId]);
 			});
 		},
 		[noteId],
@@ -75,10 +129,38 @@ export function NoteScreen({ noteId, notebookId, fresh }: { noteId: string; note
 	const leaveWith = (run: () => void) => {
 		editor.current?.flush();
 		removed.current = true;
-		back();
+		leave();
 		run();
 	};
 
+	const original = notes.find((each) => each.id === note?.conflictOf) ?? deleted.find((each) => each.id === note?.conflictOf);
+	const copyMenu = (anchor: Anchor) =>
+		showOverlay(
+			<Menu
+				anchor={anchor}
+				label="冲突副本"
+				groups={[
+					[
+						{
+							label: "打开原来那篇",
+							icon: "stack",
+							disabled: !original,
+							run: () => original && push({ screen: "note", noteId: original.id, notebookId: original.notebookId }),
+						},
+						{ label: "不再标为副本", icon: "close", run: () => keepCopy(noteId) },
+					],
+				]}
+				foot={
+					<span>
+						{original
+							? "两台设备都改了那一篇，这里是另存下来的一份。对照之后，删掉不要的。"
+							: "两台设备都改了同一篇，这里是另存下来的一份。原来那篇已经删除。"}
+					</span>
+				}
+			/>,
+		);
+
+	const readOnly = trashed || (locked && !writing);
 	const menu = (anchor: Anchor) => {
 		if (!note) return;
 		const written = () => editor.current?.document() ?? [];
@@ -102,13 +184,26 @@ export function NoteScreen({ noteId, notebookId, fresh }: { noteId: string; note
 							run: () => pinNotes([noteId], !note.pinned),
 						},
 						{ label: "在笔记中查找", icon: "search", run: () => editor.current?.find() },
-						{ label: "全选", icon: "selectAll", run: () => editor.current?.selectAll() },
+						{ label: "全选", icon: "selectAll", disabled: readOnly, run: () => editor.current?.selectAll() },
 						{
 							label: "移到其他本子…",
 							icon: "move",
 							opens: true,
 							run: () => askMoveNotes(anchor, [noteId], note.notebookId, notebooks),
 						},
+					],
+					[
+						{
+							label: "只读",
+							icon: "read",
+							checked: locked,
+							run: () => {
+								editor.current?.flush();
+								setWriting(false);
+								setReadOnly(noteId, !locked);
+							},
+						},
+						{ label: "版本历史", icon: "history", run: () => editor.current?.history() },
 					],
 					[
 						{ label: "分享文字", icon: "share", run: () => void share(platform.shareText(toPlainText(written()))) },
@@ -149,27 +244,54 @@ export function NoteScreen({ noteId, notebookId, fresh }: { noteId: string; note
 
 	return (
 		<div className="ui-screen">
-			{document === "failed" ? (
-				<div className="empty">
+			{gone ? (
+				<div className="empty whole">
+					<p>这篇笔记已经删除</p>
+				</div>
+			) : document === "failed" ? (
+				<div className="empty whole">
 					<p>这篇笔记没有读出来，返回后再打开试试</p>
 				</div>
 			) : document && moving ? (
-				<NoteEditor ref={editor} document={document} autoFocus={fresh && !note} readOnly={trashed} onSave={save} />
+				<NoteEditor
+					ref={editor}
+					noteId={noteId}
+					document={document}
+					writtenAt={note?.updatedAt}
+					autoFocus={fresh && !note}
+					readOnly={readOnly}
+					onSave={save}
+					sync={link?.sync}
+					onHistory={(close) => setHistory(() => close)}
+					confirm={ask}
+				/>
 			) : null}
-			<Islands onBack={back}>
-				<IconButton icon="more" label="更多" disabled={!note} onClick={(button) => menu(from(button))} />
-			</Islands>
-			{trashed && note?.deletedAt ? (
+			{history ? null : (
+				<Islands onBack={onBack}>
+					{note?.conflictOf && !trashed ? (
+						<TextButton label="冲突副本" onClick={(button) => copyMenu(from(button))} />
+					) : null}
+					{locked && !trashed && !gone ? (
+						<IconButton
+							icon={writing ? "check" : "edit"}
+							label={writing ? "完成" : "修改"}
+							onClick={() => {
+								editor.current?.flush();
+								setWriting(!writing);
+							}}
+						/>
+					) : null}
+					<IconButton icon="more" label="更多" disabled={!note} onClick={(button) => menu(from(button))} />
+				</Islands>
+			)}
+			{trashed && note?.deletedAt && !history ? (
 				<BottomBar>
 					<div className="ui-glass ui-bar">
 						<span>还剩 {Math.max(1, daysLeft(note.deletedAt))} 天</span>
 						<TextButton
 							icon="restore"
 							label="恢复"
-							onClick={() => {
-								restore([noteId]);
-								setTrashed(false);
-							}}
+							onClick={() => restore([noteId])}
 						/>
 					</div>
 				</BottomBar>

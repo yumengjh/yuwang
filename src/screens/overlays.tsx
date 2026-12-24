@@ -124,6 +124,18 @@ export function askErase(ids: string[], then?: () => void) {
 	);
 }
 
+function Question({ text, answer }: { text: string; answer(yes: boolean): void }) {
+	// Gone in any other way is a no.
+	useEffect(() => () => answer(false), [answer]);
+	const end = text.indexOf("？") + 1;
+	return (
+		<Confirm title={text.slice(0, end) || text} text={end ? text.slice(end) : ""} action="确定" onAction={() => answer(true)} />
+	);
+}
+/** The editor's own questions, such as before a version is restored. */
+export const ask = (text: string) =>
+	new Promise<boolean>((answer) => showOverlay(<Question text={text} answer={answer} />, { modal: true }));
+
 /** What a note in a list offers. */
 export const noteActions = (note: Note, notebooks: Notebook[]): RowAction[] => [
 	{

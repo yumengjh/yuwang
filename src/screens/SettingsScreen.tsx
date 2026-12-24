@@ -1,6 +1,6 @@
 import { type ReactNode, useEffect } from "react";
 import { from, Icon, Screen, Segments } from "@yumg/float-glass/react";
-import { back, push } from "../app/router";
+import { push, usePage } from "../app/router";
 import { useLibrary } from "../data/library";
 import { changeSettings, useSettings } from "../data/settings";
 import { loadStickers, useStickers } from "../data/stickers";
@@ -8,6 +8,10 @@ import { platform } from "../platform";
 import { startingNotebook } from "./Home";
 import { SortSegments } from "./Notes";
 import { pickNotebook } from "./overlays";
+import { SyncRow } from "./Sync";
+
+/** With a mouse there is no toolbar above a keyboard. */
+const TOUCH = !matchMedia("(pointer: fine)").matches;
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
 	return (
@@ -20,12 +24,13 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
 
 export function SettingsScreen() {
 	const { notebooks, notes } = useLibrary();
-	const { theme, glass, pullDown, font, textSize, emoji, defaultNotebook } = useSettings();
+	const { onBack } = usePage();
+	const { theme, glass, pullDown, font, textSize, emoji, readOnly, defaultNotebook, syncServer, syncStickers } = useSettings();
 	const stickers = useStickers()?.reduce((n, pack) => n + pack.stickers.length, 0);
 	useEffect(() => void loadStickers().catch(console.error), []);
 	const home = startingNotebook(notebooks, defaultNotebook);
 	return (
-		<Screen title="设置" onBack={back}>
+		<Screen title="设置" onBack={onBack}>
 			<h2 className="ui-heading">外观</h2>
 			<div className="ui-card">
 				<Row label="主题">
@@ -80,18 +85,22 @@ export function SettingsScreen() {
 					</span>
 				</div>
 			</div>
-			<h2 className="ui-heading">键盘</h2>
-			<div className="ui-card">
-				<Row label="下拉收起">
-					<Segments
-						label="下拉收起"
-						value={pullDown ? "on" : "off"}
-						options={[["on", "打开"], ["off", "关闭"]] as const}
-						onChange={(next) => changeSettings({ pullDown: next === "on" })}
-					/>
-				</Row>
-			</div>
-			<p className="ui-hint">按住键盘上方的工具栏往下拖，收起键盘。工具栏最右边的按钮也可以收起。</p>
+			{TOUCH ? (
+				<>
+					<h2 className="ui-heading">键盘</h2>
+					<div className="ui-card">
+						<Row label="下拉收起">
+							<Segments
+								label="下拉收起"
+								value={pullDown ? "on" : "off"}
+								options={[["on", "打开"], ["off", "关闭"]] as const}
+								onChange={(next) => changeSettings({ pullDown: next === "on" })}
+							/>
+						</Row>
+					</div>
+					<p className="ui-hint">按住键盘上方的工具栏往下拖，收起键盘。工具栏最右边的按钮也可以收起。</p>
+				</>
+			) : null}
 			<h2 className="ui-heading">笔记</h2>
 			<div className="ui-card">
 				<Row label="排序">
@@ -112,6 +121,17 @@ export function SettingsScreen() {
 				</button>
 			</div>
 			<p className="ui-hint">在某个本子里新建的笔记，直接存进那个本子。</p>
+			<div className="ui-card ui-apart">
+				<Row label="默认只读">
+					<Segments
+						label="默认只读"
+						value={readOnly ? "on" : "off"}
+						options={[["on", "打开"], ["off", "关闭"]] as const}
+						onChange={(next) => changeSettings({ readOnly: next === "on" })}
+					/>
+				</Row>
+			</div>
+			<p className="ui-hint">打开后，笔记先只能看，点右上角的笔再修改。某一篇想不一样，在它的“更多”里改“只读”。</p>
 			<h2 className="ui-heading">贴纸</h2>
 			<div className="ui-card">
 				<button type="button" className="ui-row" onClick={() => push({ screen: "stickers" })}>
@@ -121,6 +141,8 @@ export function SettingsScreen() {
 				</button>
 			</div>
 			<p className="ui-hint">写笔记时，在表情面板的“贴纸”里使用。</p>
+			<h2 className="ui-heading">同步</h2>
+			<SyncRow />
 			<h2 className="ui-heading">关于</h2>
 			<div className="ui-card">
 				<Row label="内容">
@@ -132,7 +154,13 @@ export function SettingsScreen() {
 					<span className="ui-row-value">{__APP_VERSION__}</span>
 				</Row>
 			</div>
-			<p className="ui-hint">笔记和贴纸只保存在这台设备上，删除 app 会一起删除。</p>
+			<p className="ui-hint">
+				{syncServer
+					? syncStickers
+						? "笔记和贴纸在这台设备上，也加密存在你的服务器上。"
+						: `笔记在这台设备上，也加密存在你的服务器上。${platform.kept("贴纸")}`
+					: platform.kept("笔记和贴纸")}
+			</p>
 		</Screen>
 	);
 }

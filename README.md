@@ -1,6 +1,6 @@
 <p align="center"><img src="public/icon.svg" width="96" alt=""></p>
 <h1 align="center">鱼忘</h1>
-<p align="center">手机上的笔记本，像 iPhone 的备忘录一样简单。iOS 和 Android 都能用。</p>
+<p align="center">手机上的笔记本，像 iPhone 的备忘录一样简单。iOS 和 Android 都能用，也能在浏览器里打开。</p>
 
 <p align="center">
 <img src="docs/images/home.png" width="23%" alt="首页：几个本子和搜索框">
@@ -11,11 +11,11 @@
 
 都说鱼的记忆只有七秒，所以要写下来。名字是“遗忘”的谐音。
 
-- **只存在你的手机上。** 没有账号，笔记不上传，也不收集任何东西。
+- **只存在你的设备上。** 没有账号，也不收集任何东西。想让几台设备的笔记一样，可以用自己的服务器同步，默认关闭；内容在设备上加密后才上传。
 - **打开就能写。** 几个本子、一堆笔记，写的时候键盘上方有一排工具，边写边存。
-- **一份代码，两个系统。** 界面是网页（React + TypeScript），用 [Capacitor](https://capacitorjs.com) 装进手机；编辑器是 [`@yumg/yueditor`](https://github.com/yumengjh/editor-start)。
+- **一份代码，手机和网页都能用。** 界面是网页（React + TypeScript），用 [Capacitor](https://capacitorjs.com) 装进手机；平板和电脑上几页并排；编辑器是 [`@yumg/yueditor`](https://github.com/yumengjh/editor-start)。
 
-> 这是个人项目，还在开发，没有上架应用商店，要自己编译安装。没有同步和备份，**删除 app 会一起删掉笔记**，重要的内容请先导出 Markdown。
+> 这是个人项目，还在开发，没有上架应用商店，要自己编译安装。没有备份，**删除 app 会一起删掉笔记**，重要的内容请先导出 Markdown。
 
 ## 功能
 
@@ -24,9 +24,11 @@
 | 整理 | 本子（可以选表情当图标）、置顶、排序、按日期分组、列表和画廊、缩略图、选择多篇、最近删除（保留 30 天） |
 | 查找 | 搜索所有笔记的标题和正文，包括画板里的字；在一篇笔记里查找 |
 | 写 | 标题、待办、列表、表格、图片、附件、代码、画板 |
+| 找回和防误改 | 版本历史：自动留下以前的样子，可以对比、恢复；只读：全部笔记或某一篇 |
 | 贴纸 | 把图片和 GIF 做成自己的贴纸：裁剪、抠图、压缩，分成几包；放进笔记后独占一行，或随意摆在文字上。iPhone 上可以自动抠出主体，在手机上完成，不联网 |
 | 带走 | 分享文字、导出 Markdown、导出画板 |
-| 设置 | 主题、毛玻璃、表情样式（iPhone 上可选安卓或系统）、字体、字号、排序、下拉收起键盘、新笔记存到哪个本子 |
+| 同步 | 可选，端到端加密，要有自己的服务器，见 [docs/server.md](docs/server.md)。自动、手动或暂停，版本历史和贴纸可以不同步 |
+| 设置 | 主题、毛玻璃、表情样式（iPhone 上可选安卓或系统）、字体、字号、排序、下拉收起键盘、新笔记存到哪个本子、默认只读 |
 | 返回 | 左上角的圆形按钮；iOS 从左边缘滑动；Android 用系统的返回键或手势，在首页按返回会退到后台 |
 
 每个功能在哪里点、有什么限制，以及和备忘录相比还差什么，见 [docs/features.md](docs/features.md)。
@@ -52,29 +54,58 @@ npm run android    # 用 Android Studio 打开
 - **Android** 最低 7.0（API 24），系统 WebView 实测过 95 版，更旧的没有测过。用 Java 21 构建：`scripts/android-build.sh`，安装包在 `android/app/build/outputs/apk/debug/`。
 - **热更新**：手机和电脑在同一个网络时，`LIVE_URL=http://电脑的地址:8900 npx cap copy` 再安装，app 就会打开开发服务器上的页面。这时的笔记和正式版不在一处，因为网址不同。改回来：`npx cap copy` 再安装。
 
+## 网页版
+
+```sh
+npm run build      # 结果在 dist/，全是静态文件
+npx vite preview   # 在自己电脑上看构建的结果
+```
+
+把 `dist/` 整个目录放到任何能提供静态文件的服务器上就行，不需要下面的同步服务器。两个都用时放在同一个域名最省事，配法见 [docs/server.md](docs/server.md#网页版放在同一个域名)。
+
+- **要用 `https://`。** `localhost` 例外。用 `http://` 时没有版本历史，不能分享文字，也不能安装成应用。
+- 要放在域名的根目录，放在子目录里打不开：图标、小鱼和 `manifest.webmanifest` 用的都是从根开始的地址。
+- 页面之间切换不改变网址，所以不用配置重写规则。
+- `assets/` 里的文件名带哈希，可以长期缓存；`index.html` 不要缓存，否则更新了也看不到。
+- 笔记存在每个人自己的浏览器里，服务器上没有。**定下网址之后不要换**：换了域名、端口或协议，浏览器就当成另一个网站，原来的笔记看不到。
+
+笔记什么时候会被浏览器清掉，见 [docs/features.md](docs/features.md#网页版)。
+
+## 服务器（可选）
+
+想让几台设备的笔记保持一样，可以自己运行一个小服务器：`crates/server`，用 Rust 写的，一个程序加一个 SQLite 文件，空闲时占不到 4 MB 内存（在 Mac 上测的）。不用它，app 的功能一样不少。
+
+笔记在设备上加密后才上传，没有密码，管服务器的人也打不开；忘了密码，服务器上的那份谁也找不回来，设备上的不受影响。构建、密钥、HTTPS 和备份见 [docs/server.md](docs/server.md)。
+
 ## 结构
 
 ```
 src/
   data/        本子、笔记、设置、搜索。types.ts 里的 Repository 是存储的接口，
-               indexeddb.ts 是现在的实现；以后换成 SQLite 或同步，只换这一个文件
+               indexeddb.ts 是现在的实现；以后换成 SQLite，只换这一个文件
   editor/      编辑器的接入。只有这里认识 @yumg/yueditor 和它的文档格式
     document.ts    从文档里取标题、预览、搜索用的全文、分享用的文字
     thumb.ts       列表里的缩略图
     board.ts       把画板（@yumg/yueboard）加进编辑器，接上返回和分享
     stickers.ts    把贴纸接进表情面板，打开制作贴纸的页面
+    versions.ts    版本历史存在哪里，第一个版本，随笔记一起删除
+    sync.ts        和自己的服务器同步
     editor.css     笔记怎样铺满页面：高度、字号、给顶部按钮留的空
   platform/    iOS、Android、浏览器的差别都在这里，页面代码不问自己在哪个系统上
-  app/         页面栈和返回（用浏览器的历史记录）、转场、边缘滑动
-  screens/     首页、笔记列表、笔记、最近删除、设置、我的贴纸；Searchable 是带搜索的页面，
+  app/         页面栈和返回（用浏览器的历史记录）、转场、边缘滑动；宽屏上几页并排
+  screens/     首页、笔记列表、笔记、最近删除、设置、我的贴纸、同步；Searchable 是带搜索的页面，
                NoteList 画列表和画廊，choosing 是选择多篇
   styles/      base.css，只有这个 app 才有的样式：页面栈、笔记列表、画廊、贴纸
 docs/          features.md 是功能清单，float-glass-ui.md 是界面规范，
-               ui.md 是它在这个 app 里的用法
+               ui.md 是它在这个 app 里的用法，server.md 是同步用的服务器
 ios/  android/ 原生工程
+Cargo.toml         Rust 的工作区，成员是 crates/ 下的每一个
+crates/server/     可选的同步服务器：密钥、用户和监听。同步本身在 vendor/yueditor-server
 assets/icon.svg    图标的原图，scripts/icons.sh 生成所有尺寸（需要 macOS）
-vendor/            编辑器、画板、外观和表情字体的安装包，见下
+vendor/            编辑器、画板、外观和表情字体的安装包，yueditor-server 的源码，见下
 ```
+
+以后如果用 Rust 写给手机或网页用的性能模块，也放在 `crates/`：计算写在 `crates/core`，不碰系统接口；`crates/wasm` 和 `crates/mobile` 只是很薄的一层，分别给网页和两个原生工程调用。现在还没有这样的模块，所以也没有这几个目录。
 
 原生代码很少：
 
@@ -92,7 +123,9 @@ Android 上旧的系统 WebView（低于 105）不支持编辑器的部分样式
 - 以前的笔记没有全文和缩略图，启动后在后台分批补上，不改修改时间。
 - 删除只记下时间；超过 30 天的，下次启动时真正删除。
 - 贴纸在 `stickerPacks` 和 `stickers`，用到时才读。贴纸包里记着顺序，贴纸里是图片的字节和类型。笔记里的贴纸是另外一份，在文档里。
-- 数据库版本 2 加了贴纸的两张表。升级只新建缺少的表，原来的笔记不动。以后再加表也这样做。
+- 历史版本在四张 `version:` 开头的表里，所有笔记共用，相同的内容只存一份。永久删除笔记时一起删除（`forgetVersions`）。
+- 数据库版本 2 加了贴纸的两张表，版本 3 加了历史版本的四张和同步的一张。升级只新建缺少的表，原来的笔记不动。以后再加表也这样做。
+- 浏览器里可能开着几个标签页，每次写完都用 `data/tabs.ts` 告诉别的，否则旧的那一份会盖掉新的。
 - **以后的全部导出和换手机**：还没有做，但内容都能从 `Repository` 读出来（`load`、`readDocument`、`loadStickers`），编号固定，图片存字节，不存临时地址；加新的数据时也要这样，并放进这个接口。不在里面的只有设置（`localStorage`）。
 - 缩略图取第一张图片或画板，没有时取第一张贴纸，长边 360px 的 JPEG。别的网站上的图片如果不允许读取，就没有缩略图。
 
@@ -110,7 +143,9 @@ Android 上旧的系统 WebView（低于 105）不支持编辑器的部分样式
 scripts/update-editor.sh /path/to/editor-start
 ```
 
-等 npm 上有 0.3.0 以后，把 `package.json` 里的 `file:vendor/…` 换成版本号，删掉 `vendor/`。
+脚本也会更新 `vendor/yueditor-server`，它是编辑器仓库里 `packages/server-rs` 的副本：不要直接改这里，下次更新会被盖掉。app 里的同步和服务器要一起更新。
+
+等 npm 上有 0.3.0 以后，把 `package.json` 里的 `file:vendor/…` 换成版本号，删掉 `vendor/` 里的安装包。`vendor/yueditor-server` 要留着，服务器还在用。
 
 ## 说明
 

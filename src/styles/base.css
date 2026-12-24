@@ -117,9 +117,42 @@ body {
 	}
 }
 
+/* Where there is room, pages stand side by side: src/app/Columns.tsx. */
+.columns {
+	display: grid;
+	grid-template-columns: minmax(280px, 34%) minmax(0, 1fr);
+	height: 100%;
+}
+.columns[data-columns="3"] {
+	grid-template-columns: 264px minmax(300px, 26%) minmax(0, 1fr);
+}
+.columns > :not(:first-child) {
+	box-shadow: -0.5px 0 0 var(--ui-line);
+}
+/* Its shadow would be under the pages of the column before. */
+.columns > * {
+	z-index: 0;
+}
+.open-page {
+	position: relative;
+	min-width: 0;
+	background: var(--ui-paper);
+}
+.open-page > .stack {
+	position: absolute;
+	inset: 0;
+}
+
 /* What was found, over the page it was searched from. */
 .under-search {
 	height: 100%;
+}
+/* A browser lays its keyboard over the page; an app's page ends above it. */
+:root[data-platform="web"] .ui-bottom-bar {
+	bottom: max(14px, var(--ui-safe-bottom), calc(var(--keyboard, 0px) + 10px));
+}
+:root[data-platform="web"] .ui-scroll {
+	padding-bottom: calc(96px + max(var(--ui-safe-bottom), var(--keyboard, 0px)));
 }
 .results {
 	position: absolute;
@@ -192,6 +225,13 @@ mark {
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
+.note-home > small {
+	flex: none;
+	padding: 1px 7px;
+	border-radius: 8px;
+	background: var(--ui-fill);
+	font-size: 12px;
+}
 .thumb {
 	flex: none;
 	width: 48px;
@@ -206,6 +246,10 @@ mark {
 	display: grid;
 	grid-template-columns: repeat(auto-fill, minmax(148px, 1fr));
 	gap: 20px 14px;
+}
+/* Two in a row, also in a narrow column. */
+.columns .gallery {
+	grid-template-columns: repeat(auto-fill, minmax(108px, 1fr));
 }
 .ui-tile-body > strong {
 	margin-top: 9px;
@@ -240,6 +284,9 @@ mark {
 }
 .ui-tile-body:active .sheet {
 	transform: scale(0.97);
+}
+[aria-current="true"] .sheet {
+	box-shadow: 0 0 0 2.5px var(--ui-accent);
 }
 .sheet > span {
 	display: block;
@@ -372,6 +419,85 @@ mark {
 }
 .empty p {
 	margin: 0;
+}
+
+/* The name of a server, or what went wrong: as long as they come. */
+.sync .ui-row-label {
+	flex: none;
+}
+.sync .ui-row-value {
+	flex: 1;
+	min-width: 0;
+	overflow-wrap: anywhere;
+	text-align: end;
+}
+.sync .ui-row-value.ui-danger {
+	color: var(--ui-danger);
+}
+/* What does something, and not what leads on. */
+.sync button .ui-row-label:only-child:not(.ui-danger) {
+	color: var(--ui-accent);
+}
+.connect {
+	width: min(calc(100vw - 16px), 320px);
+}
+.connect label {
+	display: grid;
+	gap: 6px;
+}
+.connect label span {
+	padding: 0 4px;
+	color: var(--ui-soft);
+	font-size: 13px;
+}
+.connect p {
+	padding: 0 4px;
+}
+.connect strong {
+	font-weight: var(--ui-strong);
+}
+.connect-title {
+	display: flex;
+	align-items: center;
+	min-height: 32px;
+}
+.connect-title > .ui-btn {
+	margin: -6px 0 -6px -10px;
+}
+.connect-title > h2 {
+	margin: 0;
+	padding: 0 4px;
+	font-size: 17px;
+	font-weight: var(--ui-strong);
+}
+.connect .ui-btn[aria-pressed="true"] {
+	color: var(--ui-accent);
+}
+.connect > .ui-text {
+	justify-self: center;
+	margin: -4px 0 -8px;
+	color: var(--ui-accent);
+}
+/* A step of the panel in place of another. */
+.connect > :not(.connect-title) {
+	animation: ui-fade 0.18s;
+}
+/* To be read, and written down. */
+.password {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	padding: 4px 4px 4px 14px;
+	border-radius: 11px;
+	background: var(--ui-fill);
+}
+.password code {
+	flex: 1;
+	min-width: 0;
+	font: 400 17px / 1.5 ui-monospace, Menlo, Consolas, monospace;
+	overflow-wrap: anywhere;
+	-webkit-user-select: all;
+	user-select: all;
 }
 
 @media (prefers-reduced-motion: reduce) {

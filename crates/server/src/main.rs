@@ -1,0 +1,92 @@
+//! The server of 鱼忘. The app does without it: it is for those who want the
+//! same notes on several devices, and does nothing but keep them the same.
+
+mod keys;
+mod server;
+
+use std::error::Error;
+use std::path::Path;
+use std::process::ExitCode;
+
+use keys::Keys;
+use server::Settings;
+use yueditor_server::blobs::S3Options;
+
+const USAGE: &str = "\
+yuwang-server                              serve
+yuwang-server key add <user>               make a key, and show it this once
+yuwang-server key list                     whose keys there are
+yuwang-server key remove <key, prefix or user>  remove one key, or all of a user
+
+Environment: YUWANG_LISTEN (127.0.0.1:8787), YUWANG_DATA (yuwang.db),
+YUWANG_FILES (a directory; yuwang.files beside the data).
+Files in S3 instead: YUWANG_S3_ENDPOINT, _BUCKET, _REGION, _KEY, _SECRET,
+and if needed _PREFIX and _PATH_STYLE (true or false).";
+
+fn setting(name: &str, default: &str) -> String {
+    std::env::var(name).ok().filter(|value| !value.is_empty()).unwrap_or_else(|| default.into())
+}
+
+/// `None` if none of the settings is there. A half of them is a mistake: files
+/// would quietly go somewhere else.
+fn s3() -> Result<Option<S3Options>, String> {
+    const NAMES: [&str; 7] = ["ENDPOINT", "BUCKET", "REGION", "KEY", "SECRET", "PREFIX", "PATH_STYLE"];
+    let values = NAMES.map(|name| setting(&format!("YUWANG_S3_{name}"), "").trim().to_string());
+    if values.iter().all(String::is_empty) {
+        return Ok(None);
+    }
+    let missing: Vec<_> =
+        (0..5).filter(|i| values[*i].is_empty()).map(|i| format!("YUWANG_S3_{}", NAMES[i])).collect();
+    if !missing.is_empty() {
+        return Err(format!("For files in S3 there is missing: {}", missing.join(", ")));
+    }
+    let [endpoint, bucket, region, key, secret, prefix, path_style] = values;
+    let path_style = match path_style.as_str() {
+        "" | "false" | "0" => false,
+        "true" | "1" => true,
+        other => return Err(format!("YUWANG_S3_PATH_STYLE must be true or false, not {other}")),
+    };
+    Ok(Some(S3Options { endpoint, region, bucket, key, secret, prefix, path_style }))
+}
+
+fn run() -> Result<(), Box<dyn Error>> {
+    let data = setting("YUWANG_DATA", "yuwang.db");
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    match args.iter().map(String::as_str).collect::<Vec<_>>().as_slice() {
+        [] => {
+            let beside = Path::new(&data).with_extension("files");
+            let files =
+                std::env::var_os("YUWANG_FILES").filter(|value| !value.is_empty()).map_or(beside, Into::into);
+            let listen = setting("YUWANG_LISTEN", "127.0.0.1:8787");
+            server::run(Settings { listen, data, files, s3: s3()? })?;
+        }
+        ["key", "add", user] => {
+            let key = Keys::open(&data)?.add(user)?;
+            // Where it went: with another YUWANG_DATA the server won't know it.
+            eprintln!("A key for {user}, in {data}. It is not shown again:");
+            println!("{key}");
+        }
+        ["key", "list"] => {
+            for key in Keys::open(&data)?.list()? {
+                println!("{:<32}  {}…  {}", key.user, key.prefix, key.made);
+            }
+        }
+        ["key", "remove", which] => match Keys::open(&data)?.remove(which)? {
+            0 => return Err(format!("no key or user {which} in {data}").into()),
+            removed => println!("Removed: {removed}"),
+        },
+        ["help" | "--help" | "-h"] => println!("{USAGE}"),
+        _ => return Err(USAGE.into()),
+    }
+    Ok(())
+}
+
+fn main() -> ExitCode {
+    run().map_or_else(
+        |error| {
+            eprintln!("{error}");
+            ExitCode::FAILURE
+        },
+        |()| ExitCode::SUCCESS,
+    )
+}

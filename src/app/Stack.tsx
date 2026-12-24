@@ -1,6 +1,6 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { platform } from "../platform";
-import { back, InFront, type Route, usePlace } from "./router";
+import { leave, PageContext, type Route, sameRoute, usePlace } from "./router";
 
 const LEAVE_MS = 340;
 const EDGE = 24;
@@ -14,26 +14,34 @@ interface Page {
 }
 
 let keys = 0;
-const same = (a: Route, b: Route) => JSON.stringify(a) === JSON.stringify(b);
 
-/** Keep the pages still on the stack, add new ones, and let the others leave. */
+/**
+ * Keep the pages still on the stack, add new ones, and let the others leave.
+ * The first one does not move: a phone starts with it, and in a column it
+ * takes the place of another.
+ */
 function merge(pages: Page[], stack: Route[], dragged: boolean): Page[] {
 	const staying = pages.filter((page) => !page.leaving);
-	const kept = stack.findIndex((route, i) => !staying[i] || !same(staying[i].route, route));
+	const kept = stack.findIndex((route, i) => !staying[i] || !sameRoute(staying[i].route, route));
 	const common = kept < 0 ? stack.length : kept;
 	const next = [
 		...staying.slice(0, common),
-		...stack.slice(common).map((route) => ({ key: keys++, route, leaving: false, entering: pages.length > 0 })),
+		...stack
+			.slice(common)
+			.map((route, i) => ({ key: keys++, route, leaving: false, entering: pages.length > 0 && common + i > 0 })),
 	];
-	const gone = common === stack.length && !dragged ? staying.slice(common) : [];
+	const gone = common === stack.length && !dragged ? staying.slice(Math.max(1, common)) : [];
 	return [...next, ...gone.map((page) => ({ ...page, leaving: true }))];
 }
 
-export function Stack({ render }: { render(route: Route): ReactNode }) {
-	const { stack, overlay, dragged } = usePlace();
+export function Stack({ stack, render }: { stack: Route[]; render(route: Route): ReactNode }) {
+	const { overlay, dragged } = usePlace();
 	const [seen, setSeen] = useState(stack);
 	const [pages, setPages] = useState(() => merge([], stack, false));
 	const root = useRef<HTMLDivElement>(null);
+	const top = stack.length - 1;
+	const latest = useRef(stack[top]);
+	latest.current = stack[top];
 	if (seen !== stack) {
 		setSeen(stack);
 		setPages(merge(pages, stack, dragged));
@@ -48,10 +56,9 @@ export function Stack({ render }: { render(route: Route): ReactNode }) {
 
 	const swipes = platform.edgeSwipeBack && stack.length > 1 && !overlay;
 	useEffect(() => {
-		if (swipes && root.current) return followEdge(root.current);
+		if (swipes && root.current) return followEdge(root.current, () => leave(latest.current, { dragged: true }));
 	}, [swipes]);
 
-	const top = stack.length - 1;
 	return (
 		<div ref={root} className="stack">
 			{pages.map((page, i) => (
@@ -66,7 +73,9 @@ export function Stack({ render }: { render(route: Route): ReactNode }) {
 						if (e.target === e.currentTarget && !page.leaving) window.dispatchEvent(new Event("resize"));
 					}}
 				>
-					<InFront.Provider value={i === top && !page.leaving}>{render(page.route)}</InFront.Provider>
+					<PageContext.Provider value={{ route: page.route, first: i === 0 }}>
+						{render(page.route)}
+					</PageContext.Provider>
 				</section>
 			))}
 		</div>
@@ -74,7 +83,7 @@ export function Stack({ render }: { render(route: Route): ReactNode }) {
 }
 
 /** Drag the top page away from the left edge, with the one under it in view. */
-function followEdge(root: HTMLElement) {
+function followEdge(root: HTMLElement, goBack: () => void) {
 	let start: { x: number; y: number; at: number } | null = null;
 	let pages: { top: HTMLElement; under: HTMLElement } | null = null;
 	let x = 0;
@@ -105,7 +114,7 @@ function followEdge(root: HTMLElement) {
 		const touch = e.touches[0];
 		const target = e.target as Element;
 		start = null;
-		if (pages || e.touches.length !== 1 || touch.clientX > EDGE) return;
+		if (pages || e.touches.length !== 1 || touch.clientX - root.getBoundingClientRect().left > EDGE) return;
 		// The handle of a text selection may be there: that one is for the text.
 		if (!getSelection()?.isCollapsed || target.closest(".fo-range-grip")) return;
 		start = { x: touch.clientX, y: touch.clientY, at: e.timeStamp };
@@ -137,7 +146,7 @@ function followEdge(root: HTMLElement) {
 		start = null;
 		move(goes ? root.clientWidth : 0, true);
 		window.setTimeout(() => {
-			if (goes) back({ dragged: true });
+			if (goes) goBack();
 			// Going back is not immediate; hold the page out of sight until then.
 			window.setTimeout(reset, goes ? 60 : 0);
 		}, 280);

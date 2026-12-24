@@ -1,0 +1,17 @@
+[package]
+name = "yuwang-server"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.85"
+description = "The optional server of 鱼忘: keeps the notes of several devices the same."
+license = "MIT"
+publish = false
+
+[dependencies]
+axum = { version = "0.8", default-features = false, features = ["http1", "tokio"] }
+getrandom = { version = "0.4", features = ["std"] }
+# The same version as in yueditor-server: there can be only one SQLite.
+rusqlite = "0.34"
+sha2 = "0.10"
+tokio = { version = "1", features = ["macros", "net", "rt", "signal", "time"] }
+yueditor-server = { path = "../../vendor/yueditor-server", features = ["s3"] }

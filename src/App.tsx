@@ -1,9 +1,10 @@
 import { OverlayHost, type Overlays, ToastHost, UiProvider } from "@yumg/float-glass/react";
 import { type ReactNode, useEffect } from "react";
+import { Columns } from "./app/Columns";
 import { closeOverlay, type Route, showOverlay, usePlace } from "./app/router";
-import { Stack } from "./app/Stack";
 import { loadLibrary, useLibrary } from "./data/library";
 import { emojiFont, useSettings } from "./data/settings";
+import { startSync } from "./editor/sync";
 import { platform } from "./platform";
 import { Deleted } from "./screens/Deleted";
 import { Home } from "./screens/Home";
@@ -11,6 +12,7 @@ import { NoteScreen } from "./screens/Note";
 import { Notes } from "./screens/Notes";
 import { SettingsScreen } from "./screens/SettingsScreen";
 import { Stickers } from "./screens/Stickers";
+import { Sync } from "./screens/Sync";
 
 function render(route: Route) {
 	switch (route.screen) {
@@ -26,6 +28,8 @@ function render(route: Route) {
 			return <SettingsScreen />;
 		case "stickers":
 			return <Stickers />;
+		case "sync":
+			return <Sync />;
 	}
 }
 
@@ -68,14 +72,22 @@ export function App() {
 		return (
 			<div className="empty whole">
 				<p>笔记没有读出来，内容还在，请再试一次</p>
-				<button type="button" className="ui-done" onClick={() => void loadLibrary()}>
+				<button type="button" className="ui-done" onClick={() => void loadLibrary().then(startSync)}>
 					重试
 				</button>
 			</div>
 		);
 	return (
 		<Ui>
-			<Stack render={render} />
+			<Columns
+				render={render}
+				nothing={
+					<div className="empty whole">
+						<img src="/fish.svg" alt="" />
+						<p>选一篇笔记，或者写一篇新的</p>
+					</div>
+				}
+			/>
 			<OverlayHost />
 			<ToastHost />
 		</Ui>

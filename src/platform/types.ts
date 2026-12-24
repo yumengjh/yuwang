@@ -8,6 +8,8 @@ export interface Platform {
 	androidEmoji?: boolean;
 	/** Pages can be dragged back from the left edge; Android has its own gesture. */
 	edgeSwipeBack: boolean;
+	/** Where `what` is, and what takes it away, for the settings. */
+	kept(what: string): string;
 	/** The system draws the status bar: its colors have to fit the app's theme. */
 	setTheme(theme: "auto" | "light" | "dark"): void;
 	/** Offer a file to other apps, to save or send: a web view has no downloads. */
@@ -16,6 +18,8 @@ export interface Platform {
 	shareText(text: string): Promise<void>;
 	/** Find the subject of a picture: a PNG of the same size, the rest transparent; null without one. */
 	cutout?(image: Blob): Promise<Blob | null>;
+	/** Keep `--keyboard` the height of what the keyboard covers, where it covers the page. */
+	followKeyboard?(): void;
 	/** Android's back button. `goBack` says false when there is nothing to go back to. */
 	onBackButton?(goBack: () => boolean): void;
 }

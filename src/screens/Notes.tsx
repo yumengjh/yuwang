@@ -1,5 +1,6 @@
 import { type Anchor, from, IconButton, Menu, type MenuItem, Screen, Segments, TextButton } from "@yumg/float-glass/react";
-import { back, push, showOverlay } from "../app/router";
+import { useColumns } from "../app/columnCount";
+import { push, showOverlay, useBeside, usePage } from "../app/router";
 import { groupNotes, shortDate } from "../data/dates";
 import { deleteNotes, newId, useLibrary } from "../data/library";
 import { changeSettings, type Settings, useSettings } from "../data/settings";
@@ -8,6 +9,7 @@ import { startingNotebook } from "./Home";
 import { NoteList } from "./NoteList";
 import { askDeleteNotebook, askMoveNotes, editNotebook, noteActions, pinAction } from "./overlays";
 import { Searchable } from "./Searchable";
+import { useSyncing } from "./syncing";
 
 const SORTS: [Settings["sort"], string][] = [
 	["updated", "修改时间"],
@@ -23,12 +25,16 @@ export function SortSegments() {
 export function Notes({ notebookId }: { notebookId: string | null }) {
 	const { notebooks, notes } = useLibrary();
 	const settings = useSettings();
+	const { leave, onBack } = usePage();
+	const beside = useBeside();
+	const columns = useColumns();
 	const { sort, groupByDate, view, defaultNotebook } = settings;
 	const notebook = notebooks.find((each) => each.id === notebookId);
 	const inside = notebookId ? notes.filter((note) => note.notebookId === notebookId) : notes;
 	const title = notebook?.name ?? (notebookId ? "" : "全部笔记");
 	const choosing = useChoosing(inside);
 	const { chosen, ids } = choosing;
+	const { byHand, words, askAndTell } = useSyncing();
 
 	const menu = (anchor: Anchor) => {
 		const gallery = view === "gallery";
@@ -49,6 +55,7 @@ export function Notes({ notebookId }: { notebookId: string | null }) {
 				{ label: "选择笔记", icon: "select", disabled: !inside.length, run: choosing.start },
 			],
 		];
+		if (byHand) groups.push([{ label: "立即同步", icon: "sync", run: () => void askAndTell() }]);
 		if (notebook)
 			groups.push(
 				[{ label: "编辑本子…", icon: "edit", opens: true, run: () => editNotebook(anchor, notebooks, notebook) }],
@@ -59,11 +66,19 @@ export function Notes({ notebookId }: { notebookId: string | null }) {
 						danger: true,
 						opens: true,
 						disabled: notebooks.length < 2,
-						run: () => askDeleteNotebook(notebook, inside.length, back),
+						run: () => askDeleteNotebook(notebook, inside.length, leave),
 					},
 				],
 			);
-		showOverlay(<Menu anchor={anchor} label="更多" head={<SortSegments />} groups={groups} />);
+		showOverlay(
+			<Menu
+				anchor={anchor}
+				label="更多"
+				head={<SortSegments />}
+				groups={groups}
+				foot={byHand ? <span>{words}</span> : undefined}
+			/>,
+		);
 	};
 	const write = () =>
 		push({
@@ -103,13 +118,18 @@ export function Notes({ notebookId }: { notebookId: string | null }) {
 			<Screen
 				title={chosen ? choosing.title : title}
 				note={inside.length ? `${inside.length} 篇笔记` : undefined}
-				onBack={back}
+				onBack={onBack}
 				left={chosen ? choosing.left : undefined}
 				actions={
 					chosen ? choosing.done : <IconButton icon="more" label="更多" onClick={(button) => menu(from(button))} />
 				}
 			>
-				{inside.length ? null : (
+				{inside.length ? null : columns > 1 ? (
+					// The fish is beside it already, where no note is open.
+					<div className="empty">
+						<p>这里还没有笔记</p>
+					</div>
+				) : (
 					<div className="empty">
 						<img src="/fish.svg" alt="" />
 						<p>点按右下角，写第一篇</p>
@@ -119,6 +139,7 @@ export function Notes({ notebookId }: { notebookId: string | null }) {
 					groups={groupNotes(inside, settings)}
 					view={view}
 					notebooks={notebookId ? undefined : notebooks}
+					current={beside.note}
 					chosen={chosen}
 					when={(note) => shortDate(sort === "created" ? note.createdAt : note.updatedAt)}
 					onOpen={(note) =>

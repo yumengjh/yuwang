@@ -21,11 +21,13 @@
 .note-editor .folio[data-skin] .fo-workspace {
 	font-size: var(--note-text);
 }
-.note-editor .folio[data-skin] .fo-editor-scroller {
-	scrollbar-width: none;
-}
-.note-editor .folio[data-skin] .fo-editor-scroller::-webkit-scrollbar {
-	display: none;
+@media not (pointer: fine) {
+	.note-editor .folio[data-skin] .fo-editor-scroller {
+		scrollbar-width: none;
+	}
+	.note-editor .folio[data-skin] .fo-editor-scroller::-webkit-scrollbar {
+		display: none;
+	}
 }
 
 /* The editor's sizes for a phone and for headings need Chrome 105. Android

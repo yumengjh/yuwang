@@ -1,0 +1,169 @@
+//! The editor's sync, mounted at `/api/sync`, for whoever has a key.
+
+use std::error::Error;
+use std::path::PathBuf;
+use std::sync::Arc;
+use std::time::Duration;
+
+use axum::extract::Request;
+use axum::http::{header, HeaderMap, HeaderValue, Method, StatusCode};
+use axum::middleware::{from_fn, Next};
+use axum::response::{IntoResponse, Response};
+use axum::Router;
+use tokio::signal::unix::{signal, SignalKind};
+use yueditor_server::blobs::{Blobs, DiskStore, S3Options, S3Store};
+use yueditor_server::http::{router, HttpHost};
+use yueditor_server::storage::SqliteStore;
+use yueditor_server::{Action, ErrorCode, Host, Policy, Result, ServerCore};
+
+use crate::keys::Keys;
+
+const DAY: Duration = Duration::from_secs(24 * 60 * 60);
+/// For requests under way when the server is told to stop.
+const GRACE: Duration = Duration::from_secs(10);
+
+pub struct Settings {
+    pub listen: String,
+    pub data: String,
+    /// Where files are, or were before there was `s3`.
+    pub files: PathBuf,
+    pub s3: Option<S3Options>,
+}
+
+/// Users, and that each has documents of their own: `<user>/<docId>`. Files
+/// belong to the user, whichever note they are in.
+struct Users(Keys);
+
+impl Host for Users {
+    type Ctx = String;
+
+    fn authorize(&self, user: &String, doc_id: &str, _action: Action) -> bool {
+        doc_id.strip_prefix(user.as_str()).is_some_and(|rest| rest.starts_with('/'))
+    }
+
+    fn policy(&self, _doc_id: &str) -> Policy {
+        let mut policy = Policy::default();
+        // The app sends large contents as files; other clients may leave them in the notes.
+        policy.limits.max_block_bytes = 32 << 20;
+        policy.limits.max_push_bytes = 64 << 20;
+        policy
+    }
+
+    fn blob_owner(&self, user: &String, _action: Action) -> Option<String> {
+        Some(user.clone())
+    }
+
+    fn document_owner(&self, doc_id: &str) -> Option<String> {
+        doc_id.split_once('/').map(|(user, _)| user.into())
+    }
+}
+
+fn bearer(headers: &HeaderMap) -> Option<&str> {
+    let (scheme, key) = headers.get(header::AUTHORIZATION)?.to_str().ok()?.split_once(' ')?;
+    scheme.eq_ignore_ascii_case("bearer").then(|| key.trim())
+}
+
+impl HttpHost for Users {
+    fn context(&self, headers: &HeaderMap) -> Result<String> {
+        let user = bearer(headers).map(|key| self.0.user(key)).transpose();
+        user.map_err(yueditor_server::Error::internal)?.flatten().ok_or_else(|| {
+            yueditor_server::Error::new(ErrorCode::Unauthenticated, "No key, or not one of this server")
+        })
+    }
+
+    fn document(&self, user: &String, doc_id: String) -> String {
+        format!("{user}/{doc_id}")
+    }
+}
+
+/// The app comes from another origin on every platform. Any may ask: what
+/// counts is the key, and there are no cookies.
+async fn cors(request: Request, next: Next) -> Response {
+    let mut response = if request.method() == Method::OPTIONS {
+        let allowed = [
+            (header::ACCESS_CONTROL_ALLOW_METHODS, "GET, POST, PUT"),
+            (header::ACCESS_CONTROL_ALLOW_HEADERS, "authorization, content-type"),
+            (header::ACCESS_CONTROL_MAX_AGE, "86400"),
+        ];
+        (StatusCode::NO_CONTENT, allowed).into_response()
+    } else {
+        next.run(request).await
+    };
+    // On errors as well, or the app could not read them.
+    response.headers_mut().insert(header::ACCESS_CONTROL_ALLOW_ORIGIN, HeaderValue::from_static("*"));
+    response
+}
+
+/// Forget what is past its time, now and then once a day.
+async fn tidy(core: Arc<ServerCore<SqliteStore, Users>>) {
+    let mut days = tokio::time::interval(DAY);
+    loop {
+        days.tick().await;
+        let core = core.clone();
+        // A thread of its own: many files in S3 take a while, and neither the
+        // requests nor the end of the server should wait for that.
+        std::thread::spawn(move || {
+            let notes = || core.storage().documents()?.iter().try_for_each(|doc_id| core.maintenance(doc_id));
+            for done in [notes(), core.clean_blobs().map(|_| ())] {
+                done.unwrap_or_else(|error| eprintln!("yuwang-server: maintenance: {error}"));
+            }
+        });
+    }
+}
+
+/// Where files go, and where they are, in words.
+fn stores(files: PathBuf, s3: Option<S3Options>) -> Result<(Blobs, String)> {
+    let Some(options) = s3 else {
+        let place = format!("files in {}", files.display());
+        return Ok((Blobs::new(DiskStore::open(files)?), place));
+    };
+    let place = format!("files in the bucket {} at {}", options.bucket, options.endpoint);
+    let store = S3Store::new(options)?;
+    let probe = store.clone();
+    // Said, but no reason not to start: the notes do without it.
+    std::thread::spawn(move || {
+        if let Err(error) = probe.probe() {
+            eprintln!("yuwang-server: the bucket cannot be used: {error}");
+        }
+    });
+    let blobs = Blobs::new(store);
+    Ok((if files.is_dir() { blobs.and_from(DiskStore::open(files)?) } else { blobs }, place))
+}
+
+async fn told_to_stop() {
+    let Ok(mut terminate) = signal(SignalKind::terminate()) else { return std::future::pending().await };
+    tokio::select! {
+        _ = terminate.recv() => {}
+        _ = tokio::signal::ctrl_c() => {}
+    }
+}
+
+async fn serve(settings: Settings) -> std::result::Result<(), Box<dyn Error>> {
+    let Settings { listen, data, files, s3 } = settings;
+    let (blobs, place) = stores(files, s3)?;
+    let core = ServerCore::new(SqliteStore::open(&data)?, Users(Keys::open(&data)?)).with_blobs(blobs)?;
+    let core = Arc::new(core);
+    let listener = tokio::net::TcpListener::bind(&listen).await.map_err(|error| format!("{listen}: {error}"))?;
+    eprintln!("yuwang-server: listening on {}, data in {data}, {place}", listener.local_addr()?);
+    for store in core.unknown_stores()? {
+        eprintln!("yuwang-server: there are files in {store}, which is not set up: they count as missing");
+    }
+    tokio::spawn(tidy(core.clone()));
+    let app = Router::new().nest("/api/sync", router(core)).layer(from_fn(cors));
+    tokio::select! {
+        done = axum::serve(listener, app).with_graceful_shutdown(told_to_stop()) => done?,
+        // A connection that hangs is not waited for.
+        () = async { told_to_stop().await; tokio::time::sleep(GRACE).await } => {}
+    }
+    Ok(())
+}
+
+pub fn run(settings: Settings) -> std::result::Result<(), Box<dyn Error>> {
+    // One thread for the network, and two that read and write: a note with
+    // many pictures takes a few times its size in memory, for each of them.
+    tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .max_blocking_threads(2)
+        .build()?
+        .block_on(serve(settings))
+}

@@ -1,11 +1,23 @@
-import type { Note, Notebook, NoteDocument, Repository, Sticker, StickerPack } from "./types";
+import type {
+	Note,
+	Notebook,
+	NoteDocument,
+	Repository,
+	Sticker,
+	StickerPack,
+	SyncRecords,
+	VersionRecords,
+} from "./types";
 
 /** From the app's first name, 鱼忘录. It stays: another name would be another, empty store. */
 const NAME = "yuwanglu";
-/** 2: stickers. */
-const VERSION = 2;
+/** 2: stickers. 3: versions of notes, and what the sync remembers. */
+const VERSION = 3;
 const STORES = ["notebooks", "notes", "documents", "stickerPacks", "stickers"] as const;
-type Store = (typeof STORES)[number];
+/** The records of these have no id inside; the editor names them. */
+const VERSION_STORES = ["version:catalog", "version:versions", "version:nodes", "version:blocks"] as const;
+const NAMED_STORES = [...VERSION_STORES, "sync"] as const;
+type Store = (typeof STORES)[number] | (typeof NAMED_STORES)[number];
 
 const done = <T>(request: IDBRequest<T>) =>
 	new Promise<T>((resolve, reject) => {
@@ -19,12 +31,18 @@ function open() {
 		const request = indexedDB.open(NAME, VERSION);
 		request.onupgradeneeded = () => {
 			// Only what is missing: the notes of an older version stay.
-			for (const store of STORES)
-				if (!request.result.objectStoreNames.contains(store)) request.result.createObjectStore(store, { keyPath: "id" });
+			const has = request.result.objectStoreNames;
+			for (const store of STORES) if (!has.contains(store)) request.result.createObjectStore(store, { keyPath: "id" });
+			for (const store of NAMED_STORES) if (!has.contains(store)) request.result.createObjectStore(store);
 		};
 		request.onsuccess = () => {
 			// Phones close the database of an app that was in the background.
 			request.result.onclose = () => {
+				opening = null;
+			};
+			// A newer version of the app opened in another tab: let it upgrade.
+			request.result.onversionchange = () => {
+				request.result.close();
 				opening = null;
 			};
 			resolve(request.result);
@@ -57,7 +75,54 @@ async function write(stores: Store[], run: (tx: IDBTransaction) => void) {
 	});
 }
 
+const versions: VersionRecords = {
+	async transaction(stores, mode, run) {
+		const tx = await transaction(
+			stores.map((store) => `version:${store}` as Store),
+			mode,
+		);
+		const finished = new Promise<void>((resolve, reject) => {
+			tx.oncomplete = () => resolve();
+			tx.onabort = () => reject(tx.error ?? new DOMException("Aborted", "AbortError"));
+		});
+		// Awaited below; one that fails first is not left without a listener.
+		finished.catch(() => {});
+		const at = (store: string) => tx.objectStore(`version:${store}`);
+		try {
+			const result = await run({
+				get: (store, key) => done(at(store).get(key)),
+				put: async (store, key, value) => void (await done(at(store).put(value, key))),
+				delete: async (store, key) => void (await done(at(store).delete(key))),
+				keys: async (store) => (await done(at(store).getAllKeys())) as string[],
+			});
+			await finished;
+			return result;
+		} catch (error) {
+			try {
+				tx.abort();
+			} catch {
+				// Over already.
+			}
+			throw error;
+		}
+	},
+};
+
+const sync: SyncRecords = {
+	async keys() {
+		return done((await transaction(["sync"], "readonly")).objectStore("sync").getAllKeys()) as Promise<string[]>;
+	},
+	async get(key) {
+		return done((await transaction(["sync"], "readonly")).objectStore("sync").get(key));
+	},
+	set: (key, value) => write(["sync"], (tx) => tx.objectStore("sync").put(value, key)),
+	delete: (key) => write(["sync"], (tx) => tx.objectStore("sync").delete(key)),
+	clear: () => write(["sync"], (tx) => tx.objectStore("sync").clear()),
+};
+
 export const indexedDBRepository: Repository = {
+	versions,
+	sync,
 	async load() {
 		const tx = await transaction(["notebooks", "notes"], "readonly");
 		const [notebooks, notes] = await Promise.all([

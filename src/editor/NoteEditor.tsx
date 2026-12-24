@@ -1,16 +1,22 @@
 import { floatGlass } from "@yumg/float-glass";
-import type { Block, FolioAPI } from "@yumg/yueditor/react";
+import type { Block, EditorChange, FolioAPI, FolioOptions } from "@yumg/yueditor/react";
 import { FolioEditor } from "@yumg/yueditor/react";
+import type { SyncProvider } from "@yumg/yueditor/sync";
 import "@yumg/yueditor/style.css";
-import { type Ref, useEffect, useImperativeHandle, useRef } from "react";
+import { type Ref, useEffect, useImperativeHandle, useMemo, useRef } from "react";
 import type { NoteDocument } from "../data/types";
 import { emojiFont, useSettings } from "../data/settings";
 import "./board";
 import { noteStickers } from "./stickers";
+import { versionChangesOf, versionsDue } from "./syncVersions";
+import { keepFirst, versionStoreOf } from "./versions";
 
 const SAVE_MS = 400;
 const PLACEHOLDERS = { placeholder: { h1: "标题", paragraph: "写点什么…" } };
 const ignore = () => {};
+/** With a mouse there is no keyboard to put the tools above: they stay at the bottom. */
+const MOUSE = matchMedia("(pointer: fine)").matches;
+const TOOLS: FolioOptions["toolbar"] = ["undo", "redo", "|", ...floatGlass.defaults.toolbar];
 
 /** What the app asks of an open note. */
 export interface EditorHandle {
@@ -20,8 +26,10 @@ export interface EditorHandle {
 	find(): void;
 	/** Select the whole note, to copy or delete it. */
 	selectAll(): void;
-	/** Save now what was just written. */
-	flush(): void;
+	/** Open the versions of the note, over it. */
+	history(): void;
+	/** Save now what was just written; false when it could not be kept. */
+	flush(): Promise<boolean>;
 }
 
 /**
@@ -30,29 +38,70 @@ export interface EditorHandle {
  */
 export function NoteEditor(props: {
 	ref?: Ref<EditorHandle>;
+	noteId: string;
 	document: NoteDocument;
+	/** When it was written; missing for a new note. */
+	writtenAt?: number;
 	readOnly?: boolean;
 	/** Bring up the keyboard, for a note just started. */
 	autoFocus?: boolean;
-	onSave(document: NoteDocument): void;
+	/** `here`: something was written here, not only on another device. */
+	onSave(document: NoteDocument, here: boolean): Promise<boolean>;
+	/** Follows the note on the server; keep the object. */
+	sync?: SyncProvider;
+	/** The versions cover the note, and what closes them; null: not any more. */
+	onHistory(close: (() => void) | null): void;
+	/** Before a version is restored or deleted. */
+	confirm(message: string): Promise<boolean>;
 }) {
 	const { theme, font, textSize, pullDown, emoji } = useSettings();
 	const editor = useRef<FolioAPI | null>(null);
 	const onSave = useRef(props.onSave);
 	onSave.current = props.onSave;
 	const timer = useRef(0);
+	const here = useRef(false);
+	const saving = useRef(Promise.resolve(true));
 
 	const flush = useRef(() => {
-		if (!timer.current) return;
-		window.clearTimeout(timer.current);
-		timer.current = 0;
-		if (editor.current) onSave.current(editor.current.getBlocks());
+		if (timer.current && editor.current) {
+			window.clearTimeout(timer.current);
+			timer.current = 0;
+			saving.current = onSave.current(editor.current.getBlocks(), here.current);
+			here.current = false;
+		}
+		return saving.current;
 	}).current;
 	const later = useRef(() => {
 		timer.current ||= window.setTimeout(flush, SAVE_MS);
 		// A board hands over its drawing as the app goes to the background.
 		if (document.hidden) flush();
 	}).current;
+
+	const { noteId } = props;
+	const latest = useRef(props);
+	latest.current = props;
+	const versions = useMemo(
+		() => ({
+			store: versionStoreOf(noteId),
+			docId: noteId,
+			changes: versionChangesOf(noteId),
+			onOpen: (close: () => void) => {
+				versionsDue(noteId);
+				latest.current.onHistory(close);
+			},
+			onClose: () => latest.current.onHistory(null),
+		}),
+		[noteId],
+	);
+	const changed = useRef(false);
+	const onChange = ({ origin }: EditorChange) => {
+		if (origin !== "remote") here.current = true;
+		later();
+		if (changed.current) return;
+		changed.current = true;
+		const { document: before, writtenAt } = props;
+		if (writtenAt) void keepFirst(versions.store, noteId, before, writtenAt).catch(console.error);
+	};
 
 	useImperativeHandle(
 		props.ref,
@@ -61,6 +110,7 @@ export function NoteEditor(props: {
 			markdown: () => editor.current?.getMarkdown() ?? "",
 			find: () => editor.current?.openFind(),
 			selectAll: () => editor.current?.selectAll(),
+			history: () => editor.current?.openHistory(),
 			flush,
 		}),
 		[flush],
@@ -71,9 +121,12 @@ export function NoteEditor(props: {
 		const onHide = () => document.hidden && flush();
 		document.addEventListener("visibilitychange", onHide);
 		window.addEventListener("pagehide", flush);
+		// Before another number of columns puts the note into another place.
+		window.addEventListener("resize", flush);
 		return () => {
 			document.removeEventListener("visibilitychange", onHide);
 			window.removeEventListener("pagehide", flush);
+			window.removeEventListener("resize", flush);
 			flush();
 		};
 	}, [flush]);
@@ -90,17 +143,19 @@ export function NoteEditor(props: {
 				emojiFont={emojiFont(emoji)}
 				stickers={noteStickers}
 				onThemeChange={ignore}
-				settings={{ font, outline: false, width: "narrow", toolbar: false }}
+				settings={{ font, outline: false, width: "narrow", toolbar: MOUSE }}
 				readOnly={props.readOnly}
 				header={false}
-				toolbar={false}
+				toolbar={MOUSE ? TOOLS : false}
 				statusbar={false}
-				versions={false}
+				versions={versions}
+				sync={props.sync}
+				confirm={props.confirm}
 				dropImport={false}
 				modes={["wysiwyg"]}
 				touchZoom={false}
 				keyboardPullDown={pullDown}
-				onChange={later}
+				onChange={onChange}
 				onReady={(api) => {
 					editor.current = api;
 					if (props.autoFocus) api.focus("start");

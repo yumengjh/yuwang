@@ -8,11 +8,22 @@ export function createStore<T>(initial: T) {
 		listeners.add(listener);
 		return () => void listeners.delete(listener);
 	};
+	let later = 0;
+	const tell = () => {
+		window.clearTimeout(later);
+		later = 0;
+		for (const listener of [...listeners]) listener();
+	};
 	return {
 		get: () => value,
 		set(next: T) {
 			value = next;
-			for (const listener of [...listeners]) listener();
+			tell();
+		},
+		/** Told within a moment, once for all that come one after another. */
+		setQuietly(next: T) {
+			value = next;
+			later ||= window.setTimeout(tell, 200);
 		},
 		subscribe,
 		use: () => useSyncExternalStore(subscribe, () => value),

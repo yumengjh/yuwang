@@ -26,12 +26,44 @@ export interface Note {
 	thumb?: string;
 	thumbOf?: string;
 	pinned?: boolean;
+	/** Opens to read, or to write. Missing: as the setting says. */
+	readOnly?: boolean;
+	/** What this device had of that note when another one had changed the same. */
+	conflictOf?: string;
 	/** In "recently deleted" since then. */
 	deletedAt?: number;
 }
 
 /** A note's document, in the editor's own format. Only src/editor looks inside. */
 export type NoteDocument = unknown[];
+
+/**
+ * Where the versions of all notes are: records by name, in a few stores. What
+ * they mean is the editor's business; only src/editor/versions.ts uses them.
+ */
+export interface VersionRecords {
+	transaction<T>(
+		stores: readonly string[],
+		mode: "readonly" | "readwrite",
+		run: (tx: VersionTransaction) => Promise<T>,
+	): Promise<T>;
+}
+export interface VersionTransaction {
+	get<T>(store: string, key: string): Promise<T | undefined>;
+	put<T>(store: string, key: string, value: T): Promise<void>;
+	delete(store: string, key: string): Promise<void>;
+	/** In order. */
+	keys(store: string): Promise<string[]>;
+}
+
+/** Only the sync in src/editor knows what they mean. */
+export interface SyncRecords {
+	keys(): Promise<string[]>;
+	get(key: string): Promise<unknown>;
+	set(key: string, value: unknown): Promise<void>;
+	delete(key: string): Promise<void>;
+	clear(): Promise<void>;
+}
 
 export interface Sticker {
 	id: string;
@@ -76,8 +108,11 @@ export interface Repository {
 	putNote(note: Note, document: NoteDocument): Promise<void>;
 	/** Only what lists show. */
 	putNotes(notes: Note[]): Promise<void>;
-	/** For good, with their documents. */
+	/** For good, with their documents. Their versions go by `forgetVersions`. */
 	deleteNotes(ids: string[]): Promise<void>;
+	versions: VersionRecords;
+	/** What the sync remembers. With the notes, so that they are lost together or not at all. */
+	sync: SyncRecords;
 	loadStickers(): Promise<{ packs: StickerPack[]; stickers: Sticker[] }>;
 	writeStickers(change: StickerChange): Promise<void>;
 }

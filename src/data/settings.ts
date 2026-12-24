@@ -15,6 +15,18 @@ export interface Settings {
 	/** Headings such as "昨天" between the notes. */
 	groupByDate: boolean;
 	view: "list" | "gallery";
+	/** Notes open to read; one can be set apart from this, see `isReadOnly`. */
+	readOnly: boolean;
+	/** The server that keeps the devices in step, and the key for it. Empty: none. */
+	syncServer: string;
+	syncKey: string;
+	/** By itself, when asked, or not at all for now. The server stays connected. */
+	syncMode: "auto" | "manual" | "off";
+	/** Besides the notes. */
+	syncStickers: boolean;
+	syncVersions: boolean;
+	/** A paragraph changed on two devices: both stay in the note, or what was here becomes a note of its own. */
+	syncConflicts: "merge" | "copy";
 	/** Where notes started from "all notes" go; the first notebook when unset. */
 	defaultNotebook: string | null;
 }
@@ -31,6 +43,13 @@ const defaults: Settings = {
 	sort: "updated",
 	groupByDate: true,
 	view: "list",
+	readOnly: false,
+	syncServer: "",
+	syncKey: "",
+	syncMode: "auto",
+	syncStickers: true,
+	syncVersions: true,
+	syncConflicts: "merge",
 	defaultNotebook: null,
 };
 
@@ -48,6 +67,10 @@ export const emojiFont = (emoji: Settings["emoji"]) =>
 
 export const settings = createStore(read());
 export const useSettings = settings.use;
+// Changed in another tab: this one would write the old ones back.
+window.addEventListener("storage", (e) => {
+	if (e.key === KEY) settings.set(read());
+});
 export function changeSettings(part: Partial<Settings>) {
 	settings.set({ ...settings.get(), ...part });
 	try {

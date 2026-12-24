@@ -1,6 +1,7 @@
 import { App } from "@capacitor/app";
 import { Capacitor, registerPlugin, SystemBars, SystemBarsStyle } from "@capacitor/core";
 import type { Platform } from "./types";
+import { web } from "./web";
 
 const name = Capacitor.getPlatform() as Platform["name"];
 
@@ -26,8 +27,11 @@ const shareText = (text: string) => ShareFile.shareText({ text });
 /** ios/App/App/CutoutPlugin.swift: what holding a finger on a photo does in Photos. */
 const Cutout = registerPlugin<{ subject(options: { data: string }): Promise<{ data: string }> }>("Cutout");
 
+const kept = (what: string) => `${what}只保存在这台设备上，删除 app 会一起删除。`;
+
 const ios: Platform = {
 	name: "ios",
+	kept,
 	edgeSwipeBack: true,
 	async cutout(image) {
 		const answer = await Cutout.subject({ data: await base64(image) }).catch((error: Error) => {
@@ -52,6 +56,7 @@ const NightMode = registerPlugin<{ set(options: { theme: string }): Promise<void
 
 const android: Platform = {
 	name: "android",
+	kept,
 	androidEmoji: true,
 	edgeSwipeBack: false,
 	shareFile,
@@ -64,21 +69,6 @@ const android: Platform = {
 		void App.addListener("backButton", () => {
 			if (!goBack()) void App.minimizeApp();
 		});
-	},
-};
-
-/** In a browser, for development. */
-const web: Platform = {
-	name: "web",
-	edgeSwipeBack: false,
-	setTheme() {},
-	shareText: (text) => (navigator.share ? navigator.share({ text }) : navigator.clipboard.writeText(text)),
-	async shareFile(file) {
-		const link = document.createElement("a");
-		link.href = URL.createObjectURL(file);
-		link.download = file.name;
-		link.click();
-		window.setTimeout(() => URL.revokeObjectURL(link.href), 10000);
 	},
 };
 

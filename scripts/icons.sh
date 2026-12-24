@@ -31,4 +31,7 @@ for size in mdpi:48:108 hdpi:72:162 xhdpi:96:216 xxhdpi:144:324 xxxhdpi:192:432;
 	png "$tmp/square.svg" $to/ic_launcher.png $whole
 	png "$tmp/round.svg" $to/ic_launcher_round.png $whole
 done
+
+# The web: whole squares, which phones round themselves.
 cp $svg public/icon.svg
+for size in 180 192 512; do png $svg public/icon-$size.png $size; done

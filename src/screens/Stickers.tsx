@@ -1,6 +1,6 @@
 import { type FormEvent, type PointerEvent, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { type Anchor, Confirm, from, Icon, IconButton, Menu, Popover, Screen, toast } from "@yumg/float-glass/react";
-import { back, closeOverlay, showOverlay } from "../app/router";
+import { closeOverlay, showOverlay, usePage } from "../app/router";
 import {
 	addPack,
 	deletePack,
@@ -143,6 +143,7 @@ function stickerMenu(anchor: Anchor, sticker: ShownSticker, packs: ShownPack[]) 
 /** The user's stickers, in packs. A tap has the menu; holding one moves it. */
 export function Stickers() {
 	const kept = useStickers();
+	const { onBack } = usePage();
 	const [failed, setFailed] = useState(false);
 	const picker = useRef<HTMLInputElement>(null);
 	const target = useRef<string | undefined>(undefined);
@@ -176,7 +177,7 @@ export function Stickers() {
 	return (
 		<Screen
 			title="我的贴纸"
-			onBack={back}
+			onBack={onBack}
 			actions={
 				<IconButton
 					icon="plus"

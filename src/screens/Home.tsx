@@ -1,11 +1,13 @@
 import { from, Icon, IconButton, Screen, SwipeRow } from "@yumg/float-glass/react";
-import { push } from "../app/router";
+import { useColumns } from "../app/columnCount";
+import { push, useBeside } from "../app/router";
 import { emojiOf } from "../data/emoji";
 import { newId, useLibrary } from "../data/library";
 import { useSettings } from "../data/settings";
 import type { Notebook } from "../data/types";
 import { askDeleteNotebook, editNotebook } from "./overlays";
 import { Searchable } from "./Searchable";
+import { useSyncing } from "./syncing";
 
 /** Where a note goes that is not started inside a notebook. */
 export function startingNotebook(notebooks: Notebook[], preferred: string | null) {
@@ -15,18 +17,31 @@ export function startingNotebook(notebooks: Notebook[], preferred: string | null
 export function Home() {
 	const { notebooks, notes, deleted } = useLibrary();
 	const { defaultNotebook } = useSettings();
+	const columns = useColumns();
+	const { list } = useBeside();
+	const { byHand, askAndTell } = useSyncing();
 	const counts = new Map<string, number>();
 	for (const { notebookId } of notes) counts.set(notebookId, (counts.get(notebookId) ?? 0) + 1);
 	const write = () =>
 		push({ screen: "note", noteId: newId(), notebookId: startingNotebook(notebooks, defaultNotebook), fresh: true });
-	return (
-		<Searchable onWrite={write}>
+	const isShown = (notebookId: string | null) => (list?.screen === "notes" && list.notebookId === notebookId) || undefined;
+	const page = (
 			<Screen
 				title="鱼忘"
-				actions={<IconButton icon="settings" label="设置" onClick={() => push({ screen: "settings" })} />}
+				actions={
+					<>
+						{byHand ? <IconButton icon="sync" label="立即同步" onClick={() => void askAndTell()} /> : null}
+						<IconButton icon="settings" label="设置" onClick={() => push({ screen: "settings" })} />
+					</>
+				}
 			>
 				<div className="ui-card ui-with-icons">
-					<button type="button" className="ui-row" onClick={() => push({ screen: "notes", notebookId: null })}>
+					<button
+						type="button"
+						className="ui-row"
+						aria-current={isShown(null)}
+						onClick={() => push({ screen: "notes", notebookId: null })}
+					>
 						<span className="ui-row-icon">
 							<Icon name="stack" />
 						</span>
@@ -46,6 +61,7 @@ export function Home() {
 							<SwipeRow
 								key={notebook.id}
 								label={notebook.name}
+								current={isShown(notebook.id)}
 								onClick={() => push({ screen: "notes", notebookId: notebook.id })}
 								actions={[
 									{
@@ -79,7 +95,12 @@ export function Home() {
 				</div>
 				{deleted.length ? (
 					<div className="ui-card ui-with-icons ui-apart">
-						<button type="button" className="ui-row" onClick={() => push({ screen: "deleted" })}>
+						<button
+							type="button"
+							className="ui-row"
+							aria-current={list?.screen === "deleted" || undefined}
+							onClick={() => push({ screen: "deleted" })}
+						>
 							<span className="ui-row-icon">
 								<Icon name="trash" />
 							</span>
@@ -90,6 +111,7 @@ export function Home() {
 					</div>
 				) : null}
 			</Screen>
-		</Searchable>
 	);
+	// Beside a list of notes, searching and writing are there.
+	return columns === 3 ? page : <Searchable onWrite={write}>{page}</Searchable>;
 }

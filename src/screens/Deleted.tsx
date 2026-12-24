@@ -1,5 +1,5 @@
 import { type Anchor, from, IconButton, Menu, Screen, TextButton, toast } from "@yumg/float-glass/react";
-import { back, push, showOverlay } from "../app/router";
+import { push, showOverlay, useBeside, usePage } from "../app/router";
 import { DELETED_DAYS, daysLeft } from "../data/dates";
 import { restoreNotes, useLibrary } from "../data/library";
 import { ChoosingBar, useChoosing } from "./choosing";
@@ -14,6 +14,8 @@ export function restore(ids: string[]) {
 /** Deleted notes, kept for a while. */
 export function Deleted() {
 	const { deleted } = useLibrary();
+	const { onBack } = usePage();
+	const beside = useBeside();
 	const choosing = useChoosing(deleted);
 	const { chosen, ids } = choosing;
 	const menu = (anchor: Anchor) =>
@@ -40,7 +42,7 @@ export function Deleted() {
 			<Screen
 				title={chosen ? choosing.title : "最近删除"}
 				note={`笔记在这里保留 ${DELETED_DAYS} 天，之后永久删除`}
-				onBack={back}
+				onBack={onBack}
 				left={chosen ? choosing.left : undefined}
 				actions={
 					chosen ? (
@@ -53,6 +55,7 @@ export function Deleted() {
 				{deleted.length ? (
 					<NoteList
 						groups={[{ label: "", notes: deleted }]}
+						current={beside.note}
 						chosen={chosen}
 						when={(note) => `还剩 ${Math.max(1, daysLeft(note.deletedAt ?? 0))} 天`}
 						onOpen={(note) =>
