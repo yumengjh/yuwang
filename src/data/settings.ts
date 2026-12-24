@@ -13,6 +13,12 @@ export interface Settings {
 	/** Android's emoji on every phone, or the phone's own. */
 	emoji: "android" | "system";
 	textSize: "small" | "medium" | "large";
+	/** Where pages stand side by side: easy to read, or all the width there is. */
+	textWidth: "standard" | "full";
+	/** There as well: an open note has the window to itself. */
+	listsHidden: boolean;
+	/** Where the outline has room beside the text, it is put away. */
+	outlineHidden: boolean;
 	sort: "updated" | "created" | "title";
 	/** Headings such as "昨天" between the notes. */
 	groupByDate: boolean;
@@ -31,6 +37,10 @@ export interface Settings {
 	syncVersions: boolean;
 	/** A paragraph changed on two devices: both stay in the note, or what was here becomes a note of its own. */
 	syncConflicts: "merge" | "copy";
+	/** What the app opens with: the notebooks, all notes, those of `startNotebook`, or the note `startNote`. */
+	startPage: "home" | "notes" | "notebook" | "note";
+	startNotebook: string | null;
+	startNote: string | null;
 	/** Where notes started from "all notes" go; the first notebook when unset. */
 	defaultNotebook: string | null;
 	/** The note that to-dos written down on their page go into; unset, see `inboxOf`. */
@@ -47,6 +57,9 @@ const defaults: Settings = {
 	font: "sans",
 	emoji: "android",
 	textSize: "medium",
+	textWidth: "standard",
+	listsHidden: false,
+	outlineHidden: false,
 	sort: "updated",
 	groupByDate: true,
 	view: "list",
@@ -58,6 +71,9 @@ const defaults: Settings = {
 	syncStickers: true,
 	syncVersions: true,
 	syncConflicts: "merge",
+	startPage: "home",
+	startNotebook: null,
+	startNote: null,
 	defaultNotebook: null,
 	todoNote: null,
 };

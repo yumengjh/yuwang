@@ -1,11 +1,11 @@
 import { from, Icon, IconButton, Screen, SwipeRow } from "@yumg/float-glass/react";
 import { isInView } from "@yumg/yuetodo/tasks";
 import { useColumns } from "../app/columnCount";
-import { push, type Route, useBeside } from "../app/router";
+import { ALL_NOTES, push, type Route, useBeside } from "../app/router";
 import { emojiOf } from "../data/emoji";
 import { findNotebook, newId, useLibrary } from "../data/library";
-import { useSettings } from "../data/settings";
-import type { Notebook } from "../data/types";
+import { type Settings, useSettings } from "../data/settings";
+import type { Note, Notebook } from "../data/types";
 import { askDeleteNotebook, editNotebook } from "./overlays";
 import { Searchable } from "./Searchable";
 import { useSyncing } from "./syncing";
@@ -22,6 +22,20 @@ export const newNote = (notebooks: Notebook[], preferred: string | null): Route 
 	notebookId: startingNotebook(notebooks, preferred),
 	fresh: true,
 });
+
+/** The note chosen for the app to open with; none once it is deleted. */
+export const startNoteOf = (notes: Note[], { startPage, startNote }: Settings) =>
+	startPage === "note" ? notes.find((note) => note.id === startNote) : undefined;
+
+/** What the app opens with; the first page where what was chosen is gone. */
+export function startRoute(notes: Note[], settings: Settings): Route {
+	const { startPage, startNotebook } = settings;
+	const note = startNoteOf(notes, settings);
+	if (note) return { screen: "note", noteId: note.id, notebookId: note.notebookId };
+	const notebook = startPage === "notebook" && findNotebook(startNotebook);
+	if (notebook) return { screen: "notes", notebookId: notebook.id };
+	return startPage === "notes" ? ALL_NOTES : { screen: "home" };
+}
 
 export function Home() {
 	const { notebooks, notes, deleted } = useLibrary();

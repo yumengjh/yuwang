@@ -1,5 +1,5 @@
 import { floatGlass } from "@yumg/float-glass";
-import type { Block, EditorChange, FolioAPI, FolioOptions } from "@yumg/yueditor/react";
+import type { Block, DocumentOutline, EditorChange, FolioAPI, FolioOptions } from "@yumg/yueditor/react";
 import { FolioEditor } from "@yumg/yueditor/react";
 import type { SyncProvider } from "@yumg/yueditor/sync";
 import "@yumg/yueditor/style.css";
@@ -29,6 +29,8 @@ export interface EditorHandle {
 	find(): void;
 	/** Select the whole note, to copy or delete it. */
 	selectAll(): void;
+	/** Show a block at the top, such as a heading. */
+	goTo(blockId: string): void;
 	/** Open the versions of the note, over it. */
 	history(): void;
 	/** Save now what was just written; false when it could not be kept. */
@@ -56,6 +58,8 @@ export function NoteEditor(props: {
 	hideDone?: boolean;
 	/** `here`: something was written here, not only on another device. */
 	onSave(document: NoteDocument, here: boolean): Promise<boolean>;
+	/** The headings, and which one is in view: at first, and whenever that changes. */
+	onOutline(outline: DocumentOutline): void;
 	/** Follows the note on the server; keep the object. */
 	sync?: SyncProvider;
 	/** The versions cover the note, and what closes them; null: not any more. */
@@ -63,7 +67,7 @@ export function NoteEditor(props: {
 	/** Before a version is restored or deleted. */
 	confirm(message: string): Promise<boolean>;
 }) {
-	const { theme, font, textSize, pullDown, toolbar, emoji } = useSettings();
+	const { theme, font, textSize, textWidth, pullDown, toolbar, emoji } = useSettings();
 	const editor = useRef<FolioAPI | null>(null);
 	const onSave = useRef(props.onSave);
 	onSave.current = props.onSave;
@@ -119,12 +123,16 @@ export function NoteEditor(props: {
 			markdown: () => editor.current?.getMarkdown() ?? "",
 			find: () => editor.current?.openFind(),
 			selectAll: () => editor.current?.selectAll(),
+			goTo: (id) => editor.current?.scrollToBlock(id, "start"),
 			history: () => editor.current?.openHistory(),
 			flush,
 			api: () => editor.current,
 		}),
 		[flush],
 	);
+
+	const unwatch = useRef<(() => void) | null>(null);
+	useEffect(() => () => unwatch.current?.(), []);
 
 	const { hideDone = false } = props;
 	useEffect(() => {
@@ -147,7 +155,7 @@ export function NoteEditor(props: {
 	}, [flush]);
 
 	return (
-		<div className="note-editor" data-text-size={textSize}>
+		<div className="note-editor" data-text-size={textSize} data-text-width={textWidth}>
 			<FolioEditor
 				immediate
 				locale="zh"
@@ -178,6 +186,8 @@ export function NoteEditor(props: {
 					todos.setHideFinished(api, hideDone);
 					if (props.autoFocus) api.focus("start");
 					if (props.at) api.scrollToBlock(props.at);
+					unwatch.current?.();
+					unwatch.current = api.subscribeOutline((outline) => latest.current.onOutline(outline));
 				}}
 			/>
 		</div>

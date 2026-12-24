@@ -1,19 +1,19 @@
 import { OverlayHost, type Overlays, ToastHost, UiProvider } from "@yumg/float-glass/react";
-import { type ReactNode, useEffect } from "react";
+import { type ReactNode, useEffect, useLayoutEffect, useState } from "react";
 import { Columns } from "./app/Columns";
-import { closeOverlay, type Route, showOverlay, start, usePlace } from "./app/router";
+import { begin, closeOverlay, type Route, showOverlay, start, usePlace } from "./app/router";
 import { getLibrary, loadLibrary, useLibrary } from "./data/library";
 import { emojiFont, settings, useSettings } from "./data/settings";
 import { startSync } from "./editor/sync";
 import { platform } from "./platform";
+import { ChooseNote } from "./screens/ChooseNote";
 import { Deleted } from "./screens/Deleted";
-import { Home, newNote } from "./screens/Home";
+import { Home, newNote, startRoute } from "./screens/Home";
 import { NoteScreen } from "./screens/Note";
 import { Notes } from "./screens/Notes";
 import { SettingsScreen } from "./screens/SettingsScreen";
 import { Stickers } from "./screens/Stickers";
 import { Sync } from "./screens/Sync";
-import { TodoNote } from "./screens/TodoNote";
 import { addTodo, Todos } from "./screens/Todos";
 
 function render(route: Route) {
@@ -32,8 +32,8 @@ function render(route: Route) {
 			return <SettingsScreen />;
 		case "stickers":
 			return <Stickers />;
-		case "todoNote":
-			return <TodoNote />;
+		case "chooseNote":
+			return <ChooseNote {...route} />;
 		case "sync":
 			return <Sync />;
 	}
@@ -75,6 +75,13 @@ export function App() {
 
 	// Not before: a new note needs a notebook.
 	const ready = status === "ready";
+	// The page to open with is there before anything is drawn, so that it does not slide in.
+	const [begun, setBegun] = useState(false);
+	useLayoutEffect(() => {
+		if (!ready) return;
+		begin(startRoute(getLibrary().notes, settings.get()));
+		setBegun(true);
+	}, [ready]);
 	useEffect(() => {
 		if (ready)
 			platform.onWidget?.((what) => {
@@ -83,7 +90,7 @@ export function App() {
 			});
 	}, [ready]);
 
-	if (status === "loading") return null;
+	if (status === "loading" || (ready && !begun)) return null;
 	if (status === "failed")
 		return (
 			<div className="empty whole">

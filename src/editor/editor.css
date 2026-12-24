@@ -18,6 +18,20 @@
 .note-editor .folio {
 	height: 100%;
 }
+/* As wide as its page; only where pages stand side by side. */
+.columns .note-editor[data-text-width="full"] .folio {
+	--page-w: 100%;
+}
+/* The outline at the right (base.css) keeps its room, also in a wide text. */
+[data-outline] > .note-editor[data-text-width="full"] .fo-stage {
+	margin-right: 236px;
+}
+/* With a mouse, both begin in the same corner. */
+@media (pointer: fine) {
+	[data-outline] > .note-editor .folio[data-skin][data-toolbar] > .fo-find {
+		right: 256px;
+	}
+}
 .note-editor .folio[data-skin] .fo-workspace {
 	font-size: var(--note-text);
 }

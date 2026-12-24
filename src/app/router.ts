@@ -16,8 +16,8 @@ export type Route =
 	| { screen: "settings" }
 	/** The user's own stickers. */
 	| { screen: "stickers" }
-	/** Which note new to-dos go into. */
-	| { screen: "todoNote" }
+	/** Which note new to-dos go into, or the app opens with. */
+	| { screen: "chooseNote"; use: "todos" | "start" }
 	| { screen: "sync" };
 
 /**
@@ -32,7 +32,7 @@ export const DEPTH: Record<Route["screen"], number> = {
 	note: 2,
 	settings: 2,
 	stickers: 3,
-	todoNote: 3,
+	chooseNote: 3,
 	sync: 3,
 };
 /** A note is the same one in whichever way it was opened. */
@@ -126,6 +126,15 @@ export function push(route: Route) {
 function enter(stack: Route[], jump: boolean) {
 	const at = add({ stack, ...(jump ? { jump } : {}) });
 	place.set({ stack, overlay: null, dragged: false, at });
+}
+
+/**
+ * As the app opens: this page over the first one, where going back leads. Not
+ * after the system dropped the page, or it was loaded again: then it goes on
+ * where it was.
+ */
+export function begin(route: Route) {
+	if (!saved && route.screen !== "home") enter([...place.get().stack, route], false);
 }
 
 /**

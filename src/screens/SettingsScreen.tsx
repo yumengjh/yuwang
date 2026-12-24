@@ -1,12 +1,15 @@
 import { type ReactNode, useEffect } from "react";
-import { from, Icon, Screen, Segments } from "@yumg/float-glass/react";
-import { push, usePage } from "../app/router";
-import { useLibrary } from "../data/library";
+import { type Anchor, from, Icon, Menu, Screen, Segments } from "@yumg/float-glass/react";
+import { useColumns } from "../app/columnCount";
+import { push, type Route, showOverlay, usePage } from "../app/router";
+import { emojiOf } from "../data/emoji";
+import { findNotebook, useLibrary } from "../data/library";
 import { changeSettings, useSettings } from "../data/settings";
 import { loadStickers, useStickers } from "../data/stickers";
+import type { Notebook } from "../data/types";
 import { inboxOf } from "../editor/todo";
 import { platform } from "../platform";
-import { startingNotebook } from "./Home";
+import { startingNotebook, startNoteOf, startRoute } from "./Home";
 import { SortSegments } from "./Notes";
 import { pickNotebook } from "./overlays";
 import { SyncRow } from "./Sync";
@@ -23,14 +26,52 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
 	);
 }
 
+const pickStart = (anchor: Anchor, current: Route, notebooks: Notebook[]) => {
+	const list = current.screen === "notes" ? current.notebookId : undefined;
+	showOverlay(
+		<Menu
+			anchor={anchor}
+			label="打开时显示"
+			groups={[
+				[
+					{
+						label: "首页",
+						checked: current.screen === "home",
+						run: () => changeSettings({ startPage: "home" }),
+					},
+					{
+						label: "全部笔记",
+						checked: list === null,
+						run: () => changeSettings({ startPage: "notes" }),
+					},
+					{
+						label: "某一篇笔记…",
+						checked: current.screen === "note",
+						run: () => push({ screen: "chooseNote", use: "start" }),
+					},
+				],
+				notebooks.map((each) => ({
+					label: each.name,
+					emoji: emojiOf(each),
+					checked: each.id === list,
+					run: () => changeSettings({ startPage: "notebook", startNotebook: each.id }),
+				})),
+			]}
+		/>,
+	);
+};
+
 export function SettingsScreen() {
 	const { notebooks, notes } = useLibrary();
 	const { onBack } = usePage();
-	const { theme, glass, pullDown, toolbar, font, textSize, emoji, readOnly, defaultNotebook, todoNote, syncServer, syncStickers } =
-		useSettings();
+	const settings = useSettings();
+	const columns = useColumns();
+	const { theme, glass, pullDown, toolbar, font, textSize, textWidth, emoji, readOnly, defaultNotebook, todoNote, syncServer, syncStickers } =
+		settings;
 	const stickers = useStickers()?.reduce((n, pack) => n + pack.stickers.length, 0);
 	useEffect(() => void loadStickers().catch(console.error), []);
 	const home = startingNotebook(notebooks, defaultNotebook);
+	const first = startRoute(notes, settings);
 	return (
 		<Screen title="设置" onBack={onBack}>
 			<h2 className="ui-heading">外观</h2>
@@ -81,6 +122,16 @@ export function SettingsScreen() {
 						onChange={(next) => changeSettings({ textSize: next })}
 					/>
 				</Row>
+				{columns > 1 ? (
+					<Row label="宽度">
+						<Segments
+							label="正文宽度"
+							value={textWidth}
+							options={[["standard", "标准"], ["full", "铺满"]] as const}
+							onChange={(next) => changeSettings({ textWidth: next })}
+						/>
+					</Row>
+				) : null}
 				<div className="ui-row">
 					<span className="sample" data-font={font} data-text-size={textSize}>
 						鱼的记忆只有七秒，所以要写下来。
@@ -118,6 +169,19 @@ export function SettingsScreen() {
 					<p className="ui-hint">写笔记时的格式工具，放在笔记的上面或下面。</p>
 				</>
 			)}
+			<h2 className="ui-heading">启动</h2>
+			<div className="ui-card">
+				<button type="button" className="ui-row" onClick={(e) => pickStart(from(e.currentTarget), first, notebooks)}>
+					<span className="ui-row-label">打开时显示</span>
+					<span className="ui-row-value one-line">
+						{first.screen === "notes"
+							? (findNotebook(first.notebookId)?.name ?? "全部笔记")
+							: (startNoteOf(notes, settings)?.title ?? "首页")}
+					</span>
+					<Icon name="next" size={16} />
+				</button>
+			</div>
+			<p className="ui-hint">重新打开 app 时先显示这一页，返回就到首页。app 还在后台时，回来仍是离开时的那一页。</p>
 			<h2 className="ui-heading">笔记</h2>
 			<div className="ui-card">
 				<Row label="排序">
@@ -136,7 +200,7 @@ export function SettingsScreen() {
 					<span className="ui-row-value">{notebooks.find((each) => each.id === home)?.name}</span>
 					<Icon name="next" size={16} />
 				</button>
-				<button type="button" className="ui-row" onClick={() => push({ screen: "todoNote" })}>
+				<button type="button" className="ui-row" onClick={() => push({ screen: "chooseNote", use: "todos" })}>
 					<span className="ui-row-label">待办存到</span>
 					<span className="ui-row-value one-line">{inboxOf(notes, todoNote)?.title ?? "添加时新建"}</span>
 					<Icon name="next" size={16} />

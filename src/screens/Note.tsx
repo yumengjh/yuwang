@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { type Anchor, BottomBar, from, IconButton, Islands, Menu, type MenuItem, TextButton, toast } from "@yumg/float-glass/react";
+import { useColumns } from "../app/columnCount";
 import { goBack, isOpen, push, showOverlay, useMode, usePage } from "../app/router";
 import { followEdge } from "../app/Stack";
 import { daysLeft, longDate } from "../data/dates";
@@ -17,13 +18,14 @@ import {
 	useLibrary,
 	writtenElsewhere,
 } from "../data/library";
-import { useSettings } from "../data/settings";
+import { changeSettings, useSettings } from "../data/settings";
 import type { NoteDocument } from "../data/types";
 import { emptyDocument, summarize, toPlainText } from "../editor/document";
 import { type EditorHandle, NoteEditor } from "../editor/NoteEditor";
 import { type OpenDocument, type OpenNote, openNotes, useRunningSync } from "../editor/sync";
 import { platform } from "../platform";
 import { restore } from "./Deleted";
+import { createOutline, hasOutline, OutlineIsland, showOutline, useHasOutline, useOutlineRoom } from "./Outline";
 import { ask, askErase, askMoveNotes } from "./overlays";
 
 /** Sharing ends in the system's sheet; not getting there is said. */
@@ -61,7 +63,7 @@ interface Props {
 
 export function NoteScreen({ noteId, notebookId, fresh, at }: Props) {
 	const { notebooks, notes, deleted } = useLibrary();
-	const { readOnly: byDefault } = useSettings();
+	const { readOnly: byDefault, listsHidden, outlineHidden } = useSettings();
 	const { leave, onBack } = usePage();
 	const page = useToolsRoom();
 	const note = notes.find((each) => each.id === noteId) ?? deleted.find((each) => each.id === noteId);
@@ -95,6 +97,12 @@ export function NoteScreen({ noteId, notebookId, fresh, at }: Props) {
 		return () => cancelAnimationFrame(frame);
 	}, []);
 	const editor = useRef<EditorHandle>(null);
+	const columns = useColumns();
+	const [outline] = useState(createOutline);
+	const outlined = useHasOutline(outline);
+	const outlineRoom = useOutlineRoom(page) && columns > 1;
+	const outlineShown = outlined && outlineRoom && !outlineHidden;
+	const goTo = (id: string) => editor.current?.goTo(id);
 	const empty = useRef(false);
 
 	const elsewhere = writtenElsewhere.use();
@@ -220,6 +228,9 @@ export function NoteScreen({ noteId, notebookId, fresh, at }: Props) {
 							run: () => pinNotes([noteId], !note.pinned),
 						},
 						{ label: "在笔记中查找", icon: "search", run: () => editor.current?.find() },
+						...(columns === 1 && hasOutline(outline)
+							? [{ label: "目录", icon: "outline" as const, opens: true, run: () => showOutline(anchor, outline, goTo) }]
+							: []),
 						{ label: "全选", icon: "selectAll", disabled: readOnly, run: () => editor.current?.selectAll() },
 						{
 							label: "移到其他本子…",
@@ -289,7 +300,7 @@ export function NoteScreen({ noteId, notebookId, fresh, at }: Props) {
 	};
 
 	return (
-		<div className="ui-screen" ref={page}>
+		<div className="ui-screen" ref={page} data-outline={outlineShown || undefined}>
 			{gone ? (
 				<div className="empty whole">
 					<p>这篇笔记已经删除</p>
@@ -309,13 +320,25 @@ export function NoteScreen({ noteId, notebookId, fresh, at }: Props) {
 					hideDone={note?.hideDone}
 					readOnly={readOnly}
 					onSave={save}
+					onOutline={outline.set}
 					sync={link?.sync}
 					onHistory={(close) => setHistory(() => close)}
 					confirm={ask}
 				/>
 			) : null}
 			{history ? null : (
-				<Islands onBack={onBack}>
+				<Islands
+					onBack={onBack}
+					left={
+						columns > 1 && !onBack ? (
+							<IconButton
+								icon="sidebar"
+								label={listsHidden ? "显示列表" : "收起列表"}
+								onClick={() => changeSettings({ listsHidden: !listsHidden })}
+							/>
+						) : undefined
+					}
+				>
 					{note?.conflictOf && !trashed ? (
 						<TextButton label="冲突副本" onClick={(button) => copyMenu(from(button))} />
 					) : null}
@@ -329,9 +352,21 @@ export function NoteScreen({ noteId, notebookId, fresh, at }: Props) {
 							}}
 						/>
 					) : null}
+					{outlined && columns > 1 && !gone ? (
+						<IconButton
+							icon="outline"
+							label={!outlineRoom ? "目录" : outlineShown ? "收起目录" : "显示目录"}
+							onClick={(button) =>
+								outlineRoom
+									? changeSettings({ outlineHidden: !outlineHidden })
+									: showOutline(from(button), outline, goTo)
+							}
+						/>
+					) : null}
 					<IconButton icon="more" label="更多" disabled={!note} onClick={(button) => menu(from(button))} />
 				</Islands>
 			)}
+			{outlineShown && !history && !gone ? <OutlineIsland outline={outline} onGo={goTo} /> : null}
 			{trashed && note?.deletedAt && !history ? (
 				<BottomBar>
 					<div className="ui-glass ui-bar">

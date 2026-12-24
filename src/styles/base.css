@@ -124,6 +124,16 @@ body {
 .columns > :not(:first-child) {
 	box-shadow: -0.5px 0 0 var(--ui-line);
 }
+/* An open note has the window to itself; the lists stay as they were. */
+.columns[data-whole] {
+	grid-template-columns: minmax(0, 1fr);
+}
+.columns[data-whole] > :not(.open-page) {
+	display: none;
+}
+.columns[data-whole] > .open-page {
+	box-shadow: none;
+}
 /* Its shadow would be under the pages of the column before. */
 .columns > * {
 	z-index: 0;
@@ -136,6 +146,95 @@ body {
 .open-page > .stack {
 	position: absolute;
 	inset: 0;
+}
+
+/* The headings of a note: beside the text, or in a popover. */
+.outline {
+	position: absolute;
+	z-index: 3;
+	top: calc(72px + var(--ui-safe-top));
+	right: 12px;
+	width: 232px;
+	max-height: calc(100% - 100px - var(--ui-safe-top));
+	border-radius: 22px;
+	overflow-y: auto;
+	overscroll-behavior: contain;
+	scrollbar-width: none;
+	animation: ui-fade 0.18s;
+}
+.headings {
+	display: grid;
+	gap: 1px;
+	margin: 0;
+	padding: 6px;
+	list-style: none;
+}
+.ui-popover > .headings {
+	width: min(300px, calc(100vw - 16px));
+	box-sizing: border-box;
+}
+.headings li {
+	display: flex;
+	min-width: 0;
+	border-radius: 13px;
+}
+.headings button {
+	min-height: 34px;
+	border-radius: inherit;
+	color: var(--ui-ink);
+}
+.heading {
+	box-sizing: border-box;
+	flex: 1;
+	min-width: 0;
+	padding: 7px 12px;
+	overflow: hidden;
+	font-size: 14px;
+	line-height: 20px;
+	text-align: start;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.headings .heading-fold {
+	flex: none;
+	display: grid;
+	place-items: center;
+	width: 34px;
+	color: var(--ui-soft);
+}
+.heading-fold svg {
+	transition: transform 0.2s;
+}
+.heading-fold[aria-expanded="true"] svg {
+	transform: rotate(90deg);
+}
+.ui-popover > .headings li {
+	border-radius: 16px;
+}
+.ui-popover > .headings button {
+	min-height: 44px;
+}
+.ui-popover > .headings .heading {
+	padding-block: 11px;
+	font-size: 16px;
+	line-height: 22px;
+}
+.ui-popover > .headings .heading-fold {
+	width: 48px;
+}
+.headings li[data-current] {
+	background: var(--ui-tint);
+}
+.headings li[data-current] > .heading {
+	color: var(--ui-accent);
+}
+@media (hover: hover) {
+	.headings button:hover {
+		background: var(--ui-fill);
+	}
+}
+.headings button:active {
+	background: var(--ui-press);
 }
 
 /* What was found, over the page it was searched from. */

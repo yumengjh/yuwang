@@ -1,5 +1,6 @@
-import { type ReactNode, useMemo } from "react";
+import { type ReactNode, useEffect, useMemo, useRef } from "react";
 import { findNotebook, useLibrary } from "../data/library";
+import { changeSettings, settings, useSettings } from "../data/settings";
 import { useColumns } from "./columnCount";
 import { ALL_NOTES, DEPTH, type Route, usePlace } from "./router";
 import { Stack } from "./Stack";
@@ -22,9 +23,31 @@ export function Columns({ render, nothing }: { render(route: Route): ReactNode; 
 	const first = useMemo(() => (columns === 3 ? [HOME] : [HOME, ...lists]), [columns, lists]);
 	const second = useMemo(() => (lists.length ? lists : [ALL_NOTES]), [lists]);
 
+	const { listsHidden } = useSettings();
+	const noted = columns > 1 && open.some((route) => route.screen === "note");
+	const whole = noted && listsHidden;
+	useEffect(() => {
+		if (!noted) return;
+		const onKey = (e: KeyboardEvent) => {
+			// By its place: with a Chinese keyboard the key writes "、".
+			if (e.code !== "Backslash" || !(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey) return;
+			e.preventDefault();
+			changeSettings({ listsHidden: !settings.get().listsHidden });
+		};
+		window.addEventListener("keydown", onKey);
+		return () => window.removeEventListener("keydown", onKey);
+	}, [noted]);
+	const before = useRef(whole);
+	useEffect(() => {
+		if (before.current === whole) return;
+		before.current = whole;
+		// The window has the same size, and the pages have not.
+		window.dispatchEvent(new Event("resize"));
+	}, [whole]);
+
 	if (columns === 1) return <Stack stack={stack} render={render} />;
 	return (
-		<div className="columns" data-columns={columns}>
+		<div className="columns" data-columns={columns} data-whole={whole || undefined}>
 			<Stack stack={first} render={render} />
 			{columns === 3 ? <Stack stack={second} render={render} /> : null}
 			<div className="open-page">
