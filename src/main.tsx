@@ -2,6 +2,7 @@ import { createRoot } from "react-dom/client";
 import { App } from "./App";
 import { goBack } from "./app/router";
 import { loadLibrary } from "./data/library";
+import { repository } from "./data/repository";
 import { emojiFont, settings } from "./data/settings";
 import { startSync } from "./editor/sync";
 import { platform } from "./platform";
@@ -21,6 +22,7 @@ page.dataset.emoji = emojiFont(settings.get().emoji) ? "android" : "system";
 void navigator.storage?.persist?.();
 void loadLibrary().then(startSync);
 platform.onBackButton?.(goBack);
+platform.onQuit?.(repository.settled);
 platform.followKeyboard?.();
 platform.fitSafeArea?.();
 

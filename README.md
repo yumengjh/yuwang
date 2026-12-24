@@ -1,6 +1,6 @@
 <p align="center"><img src="public/icon.svg" width="96" alt=""></p>
 <h1 align="center">鱼忘</h1>
-<p align="center">手机上的笔记本，像 iPhone 的备忘录一样简单。iOS 和 Android 都能用，也能在浏览器里打开。</p>
+<p align="center">手机上的笔记本，像 iPhone 的备忘录一样简单。iOS 和 Android 都能用，电脑上有 Mac 和 Windows 版，也能在浏览器里打开。</p>
 
 <p align="center">
 <img src="docs/images/home.png" width="23%" alt="首页：几个本子和搜索框">
@@ -13,7 +13,7 @@
 
 - **只存在你的设备上。** 没有账号，也不收集任何东西。想让几台设备的笔记一样，可以用自己的服务器同步，默认关闭；内容在设备上加密后才上传。
 - **打开就能写。** 几个本子、一堆笔记，写的时候键盘上方有一排工具，边写边存。
-- **一份代码，手机和网页都能用。** 界面是网页（React + TypeScript），用 [Capacitor](https://capacitorjs.com) 装进手机；平板和电脑上几页并排，也可以让笔记占满窗口；编辑器是 [`@yumg/yueditor`](https://github.com/yumengjh/editor-start)。
+- **一份代码，手机、电脑和网页都能用。** 界面是网页（React + TypeScript），用 [Capacitor](https://capacitorjs.com) 装进手机，用 [Tauri](https://tauri.app) 装进电脑；平板和电脑上几页并排，也可以让笔记占满窗口；编辑器是 [`@yumg/yueditor`](https://github.com/yumengjh/editor-start)。
 
 > 这是个人项目，还在开发，没有上架应用商店，要自己编译安装。没有备份，**删除 app 会一起删掉笔记**，重要的内容请先导出 Markdown。
 
@@ -48,6 +48,7 @@ npm run check      # 类型检查
 npm run sync       # 构建网页并放进两个原生工程
 npm run ios        # 用 Xcode 打开
 npm run android    # 用 Android Studio 打开
+npm run desktop    # 电脑版，开发时用
 ```
 
 只想看看样子，`npm run dev` 就够了：笔记存在浏览器里，和手机上的是两份。改了网页代码以后，先 `npm run sync`，再在 Xcode 或 Android Studio 里运行。
@@ -55,6 +56,21 @@ npm run android    # 用 Android Studio 打开
 - **iOS** 最低 17。装到自己的 iPhone：在 `scripts/local.env` 里写上 `TEAM` 和 `DEVICE`（说明在 `scripts/ios-device.sh` 开头），然后运行这个脚本。免费的开发者账号签名 7 天后过期，要重新装一次；同时最多装 3 个这样的 app。覆盖安装不会丢笔记。
 - **Android** 最低 7.0（API 24），系统 WebView 实测过 95 版，更旧的没有测过。用 Java 21 构建：`scripts/android-build.sh`，安装包在 `android/app/build/outputs/apk/debug/`。
 - **热更新**：手机和电脑在同一个网络时，`LIVE_URL=http://电脑的地址:8900 npx cap copy` 再安装，app 就会打开开发服务器上的页面。这时的笔记和正式版不在一处，因为网址不同。改回来：`npx cap copy` 再安装。
+
+## 电脑版
+
+需要 Rust 1.85 以上；Mac 上还要 Xcode 的命令行工具，Windows 上要 Visual Studio 的 C++ 生成工具。每个系统的安装包要在那个系统上构建：
+
+```sh
+npm run desktop:build -- --bundles app    # Mac，结果在 desktop/target/release/bundle/macos/
+npm run desktop:build                     # 做成安装包：Mac 是 .dmg，Windows 是 .exe
+```
+
+也可以在 GitHub 上手动运行「电脑版」这个流程（`.github/workflows/desktop.yml`），两个系统各出一份。设计和测法见 [docs/desktop.md](docs/desktop.md)。
+
+- **Mac** 最低 13。**Windows** 10 和 11，还没有实际运行过。页面用系统自带的网页视图显示，Mac 上是 WebKit，Windows 上是 WebView2。
+- 没有用开发者账号签名。自己构建的可以直接打开；从别处下载的，Mac 要在「系统设置 → 隐私与安全性」里允许，Windows 会提醒一次。
+- 笔记存在这台电脑上，和浏览器里的不是同一份，开发时（`npm run desktop`）看到的也是另一份。覆盖安装不会丢。
 
 ## 网页版
 
@@ -94,14 +110,15 @@ src/
     versions.ts    版本历史存在哪里，第一个版本，随笔记一起删除
     sync.ts        和自己的服务器同步
     editor.css     笔记怎样铺满页面：高度、字号、给顶部按钮留的空
-  platform/    iOS、Android、浏览器的差别都在这里，页面代码不问自己在哪个系统上
+  platform/    iOS、Android、电脑、浏览器的差别都在这里，页面代码不问自己在哪个系统上
   app/         页面栈和返回（用浏览器的历史记录）、转场、边缘滑动；宽屏上几页并排
   screens/     首页、笔记列表、待办、笔记、最近删除、设置、选一篇笔记、我的贴纸、同步；Searchable 是带搜索的页面，
                NoteList 画列表和画廊，choosing 是选择多篇
   styles/      base.css，只有这个 app 才有的样式：页面栈、笔记列表、待办、画廊、贴纸
-docs/          features.md 是功能清单，float-glass-ui.md 是界面规范，
-               ui.md 是它在这个 app 里的用法，server.md 是同步用的服务器
+docs/          features.md 是功能清单，float-glass-ui.md 是界面规范，ui.md 是它在
+               这个 app 里的用法，desktop.md 是电脑版的设计，server.md 是同步用的服务器
 ios/  android/ 原生工程
+desktop/       电脑版的窗口，用 Rust 写，不在下面的工作区里：构建服务器时不会带上它
 Cargo.toml         Rust 的工作区，成员是 crates/ 下的每一个
 crates/server/     可选的同步服务器：密钥、用户和监听。同步本身在 vendor/yueditor-server
 assets/icon.svg    图标的原图，scripts/icons.sh 生成所有尺寸（需要 macOS）
@@ -118,6 +135,13 @@ vendor/            编辑器、画板、待办、外观和表情字体的安装�
 - `ios/App/Widget`：小组件，一个单独的 target，随 app 一起安装。它们只打开 `yuwanglu://write`、`yuwanglu://todo`，不读笔记。
 - `ShareFilePlugin.swift` 和 `ShareFilePlugin.java`：把画板导出的图片、笔记的文字和 Markdown 交给系统的分享面板，网页视图自己没有下载。
 - `android/…/MainActivity.java`：注册上面这些插件；页面画出来之前露出窗口底色，避免闪白。
+
+电脑版的在 `desktop/src`，说明见 [docs/desktop.md](docs/desktop.md)：
+
+- `main.rs`：窗口、主题、外部链接交给浏览器。退出前先问页面，等没存的字和画都写好再结束，最多等 3 秒。
+- `downloads.rs`：导出的文件、图片和附件，先放进缓存，再打开系统的「存储为」。
+- `menu.rs` 和 `quit_event.rs`：Mac 顶部的菜单，和程序坞里的「退出」。
+- **不要改 `use_https_scheme` 和 `identifier`**：笔记按地址和标识存放，改了就看不到原来的。
 
 Android 上旧的系统 WebView（低于 105）不支持编辑器的部分样式，`src/editor/editor.css` 末尾补了标题字号和页边距。
 

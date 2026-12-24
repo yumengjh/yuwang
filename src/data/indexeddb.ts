@@ -65,7 +65,24 @@ async function transaction(stores: Store[], mode: IDBTransactionMode) {
 	}
 }
 
-async function write(stores: Store[], run: (tx: IDBTransaction) => void) {
+/** How many are being written now. */
+let writing = 0;
+async function counted<T>(run: () => Promise<T>) {
+	writing++;
+	try {
+		return await run();
+	} finally {
+		writing--;
+	}
+}
+
+/** One write may lead to the next, such as a note's to its version's: done is when it stays quiet. */
+async function settled() {
+	for (let quiet = 0; quiet < 4; quiet = writing ? 0 : quiet + 1) await new Promise((next) => setTimeout(next, 50));
+}
+
+const write = (stores: Store[], run: (tx: IDBTransaction) => void) => counted(() => writeNow(stores, run));
+async function writeNow(stores: Store[], run: (tx: IDBTransaction) => void) {
 	const tx = await transaction(stores, "readwrite");
 	await new Promise<void>((resolve, reject) => {
 		tx.oncomplete = () => resolve();
@@ -121,7 +138,8 @@ const sync: SyncRecords = {
 };
 
 export const indexedDBRepository: Repository = {
-	versions,
+	settled,
+	versions: { transaction: (...asked) => counted(() => versions.transaction(...asked)) },
 	sync,
 	async load() {
 		const tx = await transaction(["notebooks", "notes"], "readonly");

@@ -118,6 +118,8 @@ export interface Repository {
 	putNotes(notes: Note[]): Promise<void>;
 	/** For good, with their documents. Their versions go by `forgetVersions`. */
 	deleteNotes(ids: string[]): Promise<void>;
+	/** Once nothing is being written any more, nor about to be. */
+	settled(): Promise<void>;
 	versions: VersionRecords;
 	/** What the sync remembers. With the notes, so that they are lost together or not at all. */
 	sync: SyncRecords;

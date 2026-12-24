@@ -254,7 +254,7 @@ EnvironmentFile=/etc/yuwang-server.env
 ]
 ```
 
-来源写 `*` 不等于公开：没有服务器签名的地址什么也取不到，一个签名只能对一个文件做一件事，一小时后失效。想写明来源的话，要有这三个：`capacitor://localhost`（iOS）、`https://localhost`（Android）和网页版的网址。有的存储可能不接受 `capacitor://` 开头的来源，那就只能用 `*`。
+来源写 `*` 不等于公开：没有服务器签名的地址什么也取不到，一个签名只能对一个文件做一件事，一小时后失效。想写明来源的话，要有这些：`capacitor://localhost`（iOS）、`https://localhost`（Android）、`tauri://localhost`（Mac）、`https://tauri.localhost`（Windows）和网页版的网址。有的存储可能不接受 `capacitor://`、`tauri://` 开头的来源，那就只能用 `*`。
 
 **访问密钥只给需要的权限**：对桶里的文件读、写、删除，再加列出桶的内容。最后一个不能省：没有它，文件不存在时 S3 回答的是「不许看」，服务器分不清。AWS 的写法：
 

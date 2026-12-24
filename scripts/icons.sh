@@ -23,6 +23,9 @@ fish = paper.sub("", svg).replace('viewBox="0 0 1024 1024"', 'viewBox="-256 -256
 open(tmp + "/fish.svg", "w").write(fish)
 for name, corner in ("square", 220), ("round", 512):
     open(f"{tmp}/{name}.svg", "w").write(svg.replace(edge, f'{edge} rx="{corner}"'))
+# A Mac's own icons keep this much free around them.
+mac = svg.replace(edge, f'{edge} rx="230"').replace('viewBox="0 0 1024 1024"', 'viewBox="-124 -124 1272 1272"')
+open(tmp + "/mac.svg", "w").write(mac)
 PY
 for size in mdpi:48:108 hdpi:72:162 xhdpi:96:216 xxhdpi:144:324 xxxhdpi:192:432; do
 	IFS=: read -r name whole layer <<< "$size"
@@ -35,3 +38,24 @@ done
 # The web: whole squares, which phones round themselves.
 cp $svg public/icon.svg
 for size in 180 192 512; do png $svg public/icon-$size.png $size; done
+
+# Computers: a set for the Mac, and for Windows several in one file.
+to=desktop/icons
+mkdir -p $to "$tmp/icon.iconset"
+for size in 16 32 128 256 512; do
+	png "$tmp/mac.svg" "$tmp/icon.iconset/icon_${size}x$size.png" $size
+	png "$tmp/mac.svg" "$tmp/icon.iconset/icon_${size}x$size@2x.png" $((size * 2))
+done
+iconutil -c icns "$tmp/icon.iconset" -o $to/icon.icns
+png "$tmp/mac.svg" $to/icon.png 512
+for size in 16 24 32 48 64 256; do png "$tmp/square.svg" "$tmp/win-$size.png" $size; done
+python3 - "$tmp" $to/icon.ico <<'PY'
+import struct, sys
+sizes = 32, 16, 24, 48, 64, 256
+images = [open(f"{sys.argv[1]}/win-{size}.png", "rb").read() for size in sizes]
+at, head = 6 + 16 * len(sizes), struct.pack("<3H", 0, 1, len(sizes))
+for size, image in zip(sizes, images):
+    head += struct.pack("<4B2H2I", size % 256, size % 256, 0, 0, 1, 32, len(image), at)
+    at += len(image)
+open(sys.argv[2], "wb").write(head + b"".join(images))
+PY

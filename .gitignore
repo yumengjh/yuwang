@@ -5,3 +5,4 @@ build
 *.log
 scripts/local.env
 target
+desktop/gen

@@ -1,9 +1,11 @@
 import { App } from "@capacitor/app";
 import { Capacitor, registerPlugin, SystemBars, SystemBarsStyle } from "@capacitor/core";
+import { isTauri } from "@tauri-apps/api/core";
+import { desktop } from "./desktop";
 import type { Platform } from "./types";
 import { web } from "./web";
 
-const name = Capacitor.getPlatform() as Platform["name"];
+const name = isTauri() ? "desktop" : (Capacitor.getPlatform() as "ios" | "android" | "web");
 
 /**
  * ios/App/App/ShareFilePlugin.swift and android/…/ShareFilePlugin.java. Done
@@ -84,4 +86,4 @@ const android: Platform = {
 	},
 };
 
-export const platform = { ios, android, web }[name];
+export const platform = { ios, android, web, desktop }[name];

@@ -1,9 +1,9 @@
 /**
- * Everything that differs between phones. Screens never ask which system they
+ * Everything that differs between systems. Screens never ask which system they
  * run on: they use this, and look the same everywhere.
  */
 export interface Platform {
-	name: "ios" | "android" | "web";
+	name: "ios" | "android" | "web" | "desktop";
 	/** The phone's own emoji are Android's already: no font for them, and no setting. */
 	androidEmoji?: boolean;
 	/** Pages can be dragged back from the left edge; Android has its own gesture. */
@@ -24,6 +24,8 @@ export interface Platform {
 	fitSafeArea?(): void;
 	/** A widget asks for a new note or to-do; also when that is what started the app. */
 	onWidget?(open: (what: "note" | "todo") => void): void;
+	/** The app is about to end: hand over what is not written yet, and wait for `saved`. */
+	onQuit?(saved: () => Promise<void>): void;
 	/** Android's back button. `goBack` says false when there is nothing to go back to. */
 	onBackButton?(goBack: () => boolean): void;
 }

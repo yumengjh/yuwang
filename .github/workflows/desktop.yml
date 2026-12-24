@@ -1,0 +1,29 @@
+# The app for Windows and the Mac, not signed. Only when asked for: Actions → 电脑版 → Run workflow.
+name: 电脑版
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, args: "" }
+          - { os: macos-latest, args: "--target universal-apple-darwin" }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - if: runner.os == 'macOS'
+        run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
+      - run: npm install --no-audit --no-fund
+      - run: npm run desktop:build -- ${{ matrix.args }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: yuwang-${{ runner.os }}
+          path: |
+            desktop/target/**/bundle/nsis/*.exe
+            desktop/target/**/bundle/dmg/*.dmg
+          if-no-files-found: error
