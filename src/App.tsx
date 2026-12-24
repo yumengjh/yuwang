@@ -13,6 +13,7 @@ import { Notes } from "./screens/Notes";
 import { SettingsScreen } from "./screens/SettingsScreen";
 import { Stickers } from "./screens/Stickers";
 import { Sync } from "./screens/Sync";
+import { Todos } from "./screens/Todos";
 
 function render(route: Route) {
 	switch (route.screen) {
@@ -20,6 +21,8 @@ function render(route: Route) {
 			return <Home />;
 		case "notes":
 			return <Notes notebookId={route.notebookId} />;
+		case "todos":
+			return <Todos />;
 		case "deleted":
 			return <Deleted />;
 		case "note":

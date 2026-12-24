@@ -24,6 +24,7 @@
     "@yumg/yueboard": "file:vendor/yumg-yueboard.tgz",
     "@yumg/yueditor": "file:vendor/yumg-yueditor.tgz",
     "@yumg/yueditor-emoji": "file:vendor/yumg-yueditor-emoji.tgz",
+    "@yumg/yuetodo": "file:vendor/yumg-yuetodo.tgz",
     "react": "19.2.8",
     "react-dom": "19.2.8"
   },

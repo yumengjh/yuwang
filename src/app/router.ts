@@ -7,10 +7,12 @@ export type Route =
 	| { screen: "home" }
 	/** The notes of a notebook, or all of them. */
 	| { screen: "notes"; notebookId: string | null }
+	/** The to-dos of all notes. */
+	| { screen: "todos" }
 	/** Recently deleted. */
 	| { screen: "deleted" }
-	/** `fresh`: just started, the keyboard should come up. */
-	| { screen: "note"; noteId: string; notebookId: string; fresh?: boolean }
+	/** `fresh`: just started, the keyboard should come up. `at`: the block to show first. */
+	| { screen: "note"; noteId: string; notebookId: string; fresh?: boolean; at?: string }
 	| { screen: "settings" }
 	/** The user's own stickers. */
 	| { screen: "stickers" }
@@ -23,6 +25,7 @@ export type Route =
 export const DEPTH: Record<Route["screen"], number> = {
 	home: 0,
 	notes: 1,
+	todos: 1,
 	deleted: 1,
 	note: 2,
 	settings: 2,
@@ -194,6 +197,13 @@ export function usePage() {
 	const { route, first } = useContext(PageContext);
 	const go = () => leave(route);
 	return { leave: go, onBack: first ? undefined : go };
+}
+
+/** Whether another page covers this one. Beside each other they do not. */
+export function useCovered() {
+	const { route } = useContext(PageContext);
+	const { stack } = usePlace();
+	return useColumns() === 1 && !sameRoute(stack[stack.length - 1], route);
 }
 
 /** The list there is before one was chosen. */

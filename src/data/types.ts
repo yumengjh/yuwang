@@ -1,3 +1,5 @@
+import type { Task } from "@yumg/yuetodo/tasks";
+
 export interface Notebook {
 	id: string;
 	name: string;
@@ -22,6 +24,12 @@ export interface Note {
 	/** All the text, a line for each block. Missing in notes from before the search. */
 	text?: string;
 	has?: NotePart[];
+	/** Its to-dos, where it has any. Missing in notes from before the page of all to-dos. */
+	tasks?: Task[];
+	/** Finished to-dos are put away while it is open. */
+	hideDone?: boolean;
+	/** To-dos written down on their page go here. There is one, unless two devices each began one. */
+	inbox?: boolean;
 	/** A small picture for lists, and what it was made from. */
 	thumb?: string;
 	thumbOf?: string;

@@ -7,6 +7,7 @@ import {
 	deleteNotes,
 	eraseNotes,
 	findAny,
+	hideDone,
 	isReadOnly,
 	keepCopy,
 	pinNotes,
@@ -20,7 +21,7 @@ import { useSettings } from "../data/settings";
 import type { NoteDocument } from "../data/types";
 import { emptyDocument, summarize, toPlainText } from "../editor/document";
 import { type EditorHandle, NoteEditor } from "../editor/NoteEditor";
-import { type OpenDocument, openNotes, useRunningSync } from "../editor/sync";
+import { type OpenDocument, type OpenNote, openNotes, useRunningSync } from "../editor/sync";
 import { platform } from "../platform";
 import { restore } from "./Deleted";
 import { ask, askErase, askMoveNotes } from "./overlays";
@@ -50,7 +51,15 @@ function versionsPage(note: HTMLElement) {
 	return top && { top, under: top.previousElementSibling as HTMLElement | null };
 }
 
-export function NoteScreen({ noteId, notebookId, fresh }: { noteId: string; notebookId: string; fresh?: boolean }) {
+interface Props {
+	noteId: string;
+	notebookId: string;
+	fresh?: boolean;
+	/** The block it was opened for. */
+	at?: string;
+}
+
+export function NoteScreen({ noteId, notebookId, fresh, at }: Props) {
 	const { notebooks, notes, deleted } = useLibrary();
 	const { readOnly: byDefault } = useSettings();
 	const { leave, onBack } = usePage();
@@ -111,10 +120,13 @@ export function NoteScreen({ noteId, notebookId, fresh }: { noteId: string; note
 		};
 	}, [sync, noteId]);
 	useEffect(() => {
-		const saveNow = async () => (await editor.current?.flush()) ?? true;
-		openNotes.set(noteId, saveNow);
+		const open: OpenNote = {
+			save: async () => (await editor.current?.flush()) ?? true,
+			editor: () => editor.current?.api() ?? null,
+		};
+		openNotes.set(noteId, open);
 		return () => {
-			if (openNotes.get(noteId) === saveNow) openNotes.delete(noteId);
+			if (openNotes.get(noteId) === open) openNotes.delete(noteId);
 		};
 	}, [noteId]);
 
@@ -227,6 +239,16 @@ export function NoteScreen({ noteId, notebookId, fresh }: { noteId: string; note
 								setReadOnly(noteId, !locked);
 							},
 						},
+						...(note.tasks?.length
+							? [
+									{
+										label: "收起已完成的待办",
+										icon: "list" as const,
+										checked: Boolean(note.hideDone),
+										run: () => hideDone(noteId, !note.hideDone),
+									},
+								]
+							: []),
 						{ label: "版本历史", icon: "history", run: () => editor.current?.history() },
 					],
 					[
@@ -283,6 +305,8 @@ export function NoteScreen({ noteId, notebookId, fresh }: { noteId: string; note
 					document={document}
 					writtenAt={note?.updatedAt}
 					autoFocus={fresh && !note}
+					at={at}
+					hideDone={note?.hideDone}
 					readOnly={readOnly}
 					onSave={save}
 					sync={link?.sync}

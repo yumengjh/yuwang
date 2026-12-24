@@ -1,4 +1,5 @@
 import { from, Icon, IconButton, Screen, SwipeRow } from "@yumg/float-glass/react";
+import { isInView } from "@yumg/yuetodo/tasks";
 import { useColumns } from "../app/columnCount";
 import { push, useBeside } from "../app/router";
 import { emojiOf } from "../data/emoji";
@@ -22,6 +23,8 @@ export function Home() {
 	const { byHand, askAndTell } = useSyncing();
 	const counts = new Map<string, number>();
 	for (const { notebookId } of notes) counts.set(notebookId, (counts.get(notebookId) ?? 0) + 1);
+	let toDo = 0;
+	for (const { tasks } of notes) for (const task of tasks ?? []) if (!task.checked && isInView(task, "all")) toDo++;
 	const write = () =>
 		push({ screen: "note", noteId: newId(), notebookId: startingNotebook(notebooks, defaultNotebook), fresh: true });
 	const shown = list?.screen === "notes" ? (findNotebook(list.notebookId)?.id ?? null) : undefined;
@@ -48,6 +51,19 @@ export function Home() {
 						</span>
 						<span className="ui-row-label">全部笔记</span>
 						<span className="ui-row-value">{notes.length}</span>
+						<Icon name="next" size={16} />
+					</button>
+					<button
+						type="button"
+						className="ui-row"
+						aria-current={list?.screen === "todos" || undefined}
+						onClick={() => push({ screen: "todos" })}
+					>
+						<span className="ui-row-icon">
+							<Icon name="select" />
+						</span>
+						<span className="ui-row-label">待办</span>
+						<span className="ui-row-value">{toDo}</span>
 						<Icon name="next" size={16} />
 					</button>
 				</div>

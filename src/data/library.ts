@@ -123,14 +123,17 @@ export async function loadLibrary() {
 			...sorted(notes.filter((note) => !old.includes(note.id))),
 		});
 		if (old.length) void erase(old).catch(console.error);
-		void completeNotes(notes.filter((note) => note.text === undefined && !old.includes(note.id)));
+		void completeNotes(notes.filter((note) => isIncomplete(note) && !old.includes(note.id)));
 	} catch (error) {
 		console.error(error);
 		change({ status: "failed" });
 	}
 }
 
-/** Notes from before the search get their text and picture, a few at a time. */
+/** From before the search, or before the page of all to-dos. */
+const isIncomplete = (note: Note) => note.text === undefined || Boolean(note.has?.includes("todo") && !note.tasks);
+
+/** Such notes get their text, to-dos and picture, a few at a time. */
 async function completeNotes(notes: Note[]) {
 	for (let i = 0; i < notes.length; i += 20) {
 		const found = new Map<string, Partial<Note>>();
@@ -142,11 +145,13 @@ async function completeNotes(notes: Note[]) {
 					found.set(id, { text: "", has: [] });
 					continue;
 				}
-				const { text, has, picture } = summary;
+				const { text, has, tasks, picture } = summary;
+				const key = picture && keyOf(picture);
 				found.set(id, {
 					text,
 					has,
-					...(picture ? { thumb: await makeThumb(picture), thumbOf: keyOf(picture) } : {}),
+					tasks,
+					...(picture && key !== findAny(id)?.thumbOf ? { thumb: await makeThumb(picture), thumbOf: key } : {}),
 				});
 			} catch (error) {
 				console.error(error);
@@ -154,7 +159,10 @@ async function completeNotes(notes: Note[]) {
 		}
 		// One that was written in the meantime has them already.
 		await changeNotes(
-			[...found.keys()].filter((id) => findAny(id)?.text === undefined),
+			[...found.keys()].filter((id) => {
+				const note = findAny(id);
+				return note && isIncomplete(note);
+			}),
 			(note) => found.get(note.id) ?? {},
 		);
 	}
@@ -225,10 +233,11 @@ export async function deleteNotebook(id: string) {
 export const findAny = (id: string) => everything().find((note) => note.id === id);
 export const readDocument = (id: string) => repository.readDocument(id);
 
-export type Summary = Pick<Note, "title" | "preview" | "text" | "has"> & { picture?: Picture };
+/** `tasks` is always said, also that there are none: they take the place of those there were. */
+export type Summary = Pick<Note, "title" | "preview" | "text" | "has"> & { tasks: Note["tasks"]; picture?: Picture };
 
 /** Of a note without any text. */
-const NOTHING: Summary = { title: "新笔记", preview: "", text: "", has: [] };
+const NOTHING: Summary = { title: "新笔记", preview: "", text: "", has: [], tasks: undefined };
 
 /** A note with its text, into the lists and the store; says whether it is kept. */
 async function writeNote(
@@ -257,13 +266,20 @@ async function writeNote(
  * Writes a note's text; the first time, this adds the note. `here`: written on
  * this device, not only come in from another one, so that it has a new date.
  */
-export function saveNote(id: string, notebookId: string, document: NoteDocument, summary: Summary | null, here: boolean) {
+export function saveNote(
+	id: string,
+	notebookId: string,
+	document: NoteDocument,
+	summary: Summary | null,
+	here: boolean,
+	isNew: Pick<Note, "inbox"> = {},
+) {
 	const now = Date.now();
 	const old = findAny(id);
 	return writeNote(
 		old
 			? { ...old, updatedAt: here ? now : old.updatedAt }
-			: { id, notebookId: homeOf(notebookId), createdAt: now, updatedAt: now },
+			: { id, notebookId: homeOf(notebookId), createdAt: now, updatedAt: now, ...isNew },
 		document,
 		summary,
 	);
@@ -274,14 +290,14 @@ export function saveNote(id: string, notebookId: string, document: NoteDocument,
 /** What devices tell each other about a note. All the rest is made from its text. */
 export type SyncedNote = Pick<
 	Note,
-	"notebookId" | "createdAt" | "updatedAt" | "pinned" | "readOnly" | "conflictOf" | "deletedAt"
+	"notebookId" | "createdAt" | "updatedAt" | "pinned" | "readOnly" | "hideDone" | "inbox" | "conflictOf" | "deletedAt"
 >;
 
 /** Add or replace a note; its text only if that changed too. */
 export async function receiveNote(id: string, synced: SyncedNote, document?: NoteDocument) {
 	const old = findAny(id);
-	const { title, preview, text, has } = old ?? NOTHING;
-	const note: Note = { title, preview, text, has, thumb: old?.thumb, thumbOf: old?.thumbOf, ...synced, id };
+	const { title, preview, text, has, tasks } = old ?? NOTHING;
+	const note: Note = { title, preview, text, has, tasks, thumb: old?.thumb, thumbOf: old?.thumbOf, ...synced, id };
 	if (document) {
 		const kept = await writeNote(note, document, summarize(document), changeQuietly);
 		// Its page may be just reading it.
@@ -375,6 +391,9 @@ export const isReadOnly = (note: Note, byDefault: boolean) => note.readOnly ?? b
 /** A choice that is the same as the setting is none: the note goes on following it. */
 export const setReadOnly = (id: string, readOnly: boolean) =>
 	void changeNotes([id], () => ({ readOnly: readOnly === settings.get().readOnly ? undefined : readOnly }));
+
+/** Put the finished to-dos of a note away, or show them. */
+export const hideDone = (id: string, hide: boolean) => void changeNotes([id], () => ({ hideDone: hide || undefined }));
 
 /** A conflict copy is a note like any other from now on. */
 export const keepCopy = (id: string) => void changeNotes([id], () => ({ conflictOf: undefined }));

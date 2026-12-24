@@ -14,7 +14,7 @@ import { repository } from "../data/repository";
 import { changeSettings, type Settings, settings } from "../data/settings";
 import { joinPacks, loadStickers, tidyStickers } from "../data/stickers";
 import { createStore } from "../data/store";
-import { createNoteSync, openNotes } from "./syncNotes";
+import { createNoteSync, type OpenNote, openNotes } from "./syncNotes";
 import { createStickerSync } from "./syncStickers";
 import { nothingDue, startVersions, type VersionsRunning } from "./syncVersions";
 import { hasVersions } from "./versions";
@@ -35,7 +35,7 @@ export interface SyncStatus {
 	at?: number;
 }
 
-export { type OpenDocument, openNotes };
+export { type OpenDocument, type OpenNote, openNotes };
 
 const OFF: SyncStatus = { state: "off" };
 const status = createStore<SyncStatus>(OFF);

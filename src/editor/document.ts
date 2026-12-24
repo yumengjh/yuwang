@@ -1,4 +1,6 @@
 import { type Block, listOrdinals, plainTextOf } from "@yumg/yueditor/react";
+import { collectTasks, dueOf, fromDay, isImportant } from "@yumg/yuetodo/tasks";
+import { plainDate } from "../data/dates";
 import type { Summary } from "../data/library";
 import { NOTE_PARTS, type NoteDocument, type NotePart } from "../data/types";
 import type { Picture } from "./thumb";
@@ -52,8 +54,16 @@ export function summarize(document: NoteDocument): Summary | null {
 		preview: rest.join(" ").slice(0, 160),
 		text: lines.join("\n"),
 		has: [...has],
+		tasks: has.has("todo") ? collectTasks(document as Block[]) : undefined,
 		picture: picture ?? sticker,
 	};
+}
+
+/** Behind the text of a to-do: "（12月30日，重要）". */
+function factsOf(block: Block) {
+	const due = fromDay(dueOf(block));
+	const facts = [due && plainDate(+due), isImportant(block) && "重要"].filter(Boolean);
+	return facts.length ? `（${facts.join("，")}）` : "";
 }
 
 /** For other apps: the text as it looks, without any marks of Markdown. */
@@ -65,7 +75,8 @@ export function toPlainText(document: NoteDocument) {
 			const text = plainTextOf(block);
 			const { indent = 0, checked } = block.props as { indent?: number; checked?: boolean };
 			const mark = { bulleted: "• ", numbered: `${ordinals[i]}. `, todo: checked ? "☑ " : "☐ " }[block.type];
-			return mark ? "  ".repeat(indent) + mark + text : text || (NAMES[block.type] ? `[${NAMES[block.type]}]` : "");
+			const facts = block.type === "todo" ? factsOf(block) : "";
+			return mark ? "  ".repeat(indent) + mark + text + facts : text || (NAMES[block.type] ? `[${NAMES[block.type]}]` : "");
 		})
 		.join("\n")
 		.trim();

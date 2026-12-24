@@ -17,6 +17,8 @@ export interface Settings {
 	/** Headings such as "昨天" between the notes. */
 	groupByDate: boolean;
 	view: "list" | "gallery";
+	/** The list that was open on the page of all to-dos. */
+	todoView: "today" | "important" | "planned" | "all";
 	/** Notes open to read; one can be set apart from this, see `isReadOnly`. */
 	readOnly: boolean;
 	/** The server that keeps the devices in step, and the key for it. Empty: none. */
@@ -46,6 +48,7 @@ const defaults: Settings = {
 	sort: "updated",
 	groupByDate: true,
 	view: "list",
+	todoView: "today",
 	readOnly: false,
 	syncServer: "",
 	syncKey: "",

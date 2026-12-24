@@ -11,13 +11,17 @@ const weekday = format({ weekday: "long" });
 const day = format({ year: "numeric", month: "numeric", day: "numeric" });
 const monthDay = format({ month: "long", day: "numeric" });
 
+/** "11月3日", "2025/11/3" */
+export const plainDate = (time: number) =>
+	(new Date(time).getFullYear() === new Date().getFullYear() ? monthDay : day).format(time);
+
 /** "14:05", "昨天", "星期二", "11月3日", "2025/11/3" */
 export function shortDate(time: number) {
 	const ago = daysAgo(time);
 	if (ago <= 0) return clock.format(time);
 	if (ago === 1) return "昨天";
 	if (ago < 7) return weekday.format(time);
-	return new Date(time).getFullYear() === new Date().getFullYear() ? monthDay.format(time) : day.format(time);
+	return plainDate(time);
 }
 
 /** "今天 14:05", "11月3日 14:05" */

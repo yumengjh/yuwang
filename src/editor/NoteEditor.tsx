@@ -8,6 +8,7 @@ import type { NoteDocument } from "../data/types";
 import { emojiFont, useSettings } from "../data/settings";
 import "./board";
 import { noteStickers } from "./stickers";
+import { todos } from "./todo";
 import { versionChangesOf, versionsDue } from "./syncVersions";
 import { keepFirst, versionStoreOf } from "./versions";
 
@@ -16,6 +17,8 @@ const PLACEHOLDERS = { placeholder: { h1: "标题", paragraph: "写点什么…"
 const ignore = () => {};
 /** With a mouse there is no keyboard to put the tools above: they stay at the top or the bottom. */
 const MOUSE = matchMedia("(pointer: fine)").matches;
+/** One list for good: the editor would set the plugins up anew for another. */
+const PLUGINS = [todos];
 const TOOLS: FolioOptions["toolbar"] = ["undo", "redo", "|", ...floatGlass.defaults.toolbar];
 
 /** What the app asks of an open note. */
@@ -30,6 +33,8 @@ export interface EditorHandle {
 	history(): void;
 	/** Save now what was just written; false when it could not be kept. */
 	flush(): Promise<boolean>;
+	/** For what changes the note from outside of its page: src/editor/todo.ts. */
+	api(): FolioAPI | null;
 }
 
 /**
@@ -45,6 +50,10 @@ export function NoteEditor(props: {
 	readOnly?: boolean;
 	/** Bring up the keyboard, for a note just started. */
 	autoFocus?: boolean;
+	/** The block to begin at. */
+	at?: string;
+	/** Finished to-dos are put away. */
+	hideDone?: boolean;
 	/** `here`: something was written here, not only on another device. */
 	onSave(document: NoteDocument, here: boolean): Promise<boolean>;
 	/** Follows the note on the server; keep the object. */
@@ -112,9 +121,15 @@ export function NoteEditor(props: {
 			selectAll: () => editor.current?.selectAll(),
 			history: () => editor.current?.openHistory(),
 			flush,
+			api: () => editor.current,
 		}),
 		[flush],
 	);
+
+	const { hideDone = false } = props;
+	useEffect(() => {
+		if (editor.current) todos.setHideFinished(editor.current, hideDone);
+	}, [hideDone]);
 
 	useEffect(() => {
 		// The system may end an app in the background without another word.
@@ -142,6 +157,7 @@ export function NoteEditor(props: {
 				skin={floatGlass}
 				emojiFont={emojiFont(emoji)}
 				stickers={noteStickers}
+				plugins={PLUGINS}
 				onThemeChange={ignore}
 				settings={{ font, outline: false, width: "narrow", toolbar: MOUSE }}
 				readOnly={props.readOnly}
@@ -159,7 +175,9 @@ export function NoteEditor(props: {
 				onChange={onChange}
 				onReady={(api) => {
 					editor.current = api;
+					todos.setHideFinished(api, hideDone);
 					if (props.autoFocus) api.focus("start");
+					if (props.at) api.scrollToBlock(props.at);
 				}}
 			/>
 		</div>

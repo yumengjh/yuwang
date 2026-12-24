@@ -22,6 +22,7 @@
 | | |
 | --- | --- |
 | 整理 | 本子（可以选表情当图标）、置顶、排序、按日期分组、列表和画廊、缩略图、选择多篇、最近删除（保留 30 天） |
+| 待办 | 给待办设日期、标重要、分步骤，收起已完成的；一页里看所有笔记的待办：今天、重要、计划、全部，可以直接勾选和添加 |
 | 查找 | 搜索所有笔记的标题和正文，包括画板里的字；在一篇笔记里查找 |
 | 写 | 标题、待办、列表、表格、图片、附件、代码、画板 |
 | 找回和防误改 | 版本历史：自动留下以前的样子，可以对比、恢复；只读：全部笔记或某一篇 |
@@ -88,21 +89,22 @@ src/
     thumb.ts       列表里的缩略图
     board.ts       把画板（@yumg/yueboard）加进编辑器，接上返回和分享
     stickers.ts    把贴纸接进表情面板，打开制作贴纸的页面
+    todo.ts        待办插件（@yumg/yuetodo），从「待办」页面改笔记里的待办、添加新的
     versions.ts    版本历史存在哪里，第一个版本，随笔记一起删除
     sync.ts        和自己的服务器同步
     editor.css     笔记怎样铺满页面：高度、字号、给顶部按钮留的空
   platform/    iOS、Android、浏览器的差别都在这里，页面代码不问自己在哪个系统上
   app/         页面栈和返回（用浏览器的历史记录）、转场、边缘滑动；宽屏上几页并排
-  screens/     首页、笔记列表、笔记、最近删除、设置、我的贴纸、同步；Searchable 是带搜索的页面，
+  screens/     首页、笔记列表、待办、笔记、最近删除、设置、我的贴纸、同步；Searchable 是带搜索的页面，
                NoteList 画列表和画廊，choosing 是选择多篇
-  styles/      base.css，只有这个 app 才有的样式：页面栈、笔记列表、画廊、贴纸
+  styles/      base.css，只有这个 app 才有的样式：页面栈、笔记列表、待办、画廊、贴纸
 docs/          features.md 是功能清单，float-glass-ui.md 是界面规范，
                ui.md 是它在这个 app 里的用法，server.md 是同步用的服务器
 ios/  android/ 原生工程
 Cargo.toml         Rust 的工作区，成员是 crates/ 下的每一个
 crates/server/     可选的同步服务器：密钥、用户和监听。同步本身在 vendor/yueditor-server
 assets/icon.svg    图标的原图，scripts/icons.sh 生成所有尺寸（需要 macOS）
-vendor/            编辑器、画板、外观和表情字体的安装包，yueditor-server 的源码，见下
+vendor/            编辑器、画板、待办、外观和表情字体的安装包，yueditor-server 的源码，见下
 ```
 
 以后如果用 Rust 写给手机或网页用的性能模块，也放在 `crates/`：计算写在 `crates/core`，不碰系统接口；`crates/wasm` 和 `crates/mobile` 只是很薄的一层，分别给网页和两个原生工程调用。现在还没有这样的模块，所以也没有这几个目录。
@@ -121,6 +123,8 @@ Android 上旧的系统 WebView（低于 105）不支持编辑器的部分样式
 
 - `notes` 里是列表和搜索要用的：标题、预览、全文、缩略图、是否置顶、删除时间。启动时一次读进内存，搜索不用再读数据库。`documents` 里是文档本身，打开笔记时才读。
 - 以前的笔记没有全文和缩略图，启动后在后台分批补上，不改修改时间。
+- 笔记里的待办也记在 `notes` 的 `tasks` 里，每次保存时从文档重新取出，「待办」页面不用读文档。它只是副本，不同步；以前的笔记启动后补上。
+- 从「待办」页面改一条：那篇开着，就通过它的编辑器改；没有开着，就读出文档、改好再存（`editor/todo.ts`）。同一篇一次只改一处，改的时候别处写过，就重新读。
 - 删除只记下时间；超过 30 天的，下次启动时真正删除。
 - 贴纸在 `stickerPacks` 和 `stickers`，用到时才读。贴纸包里记着顺序，贴纸里是图片的字节和类型。笔记里的贴纸是另外一份，在文档里。
 - 历史版本在四张 `version:` 开头的表里，所有笔记共用，相同的内容只存一份。永久删除笔记时一起删除（`forgetVersions`）。
@@ -137,7 +141,7 @@ Android 上旧的系统 WebView（低于 105）不支持编辑器的部分样式
 
 ## 更新编辑器和外观
 
-键盘工具栏等功能还没有发布到 npm（0.2.2 没有），画板和浮岛也还没有发布，所以先用 `vendor/` 里的安装包。要更新，在编辑器仓库构建好 `packages/folio`、`packages/board` 和 `packages/float-glass` 之后：
+键盘工具栏等功能还没有发布到 npm（0.2.2 没有），画板、待办和浮岛也还没有发布，所以先用 `vendor/` 里的安装包。要更新，在编辑器仓库构建好 `packages/folio`、`packages/board`、`packages/todo` 和 `packages/float-glass` 之后：
 
 ```sh
 scripts/update-editor.sh /path/to/editor-start

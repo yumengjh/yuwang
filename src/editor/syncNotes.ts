@@ -1,3 +1,4 @@
+import type { FolioAPI } from "@yumg/yueditor/react";
 import { type Block, createLibrarySync, type LibraryHost, type LibrarySyncOptions } from "@yumg/yueditor/sync";
 import {
 	findAny,
@@ -12,8 +13,14 @@ import {
 import { repository } from "../data/repository";
 import type { Notebook, NoteDocument } from "../data/types";
 
-/** The pages of open notes: how to save what is written there; false when that failed. */
-export const openNotes = new Map<string, () => Promise<boolean>>();
+/** The page of an open note. */
+export interface OpenNote {
+	/** Save what is written there; false when that failed. */
+	save(): Promise<boolean>;
+	/** Its editor, once it is there: the note is changed through it, or it would write the old text back. */
+	editor(): FolioAPI | null;
+}
+export const openNotes = new Map<string, OpenNote>();
 
 /** Without what is not set. */
 const filled = (props: object) => Object.fromEntries(Object.entries(props).filter(([, value]) => value !== undefined));
@@ -44,7 +51,7 @@ const host: LibraryHost = {
 		return [
 			...notebooks.map(({ id, ...props }) => ({ id, type: "notebook", props: filled(props) })),
 			...[...notes, ...deleted].map(
-				({ id, notebookId, createdAt, updatedAt, pinned, readOnly, conflictOf, deletedAt }) => ({
+				({ id, notebookId, createdAt, updatedAt, pinned, readOnly, hideDone, inbox, conflictOf, deletedAt }) => ({
 					id,
 					type: "note",
 					props: filled({
@@ -53,6 +60,8 @@ const host: LibraryHost = {
 						updatedAt,
 						pinned,
 						readOnly,
+						hideDone,
+						inbox,
 						conflictOf,
 						deletedAt,
 					} satisfies SyncedNote),
@@ -69,7 +78,7 @@ const host: LibraryHost = {
 		),
 	remove: (ids) => sure(removeHere(ids)),
 	read: async (id) => (await repository.readDocument(id)) as Block[] | null,
-	save: (id) => sure(openNotes.get(id)?.()),
+	save: (id) => sure(openNotes.get(id)?.save()),
 	conflict: keepCopy,
 };
 
