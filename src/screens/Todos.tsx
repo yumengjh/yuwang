@@ -9,9 +9,10 @@ import {
 	today as dayOfToday,
 } from "@yumg/yuetodo/tasks";
 import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
-import { push, useBeside, useCovered, usePage } from "../app/router";
+import { push, start, useBeside, useCovered, usePage } from "../app/router";
 import { useLibrary } from "../data/library";
 import { changeSettings, useSettings } from "../data/settings";
+import { createStore } from "../data/store";
 import type { Note } from "../data/types";
 import { openNotes } from "../editor/sync";
 import { addTask, changeTask, inboxOf, type TaskChange } from "../editor/todo";
@@ -74,10 +75,17 @@ function offerUndo(key: string, undo: (() => void) | null) {
 	lately = { undo: all, message: toast(`已完成 ${all.size} 项`, { label: "撤销", run }) };
 }
 
+const asked = createStore(false);
+/** From outside the app: this page, ready to write one down. */
+export function addTodo() {
+	start({ screen: "todos" });
+	asked.set(true);
+}
+
 /** The to-dos of all notes: they stay where they are written, and are ticked from here as well. */
 export function Todos() {
 	const { notes, notebooks } = useLibrary();
-	const { todoView: view, defaultNotebook } = useSettings();
+	const { todoView: view, defaultNotebook, todoNote } = useSettings();
 	const { onBack } = usePage();
 	const beside = useBeside();
 	const today = useToday();
@@ -92,7 +100,7 @@ export function Todos() {
 		if (covered) setStaying(new Set());
 	}, [covered]);
 
-	const inbox = inboxOf(notes);
+	const inbox = inboxOf(notes, todoNote);
 	const all = useMemo(() => {
 		// By when they were begun: a tick changes a note, and must not move it.
 		const order = [...notes].sort(
@@ -280,6 +288,12 @@ function Row(props: {
 function Adding({ view, today, notebookId }: { view: TaskView; today: string; notebookId(): string }) {
 	const [text, setText] = useState("");
 	const input = useRef<HTMLInputElement>(null);
+	const wanted = asked.use();
+	useEffect(() => {
+		if (!wanted) return;
+		asked.set(false);
+		input.current?.focus({ preventScroll: true });
+	}, [wanted]);
 	const clean = text.trim();
 	const add = (e: FormEvent) => {
 		e.preventDefault();

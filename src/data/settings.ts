@@ -33,6 +33,8 @@ export interface Settings {
 	syncConflicts: "merge" | "copy";
 	/** Where notes started from "all notes" go; the first notebook when unset. */
 	defaultNotebook: string | null;
+	/** The note that to-dos written down on their page go into; unset, see `inboxOf`. */
+	todoNote: string | null;
 }
 
 /** From the app's first name; it stays, or the settings would be lost. */
@@ -57,6 +59,7 @@ const defaults: Settings = {
 	syncVersions: true,
 	syncConflicts: "merge",
 	defaultNotebook: null,
+	todoNote: null,
 };
 
 function read(): Settings {

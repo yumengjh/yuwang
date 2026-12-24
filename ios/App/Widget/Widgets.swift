@@ -1,19 +1,35 @@
 import SwiftUI
 import WidgetKit
 
-/// One tap from the Home Screen or the Lock Screen to an empty note with the
-/// keyboard up. It shows nothing of the notes: those are the page's, and a
-/// widget cannot read them.
+/// One tap from the Home Screen or the Lock Screen to where something is
+/// written, with the keyboard up. They show nothing of the notes: those are the
+/// page's, and a widget cannot read them. src/platform/index.ts takes the links.
 @main
+struct Widgets: WidgetBundle {
+    var body: some Widget {
+        WriteWidget()
+        TodoWidget()
+    }
+}
+
 struct WriteWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "write", provider: Always()) { _ in
-            WriteView()
-                // src/platform/index.ts takes it from here.
-                .widgetURL(URL(string: "yuwanglu://write"))
+            Shortcut(name: "写笔记", image: "Write", link: "yuwanglu://write")
         }
         .configurationDisplayName("写笔记")
         .description("点一下，直接开始写一篇新的。")
+        .supportedFamilies([.systemSmall, .accessoryCircular])
+    }
+}
+
+struct TodoWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "todo", provider: Always()) { _ in
+            Shortcut(name: "添加待办", image: "Todo", link: "yuwanglu://todo")
+        }
+        .configurationDisplayName("添加待办")
+        .description("点一下，直接写下要做的事。")
         .supportedFamilies([.systemSmall, .accessoryCircular])
     }
 }
@@ -29,7 +45,10 @@ private struct Always: TimelineProvider {
     }
 }
 
-private struct WriteView: View {
+private struct Shortcut: View {
+    let name: String
+    let image: String
+    let link: String
     @Environment(\.widgetFamily) private var family
     /// Only `fullColor` keeps the colors; tinted, clear and on the Lock Screen
     /// just how opaque things are counts.
@@ -40,14 +59,15 @@ private struct WriteView: View {
             if family == .accessoryCircular { lockScreen } else { homeScreen }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("写笔记")
+        .accessibilityLabel(name)
         .containerBackground(Color("Paper"), for: .widget)
+        .widgetURL(URL(string: link))
     }
 
     private var lockScreen: some View {
         ZStack {
             AccessoryWidgetBackground()
-            icon("Write", size: 30).widgetAccentable()
+            icon(image, size: 30).widgetAccentable()
         }
     }
 
@@ -57,10 +77,11 @@ private struct WriteView: View {
                 .foregroundStyle(Color("Accent"))
                 .widgetAccentable()
             Spacer()
-            HStack {
-                Text("写笔记").font(.headline)
-                Spacer()
-                icon("Write", size: 24)
+            HStack(spacing: 0) {
+                // On one line, on small phones and with large text as well.
+                Text(name).font(.headline).lineLimit(1).minimumScaleFactor(0.6)
+                Spacer(minLength: 6)
+                icon(image, size: 24)
                     .foregroundStyle(.white)
                     .frame(width: 44, height: 44)
                     .background(Color("Accent").opacity(mode == .fullColor ? 1 : 0.25), in: .circle)
@@ -73,5 +94,7 @@ private struct WriteView: View {
     }
 }
 
-#Preview("主屏幕", as: .systemSmall) { WriteWidget() } timeline: { Always.Entry() }
-#Preview("锁定屏幕", as: .accessoryCircular) { WriteWidget() } timeline: { Always.Entry() }
+#Preview("写笔记，主屏幕", as: .systemSmall) { WriteWidget() } timeline: { Always.Entry() }
+#Preview("写笔记，锁定屏幕", as: .accessoryCircular) { WriteWidget() } timeline: { Always.Entry() }
+#Preview("添加待办，主屏幕", as: .systemSmall) { TodoWidget() } timeline: { Always.Entry() }
+#Preview("添加待办，锁定屏幕", as: .accessoryCircular) { TodoWidget() } timeline: { Always.Entry() }

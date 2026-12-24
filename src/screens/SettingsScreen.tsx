@@ -4,6 +4,7 @@ import { push, usePage } from "../app/router";
 import { useLibrary } from "../data/library";
 import { changeSettings, useSettings } from "../data/settings";
 import { loadStickers, useStickers } from "../data/stickers";
+import { inboxOf } from "../editor/todo";
 import { platform } from "../platform";
 import { startingNotebook } from "./Home";
 import { SortSegments } from "./Notes";
@@ -25,7 +26,7 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
 export function SettingsScreen() {
 	const { notebooks, notes } = useLibrary();
 	const { onBack } = usePage();
-	const { theme, glass, pullDown, toolbar, font, textSize, emoji, readOnly, defaultNotebook, syncServer, syncStickers } =
+	const { theme, glass, pullDown, toolbar, font, textSize, emoji, readOnly, defaultNotebook, todoNote, syncServer, syncStickers } =
 		useSettings();
 	const stickers = useStickers()?.reduce((n, pack) => n + pack.stickers.length, 0);
 	useEffect(() => void loadStickers().catch(console.error), []);
@@ -135,8 +136,13 @@ export function SettingsScreen() {
 					<span className="ui-row-value">{notebooks.find((each) => each.id === home)?.name}</span>
 					<Icon name="next" size={16} />
 				</button>
+				<button type="button" className="ui-row" onClick={() => push({ screen: "todoNote" })}>
+					<span className="ui-row-label">待办存到</span>
+					<span className="ui-row-value one-line">{inboxOf(notes, todoNote)?.title ?? "添加时新建"}</span>
+					<Icon name="next" size={16} />
+				</button>
 			</div>
-			<p className="ui-hint">在某个本子里新建的笔记，直接存进那个本子。</p>
+			<p className="ui-hint">在某个本子里新建的笔记，直接存进那个本子。在“待办”页面添加的，都加进选好的那篇笔记。</p>
 			<div className="ui-card ui-apart">
 				<Row label="默认只读">
 					<Segments

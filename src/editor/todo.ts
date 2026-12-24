@@ -3,6 +3,7 @@ import { todoPlugin } from "@yumg/yuetodo";
 import { endOf, isTodo } from "@yumg/yuetodo/tasks";
 import "@yumg/yuetodo/style.css";
 import { findAny, getLibrary, newId, readDocument, saveNote, writtenElsewhere } from "../data/library";
+import { settings } from "../data/settings";
 import type { Note, NoteDocument } from "../data/types";
 import { emptyDocument, summarize } from "./document";
 import { openNotes } from "./syncNotes";
@@ -70,14 +71,33 @@ export const changeTask = (noteId: string, taskId: string, props: TaskChange) =>
 		editor: (editor) => editor.updateBlocks([taskId], { props }),
 	});
 
-/** The note that to-dos are written into from their own page; none before the first one. */
-export const inboxOf = (notes: Note[]) =>
-	notes.filter((note) => note.inbox).sort((a, b) => a.createdAt - b.createdAt || (a.id < b.id ? -1 : 1))[0];
+/** What the note is called that the app begins for to-dos. */
+const TITLE = "待办";
+const oldest = (notes: Note[]): Note | undefined =>
+	notes.sort((a, b) => a.createdAt - b.createdAt || (a.id < b.id ? -1 : 1))[0];
+
+/**
+ * The note that to-dos are written into from their own page: the chosen one, or
+ * the one begun for them; none before the first. An older app on another device
+ * takes the mark away as it syncs: then it is known by its title, or every to-do
+ * would begin another note.
+ */
+export const inboxOf = (notes: Note[], chosen: string | null) =>
+	notes.find((note) => note.id === chosen) ??
+	oldest(notes.filter((note) => note.inbox)) ??
+	oldest(notes.filter((note) => note.title === TITLE && !note.conflictOf));
 
 /** The block a new to-do comes after: the last one of the to-dos there, with what is beneath it. */
 function lastTodo(blocks: Block[]): string | null {
 	for (let i = blocks.length - 1; i >= 0; i--) if (isTodo(blocks[i])) return blocks[endOf(blocks, i) - 1].id;
 	return blocks.at(-1)?.id ?? null;
+}
+
+/** As large as the to-do before it, like one that is begun with Enter. */
+function sized(todo: Block, blocks: Block[]): Block {
+	const written = blocks.filter((block) => isTodo(block) && block.content?.some((run) => run.text));
+	const size = written.at(-1)?.content?.at(-1)?.marks?.size;
+	return size ? { ...todo, content: todo.content?.map((run) => ({ ...run, marks: { size } })) } : todo;
 }
 
 let starting: Promise<boolean> | null = null;
@@ -96,17 +116,20 @@ export async function addTask(
 		props: { checked: false, indent: 0, ...facts },
 		content: [{ text }],
 	};
-	const inbox = inboxOf(getLibrary().notes);
+	const inbox = inboxOf(getLibrary().notes, settings.get().todoNote);
 	if (inbox)
 		return write(inbox.id, {
 			document(blocks) {
 				const after = blocks.findIndex((block) => block.id === lastTodo(blocks)) + 1;
-				return [...blocks.slice(0, after), todo, ...blocks.slice(after)];
+				return [...blocks.slice(0, after), sized(todo, blocks), ...blocks.slice(after)];
 			},
-			editor: (editor) => editor.store.insertAfter(lastTodo(editor.getBlocks()), [todo]),
+			editor(editor) {
+				const blocks = editor.getBlocks();
+				editor.store.insertAfter(lastTodo(blocks), [sized(todo, blocks)]);
+			},
 		});
 	const [heading] = emptyDocument() as Block[];
-	const document: NoteDocument = [{ ...heading, content: [{ text: "待办" }] }, todo];
+	const document: NoteDocument = [{ ...heading, content: [{ text: TITLE }] }, todo];
 	starting = saveNote(newId(), notebookId, document, summarize(document), true, { inbox: true }).finally(() => {
 		starting = null;
 	});

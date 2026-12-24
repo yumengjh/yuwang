@@ -13,7 +13,8 @@ import { Notes } from "./screens/Notes";
 import { SettingsScreen } from "./screens/SettingsScreen";
 import { Stickers } from "./screens/Stickers";
 import { Sync } from "./screens/Sync";
-import { Todos } from "./screens/Todos";
+import { TodoNote } from "./screens/TodoNote";
+import { addTodo, Todos } from "./screens/Todos";
 
 function render(route: Route) {
 	switch (route.screen) {
@@ -31,6 +32,8 @@ function render(route: Route) {
 			return <SettingsScreen />;
 		case "stickers":
 			return <Stickers />;
+		case "todoNote":
+			return <TodoNote />;
 		case "sync":
 			return <Sync />;
 	}
@@ -73,7 +76,11 @@ export function App() {
 	// Not before: a new note needs a notebook.
 	const ready = status === "ready";
 	useEffect(() => {
-		if (ready) platform.onWrite?.(() => start(newNote(getLibrary().notebooks, settings.get().defaultNotebook)));
+		if (ready)
+			platform.onWidget?.((what) => {
+				if (what === "todo") addTodo();
+				else start(newNote(getLibrary().notebooks, settings.get().defaultNotebook));
+			});
 	}, [ready]);
 
 	if (status === "loading") return null;

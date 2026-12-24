@@ -16,6 +16,8 @@ export type Route =
 	| { screen: "settings" }
 	/** The user's own stickers. */
 	| { screen: "stickers" }
+	/** Which note new to-dos go into. */
+	| { screen: "todoNote" }
 	| { screen: "sync" };
 
 /**
@@ -30,6 +32,7 @@ export const DEPTH: Record<Route["screen"], number> = {
 	note: 2,
 	settings: 2,
 	stickers: 3,
+	todoNote: 3,
 	sync: 3,
 };
 /** A note is the same one in whichever way it was opened. */

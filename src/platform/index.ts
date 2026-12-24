@@ -29,8 +29,11 @@ const Cutout = registerPlugin<{ subject(options: { data: string }): Promise<{ da
 
 const kept = (what: string) => `${what}只保存在这台设备上，删除 app 会一起删除。`;
 
-/** What a tap on the widget opens: ios/App/Widget/WriteWidget.swift. The scheme is in Info.plist. */
-const WRITE = "yuwanglu://write";
+/** What a tap on a widget opens: ios/App/Widget/Widgets.swift. The scheme is in Info.plist. */
+const WIDGETS = new Map([
+	["yuwanglu://write", "note"],
+	["yuwanglu://todo", "todo"],
+] as const);
 
 const ios: Platform = {
 	name: "ios",
@@ -52,10 +55,10 @@ const ios: Platform = {
 		const style = { auto: SystemBarsStyle.Default, light: SystemBarsStyle.Light, dark: SystemBarsStyle.Dark }[theme];
 		SystemBars.setStyle({ style }).catch(() => {});
 	},
-	onWrite(write) {
+	onWidget(open) {
 		// The one that started the app is kept until somebody listens.
 		void App.addListener("appUrlOpen", ({ url }) => {
-			if (url === WRITE) write();
+			for (const [link, what] of WIDGETS) if (url === link) open(what);
 		});
 	},
 };

@@ -316,6 +316,14 @@ mark {
 .ui-segments + section > .todo-card:first-child {
 	margin-top: 18px;
 }
+/* The title of a note, however long, beside what it is for. */
+.ui-row-value.one-line {
+	min-width: 0;
+	max-width: 60%;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
 .todo-row {
 	gap: 0;
 	padding: 0;
