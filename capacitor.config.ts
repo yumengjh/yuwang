@@ -11,6 +11,8 @@ const config: CapacitorConfig = {
 	appId: "cn.yumg.yuwanglu",
 	appName: "鱼忘",
 	webDir: "dist",
+	// They are ours, see ios/App/App/RemindersPlugin.swift: Capacitor would take them over.
+	ios: { handleApplicationNotifications: false },
 	...(live ? { server: { url: live, cleartext: true } } : {}),
 };
 

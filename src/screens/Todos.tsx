@@ -1,4 +1,4 @@
-import { BottomBar, Icon, Screen, Segments, toast } from "@yumg/float-glass/react";
+import { type Anchor, BottomBar, from, Icon, IconButton, Menu, type MenuItem, Screen, Segments, toast } from "@yumg/float-glass/react";
 import {
 	compareTasks,
 	dayLabel,
@@ -9,13 +9,15 @@ import {
 	today as dayOfToday,
 } from "@yumg/yuetodo/tasks";
 import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
-import { push, start, useBeside, useCovered, usePage } from "../app/router";
-import { useLibrary } from "../data/library";
+import { push, showOverlay, start, useBeside, useCovered, usePage } from "../app/router";
+import { emojiOf } from "../data/emoji";
+import { leaveTodosOut, updateNotebook, useLibrary } from "../data/library";
 import { changeSettings, useSettings } from "../data/settings";
 import { createStore } from "../data/store";
 import type { Note } from "../data/types";
 import { openNotes } from "../editor/sync";
-import { addTask, changeTask, inboxOf, type TaskChange } from "../editor/todo";
+import { addTask, changeTask, inboxOf, listedNotes, type TaskChange } from "../editor/todo";
+import { platform } from "../platform";
 import { startingNotebook } from "./Home";
 
 const VIEWS: [TaskView, string][] = [
@@ -103,11 +105,11 @@ export function Todos() {
 	const inbox = inboxOf(notes, todoNote);
 	const all = useMemo(() => {
 		// By when they were begun: a tick changes a note, and must not move it.
-		const order = [...notes].sort(
+		const order = listedNotes(notes, notebooks, todoNote).sort(
 			(a, b) => Number(b === inbox) - Number(a === inbox) || b.createdAt - a.createdAt || (a.id < b.id ? -1 : 1),
 		);
 		return order.flatMap((note) => (note.tasks ?? []).map((task): Item => ({ note, task })));
-	}, [notes, inbox]);
+	}, [notes, notebooks, todoNote, inbox]);
 
 	const { groups, done } = useMemo(() => {
 		const open: Item[] = [];
@@ -166,7 +168,22 @@ export function Todos() {
 
 	return (
 		<>
-			<Screen title="待办" onBack={onBack}>
+			<Screen
+				title="待办"
+				onBack={onBack}
+				actions={
+					<>
+						{platform.notifier ? (
+							<IconButton icon="bell" label="提醒" onClick={() => push({ screen: "reminders" })} />
+						) : null}
+						<IconButton
+							icon="more"
+							label="列出哪些待办"
+							onClick={(button) => showOverlay(<Listed anchor={from(button)} />)}
+						/>
+					</>
+				}
+			>
 				<Segments
 					label="看哪些待办"
 					value={view}
@@ -207,6 +224,40 @@ export function Todos() {
 	);
 }
 
+/** Which notebooks have their to-dos here, and the notes that were left out on their own. Stays open for several. */
+function Listed({ anchor }: { anchor: Anchor }) {
+	const { notes, notebooks } = useLibrary();
+	const [alone] = useState(() => new Set(notes.filter((note) => note.noTodos).map((note) => note.id)));
+	const groups: MenuItem[][] = [
+		notebooks.map((each) => ({
+			label: each.name,
+			emoji: emojiOf(each),
+			checked: !each.noTodos,
+			opens: true,
+			run: () => updateNotebook(each.id, { noTodos: each.noTodos ? undefined : true }),
+		})),
+	];
+	const left = notes.filter((note) => alone.has(note.id));
+	if (left.length)
+		groups.push(
+			left.map((note) => ({
+				label: note.title,
+				icon: "file",
+				checked: !note.noTodos,
+				opens: true,
+				run: () => leaveTodosOut(note.id, !note.noTodos),
+			})),
+		);
+	return (
+		<Menu
+			anchor={anchor}
+			label="列出哪些待办"
+			groups={groups}
+			foot={<span>不打勾的，待办不列在这里，也不算进首页的数字。只想去掉一篇，在那篇的“⋯”里选。</span>}
+		/>
+	);
+}
+
 /** By day where days matter, by note where it is all there is. */
 function grouped(items: Item[], view: TaskView, today: string): Group[] {
 	const groups: Group[] = [];
@@ -238,7 +289,7 @@ function Row(props: {
 	onOpen(): void;
 }) {
 	const { item, now, today } = props;
-	const { text, checked, due, important, steps } = now;
+	const { text, checked, due, time, important, steps } = now;
 	const day = due && dueGroup(due, today);
 	return (
 		<div className="ui-row todo-row" data-done={checked || undefined}>
@@ -262,6 +313,7 @@ function Row(props: {
 						{due ? (
 							<time dateTime={due} data-when={checked ? undefined : day}>
 								{dayLabel(due, { locale: "zh-CN", names: DAYS, now: today })}
+								{time ? ` ${time}` : ""}
 							</time>
 						) : null}
 						{props.named ? <span className="todo-note">{item.note.title}</span> : null}

@@ -7,6 +7,7 @@ import { reopen } from "../data/guest";
 import { findNotebook, newId, useLibrary } from "../data/library";
 import { type Settings, useSettings } from "../data/settings";
 import type { Note, Notebook } from "../data/types";
+import { listedNotes } from "../editor/todo";
 import { platform } from "../platform";
 import { askDeleteNotebook, editNotebook } from "./overlays";
 import { Searchable } from "./Searchable";
@@ -42,20 +43,22 @@ export function startRoute(notes: Note[], settings: Settings): Route {
 
 export function Home() {
 	const { notebooks, notes, deleted } = useLibrary();
-	const { defaultNotebook, syncServer } = useSettings();
+	const { defaultNotebook, syncServer, todoNote } = useSettings();
 	const columns = useColumns();
 	const { list } = useBeside();
 	const { byHand, askAndTell } = useSyncing();
 	const counts = new Map<string, number>();
 	for (const { notebookId } of notes) counts.set(notebookId, (counts.get(notebookId) ?? 0) + 1);
 	let toDo = 0;
-	for (const { tasks } of notes) for (const task of tasks ?? []) if (!task.checked && isInView(task, "all")) toDo++;
+	for (const { tasks } of listedNotes(notes, notebooks, todoNote))
+		for (const task of tasks ?? []) if (!task.checked && isInView(task, "all")) toDo++;
 	const write = () => push(newNote(notebooks, defaultNotebook));
 	const shown = list?.screen === "notes" ? (findNotebook(list.notebookId)?.id ?? null) : undefined;
 	const isShown = (notebookId: string | null) => shown === notebookId || undefined;
 	const page = (
 			<Screen
 				title="鱼忘"
+				bare
 				actions={
 					<>
 						{byHand ? <IconButton icon="sync" label="立即同步" onClick={() => void askAndTell()} /> : null}

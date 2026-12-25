@@ -2,6 +2,7 @@ import { App } from "@capacitor/app";
 import { Capacitor, registerPlugin, SystemBars, SystemBarsStyle } from "@capacitor/core";
 import { isTauri } from "@tauri-apps/api/core";
 import { desktop } from "./desktop";
+import { notifier } from "./reminders";
 import type { Platform } from "./types";
 import { web } from "./web";
 
@@ -57,6 +58,8 @@ const ios: Platform = {
 		const style = { auto: SystemBarsStyle.Default, light: SystemBarsStyle.Light, dark: SystemBarsStyle.Dark }[theme];
 		SystemBars.setStyle({ style }).catch(() => {});
 	},
+	// It keeps 64; the others are for what is to come again in an hour.
+	notifier: notifier(56),
 	onWidget(open) {
 		// The one that started the app is kept until somebody listens.
 		void App.addListener("appUrlOpen", ({ url }) => {
@@ -81,6 +84,7 @@ const android: Platform = {
 		await NightMode.set({ theme });
 		await SystemBars.setStyle({ style: SystemBarsStyle.Default });
 	},
+	notifier: notifier(200),
 	onBackButton(goBack) {
 		void App.addListener("backButton", () => {
 			if (!goBack()) void App.minimizeApp();

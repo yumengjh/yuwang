@@ -11,6 +11,7 @@ import {
 	hideDone,
 	isReadOnly,
 	keepCopy,
+	leaveTodosOut,
 	pinNotes,
 	readDocument,
 	saveNote,
@@ -18,12 +19,14 @@ import {
 	useLibrary,
 	writtenElsewhere,
 } from "../data/library";
+import { useReminders, whenWords } from "../data/reminders";
 import { changeSettings, useSettings } from "../data/settings";
 import type { NoteDocument } from "../data/types";
 import { emptyDocument, summarize, toPlainText } from "../editor/document";
 import { type EditorHandle, NoteEditor } from "../editor/NoteEditor";
 import { isShared, useSharedHere, useShares, withShare } from "../editor/share";
 import { type OpenDocument, type OpenNote, openNotes, useRunningSync } from "../editor/sync";
+import { inboxOf } from "../editor/todo";
 import { MOUSE, VIEWS, type View } from "../editor/options";
 import { platform } from "../platform";
 import { copy } from "../platform/copy";
@@ -33,6 +36,7 @@ import { restore } from "./Deleted";
 import { createOutline, hasOutline, OutlineIsland, showOutline, useHasOutline, useOutlineRoom } from "./Outline";
 import { ask, askErase, askMoveNotes } from "./overlays";
 import { askElsewhere, COMPUTER } from "./Sharing";
+import { editReminder, reminderOf } from "./Reminders";
 import { showShortcuts } from "./Shortcuts";
 import { useToolsRoom } from "./toolsRoom";
 
@@ -75,10 +79,12 @@ interface Props {
 
 export function NoteScreen({ noteId, notebookId, fresh, at }: Props) {
 	const { notebooks, notes, deleted } = useLibrary();
-	const { readOnly: byDefault, listsHidden, outlineHidden, focusMode, counter, syncServer } = useSettings();
+	const { readOnly: byDefault, listsHidden, outlineHidden, focusMode, counter, syncServer, todoNote } = useSettings();
+	const reminder = reminderOf(useReminders(), noteId);
 	const { leave, onBack } = usePage();
 	const page = useToolsRoom();
 	const note = notes.find((each) => each.id === noteId) ?? deleted.find((each) => each.id === noteId);
+	const home = notebooks.find((each) => each.id === note?.notebookId);
 	const [document, setDocument] = useState<NoteDocument | "failed" | null>(() => (fresh && !note ? emptyDocument() : null));
 	const removed = useRef(false);
 	// In "recently deleted": to read, until it is restored. Not when it is
@@ -317,6 +323,16 @@ export function NoteScreen({ noteId, notebookId, fresh, at }: Props) {
 							? [{ label: "目录", icon: "outline" as const, opens: true, run: () => showOutline(anchor, outline, goTo) }]
 							: []),
 						{ label: "全选", icon: "selectAll", disabled: readOnly || (other && view !== "split"), run: () => editor.current?.selectAll() },
+						...(platform.notifier
+							? [
+									{
+										label: reminder ? `提醒：${whenWords(reminder)} ${reminder.time}` : "提醒我…",
+										icon: "bell" as const,
+										opens: true,
+										run: () => editReminder(anchor, { old: reminder, noteId }),
+									},
+								]
+							: []),
 						{
 							label: "移到其他本子…",
 							icon: "move",
@@ -343,6 +359,19 @@ export function NoteScreen({ noteId, notebookId, fresh, at }: Props) {
 										checked: Boolean(note.hideDone),
 										run: () => hideDone(noteId, !note.hideDone),
 									},
+									// New ones go into this note: those are always listed.
+									...(inboxOf(notes, todoNote)?.id === noteId
+										? []
+										: [
+												{
+													label: "不列入待办",
+													icon: "select" as const,
+													checked: Boolean(note.noTodos || home?.noTodos),
+													// By its notebook: that is where it can be changed.
+													disabled: home?.noTodos,
+													run: () => leaveTodosOut(noteId, !note.noTodos),
+												},
+											]),
 								]
 							: []),
 						{ label: "版本历史", icon: "history", run: () => editor.current?.history() },
@@ -391,7 +420,7 @@ export function NoteScreen({ noteId, notebookId, fresh, at }: Props) {
 				foot={
 					<>
 						{counted ? <StatsLines stats={counted} /> : null}
-						<span>{notebooks.find((each) => each.id === note.notebookId)?.name}</span>
+						<span>{home?.name}</span>
 						<span>修改于 {longDate(note.updatedAt)}</span>
 						<span>创建于 {longDate(note.createdAt)}</span>
 					</>

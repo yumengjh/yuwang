@@ -12,6 +12,8 @@ import { Deleted } from "./screens/Deleted";
 import { Home, newNote, startRoute } from "./screens/Home";
 import { NoteScreen } from "./screens/Note";
 import { Notes } from "./screens/Notes";
+import { Reminders } from "./screens/Reminders";
+import { startReminding } from "./screens/reminding";
 import { SettingsScreen } from "./screens/SettingsScreen";
 import { Stickers } from "./screens/Stickers";
 import { Sync } from "./screens/Sync";
@@ -25,6 +27,8 @@ function render(route: Route) {
 			return <Notes notebookId={route.notebookId} />;
 		case "todos":
 			return <Todos />;
+		case "reminders":
+			return <Reminders />;
 		case "deleted":
 			return <Deleted />;
 		case "note":
@@ -75,11 +79,12 @@ export function App() {
 		setBegun(true);
 	}, [ready]);
 	useEffect(() => {
-		if (ready)
-			platform.onWidget?.((what) => {
-				if (what === "todo") addTodo();
-				else start(newNote(getLibrary().notebooks, settings.get().defaultNotebook));
-			});
+		if (!ready) return;
+		platform.onWidget?.((what) => {
+			if (what === "todo") addTodo();
+			else start(newNote(getLibrary().notebooks, settings.get().defaultNotebook));
+		});
+		startReminding();
 	}, [ready]);
 
 	if (status === "loading" || (ready && !begun)) return null;

@@ -21,6 +21,7 @@ interface Library {
 const library = createStore<Library>({ status: "loading", notebooks: [], notes: [], deleted: [] });
 export const useLibrary = library.use;
 export const getLibrary = library.get;
+export const onLibrary = library.subscribe;
 export const newId = () => crypto.getRandomValues(new Uint32Array(3)).reduce((id, n) => id + n.toString(36), "");
 
 const change = (part: Partial<Library>) => library.set({ ...library.get(), ...part });
@@ -123,7 +124,12 @@ export async function loadLibrary() {
 			...sorted(notes.filter((note) => !old.includes(note.id))),
 		});
 		if (old.length) void erase(old).catch(console.error);
-		void completeNotes(notes.filter((note) => isIncomplete(note) && !old.includes(note.id)));
+		const timed = localStorage.getItem(TIMED);
+		void completeNotes(
+			notes.filter(
+				(note) => (isIncomplete(note) || (!timed && note.has?.includes("todo"))) && !old.includes(note.id),
+			),
+		).then(() => localStorage.setItem(TIMED, "1"));
 	} catch (error) {
 		console.error(error);
 		change({ status: "failed" });
@@ -133,11 +139,19 @@ export async function loadLibrary() {
 /** From before the search, or before the page of all to-dos. */
 const isIncomplete = (note: Note) => note.text === undefined || Boolean(note.has?.includes("todo") && !note.tasks);
 
+/**
+ * Set once all to-dos were read for their times: they may have come from another
+ * device while this one had an older version, which did not know of them.
+ */
+const TIMED = "yuwanglu:timed";
+
 /** Such notes get their text, to-dos and picture, a few at a time. */
 async function completeNotes(notes: Note[]) {
 	for (let i = 0; i < notes.length; i += 20) {
 		const found = new Map<string, Partial<Note>>();
+		const before = new Map<string, Note | undefined>();
 		for (const { id } of notes.slice(i, i + 20)) {
+			before.set(id, findAny(id));
 			try {
 				const document = await repository.readDocument(id);
 				const summary = document && summarize(document);
@@ -159,10 +173,7 @@ async function completeNotes(notes: Note[]) {
 		}
 		// One that was written in the meantime has them already.
 		await changeNotes(
-			[...found.keys()].filter((id) => {
-				const note = findAny(id);
-				return note && isIncomplete(note);
-			}),
+			[...found.keys()].filter((id) => before.get(id) && findAny(id)?.updatedAt === before.get(id)?.updatedAt),
 			(note) => found.get(note.id) ?? {},
 		);
 	}
@@ -210,7 +221,7 @@ export function addNotebook(name: string, emoji: string) {
 	return notebook;
 }
 
-export function updateNotebook(id: string, part: Pick<Notebook, "name" | "emoji">) {
+export function updateNotebook(id: string, part: Partial<Pick<Notebook, "name" | "emoji" | "noTodos">>) {
 	const old = library.get().notebooks.find((each) => each.id === id);
 	if (!old) return;
 	const next = { ...old, ...part };
@@ -290,7 +301,7 @@ export function saveNote(
 /** What devices tell each other about a note. All the rest is made from its text. */
 export type SyncedNote = Pick<
 	Note,
-	"notebookId" | "createdAt" | "updatedAt" | "pinned" | "readOnly" | "hideDone" | "inbox" | "conflictOf" | "deletedAt"
+	"notebookId" | "createdAt" | "updatedAt" | "pinned" | "readOnly" | "hideDone" | "noTodos" | "inbox" | "conflictOf" | "deletedAt"
 >;
 
 /** Add or replace a note; its text only if that changed too. */
@@ -394,6 +405,9 @@ export const setReadOnly = (id: string, readOnly: boolean) =>
 
 /** Put the finished to-dos of a note away, or show them. */
 export const hideDone = (id: string, hide: boolean) => void changeNotes([id], () => ({ hideDone: hide || undefined }));
+
+/** Leave its to-dos out of the page of all to-dos. */
+export const leaveTodosOut = (id: string, out: boolean) => void changeNotes([id], () => ({ noTodos: out || undefined }));
 
 /** A conflict copy is a note like any other from now on. */
 export const keepCopy = (id: string) => void changeNotes([id], () => ({ conflictOf: undefined }));

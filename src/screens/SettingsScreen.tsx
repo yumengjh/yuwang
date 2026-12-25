@@ -4,6 +4,7 @@ import { useColumns } from "../app/columnCount";
 import { push, type Route, showOverlay, usePage } from "../app/router";
 import { emojiOf } from "../data/emoji";
 import { findNotebook, useLibrary } from "../data/library";
+import { useReminders } from "../data/reminders";
 import { changeSettings, type Settings, useSettings } from "../data/settings";
 import { loadStickers, useStickers } from "../data/stickers";
 import type { Notebook } from "../data/types";
@@ -13,6 +14,7 @@ import { MOD } from "../platform/keys";
 import { startingNotebook, startNoteOf, startRoute } from "./Home";
 import { SortSegments } from "./Notes";
 import { pickNotebook } from "./overlays";
+import { activeReminders } from "./Reminders";
 import { showShortcuts } from "./Shortcuts";
 import { SyncRow } from "./Sync";
 
@@ -92,6 +94,7 @@ export function SettingsScreen() {
 		settings;
 	const stickers = useStickers()?.reduce((n, pack) => n + pack.stickers.length, 0);
 	useEffect(() => void loadStickers().catch(console.error), []);
+	const rings = activeReminders(useReminders());
 	const home = startingNotebook(notebooks, defaultNotebook);
 	const first = startRoute(notes, settings);
 	return (
@@ -238,6 +241,19 @@ export function SettingsScreen() {
 				<Switch label="默认只读" of="readOnly" />
 			</div>
 			<p className="ui-hint">打开后，笔记先只能看，点右上角的笔再修改。某一篇想不一样，在它的“更多”里改“只读”。</p>
+			{platform.notifier ? (
+				<>
+					<h2 className="ui-heading">提醒</h2>
+					<div className="ui-card">
+						<button type="button" className="ui-row" onClick={() => push({ screen: "reminders" })}>
+							<span className="ui-row-label">提醒和通知</span>
+							<span className="ui-row-value">{rings || ""}</span>
+							<Icon name="next" size={16} />
+						</button>
+					</div>
+					<p className="ui-hint">每天、每周或只一次，到时间由系统通知。只在这台设备上，不同步。</p>
+				</>
+			) : null}
 			<h2 className="ui-heading">贴纸</h2>
 			<div className="ui-card">
 				<button type="button" className="ui-row" onClick={() => push({ screen: "stickers" })}>

@@ -51,7 +51,7 @@ const host: LibraryHost = {
 		return [
 			...notebooks.map(({ id, ...props }) => ({ id, type: "notebook", props: filled(props) })),
 			...[...notes, ...deleted].map(
-				({ id, notebookId, createdAt, updatedAt, pinned, readOnly, hideDone, inbox, conflictOf, deletedAt }) => ({
+				({ id, notebookId, createdAt, updatedAt, pinned, readOnly, hideDone, noTodos, inbox, conflictOf, deletedAt }) => ({
 					id,
 					type: "note",
 					props: filled({
@@ -61,6 +61,7 @@ const host: LibraryHost = {
 						pinned,
 						readOnly,
 						hideDone,
+						noTodos,
 						inbox,
 						conflictOf,
 						deletedAt,

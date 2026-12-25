@@ -2,7 +2,7 @@ import { type Anchor, from, IconButton, Menu, type MenuItem, Screen, Segments, T
 import { useColumns } from "../app/columnCount";
 import { push, showOverlay, useBeside, usePage } from "../app/router";
 import { groupNotes, shortDate } from "../data/dates";
-import { deleteNotes, findNotebook, newId, useLibrary } from "../data/library";
+import { deleteNotes, findNotebook, newId, updateNotebook, useLibrary } from "../data/library";
 import { changeSettings, type Settings, useSettings } from "../data/settings";
 import { ChoosingBar, useChoosing } from "./choosing";
 import { startingNotebook } from "./Home";
@@ -67,7 +67,15 @@ export function Notes({ notebookId }: { notebookId: string | null }) {
 		if (byHand) groups.push([{ label: "立即同步", icon: "sync", run: () => void askAndTell() }]);
 		if (notebook)
 			groups.push(
-				[{ label: "编辑本子…", icon: "edit", opens: true, run: () => editNotebook(anchor, notebooks, notebook) }],
+				[
+					{
+						label: "不列入待办",
+						icon: "select",
+						checked: Boolean(notebook.noTodos),
+						run: () => updateNotebook(notebook.id, { noTodos: notebook.noTodos ? undefined : true }),
+					},
+					{ label: "编辑本子…", icon: "edit", opens: true, run: () => editNotebook(anchor, notebooks, notebook) },
+				],
 				[
 					{
 						label: "删除本子…",

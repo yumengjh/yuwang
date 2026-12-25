@@ -9,6 +9,8 @@ export type Route =
 	| { screen: "notes"; notebookId: string | null }
 	/** The to-dos of all notes. */
 	| { screen: "todos" }
+	/** What rings at a time. */
+	| { screen: "reminders" }
 	/** Recently deleted. */
 	| { screen: "deleted" }
 	/** `fresh`: just started, the keyboard should come up. `at`: the block to show first. */
@@ -32,6 +34,7 @@ export const DEPTH: Record<Route["screen"], number> = {
 	note: 2,
 	settings: 2,
 	stickers: 3,
+	reminders: 3,
 	chooseNote: 3,
 	sync: 3,
 };

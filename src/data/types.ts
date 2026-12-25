@@ -7,6 +7,8 @@ export interface Notebook {
 	emoji?: string;
 	color?: string;
 	createdAt: number;
+	/** The to-dos in it are not on their page. */
+	noTodos?: boolean;
 }
 
 /** What a note can be searched for besides its text. */
@@ -28,6 +30,8 @@ export interface Note {
 	tasks?: Task[];
 	/** Finished to-dos are put away while it is open. */
 	hideDone?: boolean;
+	/** Its to-dos are not on the page of all to-dos. */
+	noTodos?: boolean;
 	/** To-dos written down on their page go here. There is one, unless two devices each began one. */
 	inbox?: boolean;
 	/** A small picture for lists, and what it was made from. */

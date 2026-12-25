@@ -1,15 +1,18 @@
 import type { Block, FolioAPI } from "@yumg/yueditor/react";
 import { todoPlugin } from "@yumg/yuetodo";
 import { endOf, isTodo } from "@yumg/yuetodo/tasks";
+// In this order, whichever page is read first: the editor's resets margins.
+import "@yumg/yueditor/style.css";
 import "@yumg/yuetodo/style.css";
+import { askToNotify } from "../app/notices";
 import { findAny, getLibrary, newId, readDocument, saveNote, writtenElsewhere } from "../data/library";
 import { settings } from "../data/settings";
-import type { Note, NoteDocument } from "../data/types";
+import type { Note, Notebook, NoteDocument } from "../data/types";
 import { emptyDocument, summarize } from "./document";
 import { openNotes } from "./syncNotes";
 
 /** Dates, importance, steps and finished to-dos: in every note's editor the same one. */
-export const todos = todoPlugin();
+export const todos = todoPlugin({ onRemind: () => void askToNotify() });
 
 /** What the page of all to-dos can change. Undefined takes it away. */
 export type TaskChange = {
@@ -86,6 +89,16 @@ export const inboxOf = (notes: Note[], chosen: string | null) =>
 	notes.find((note) => note.id === chosen) ??
 	oldest(notes.filter((note) => note.inbox)) ??
 	oldest(notes.filter((note) => note.title === TITLE && !note.conflictOf));
+
+/**
+ * The notes whose to-dos are listed and counted: neither they nor their notebook
+ * were left out. The one that new ones go into always is, or they would vanish.
+ */
+export function listedNotes(notes: Note[], notebooks: Notebook[], chosen: string | null) {
+	const inbox = inboxOf(notes, chosen);
+	const out = new Set(notebooks.filter((each) => each.noTodos).map((each) => each.id));
+	return notes.filter((note) => note === inbox || !(note.noTodos || out.has(note.notebookId)));
+}
 
 /** The block a new to-do comes after: the last one of the to-dos there, with what is beneath it. */
 function lastTodo(blocks: Block[]): string | null {

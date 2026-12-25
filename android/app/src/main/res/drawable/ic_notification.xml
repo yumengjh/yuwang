@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- public/fish.svg in one color, its eye cut out: Android takes only the shape. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="720"
+    android:viewportHeight="720">
+    <group
+        android:translateX="-158"
+        android:translateY="-152">
+        <path
+            android:fillColor="#FFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M354,512a232,232 0,1 1,464 0a232,232 0,1 1,-464 0zM626,456a50,50 0,1 0,100 0a50,50 0,1 0,-100 0z" />
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M254,384V640L420,512Z"
+            android:strokeColor="#FFFFFF"
+            android:strokeWidth="72"
+            android:strokeLineJoin="round" />
+    </group>
+</vector>

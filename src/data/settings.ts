@@ -4,6 +4,8 @@ import { createStore } from "./store";
 
 export interface Settings {
 	theme: "auto" | "light" | "dark";
+	/** Notifications say what the to-do is, also on the lock screen. */
+	noticeText: boolean;
 	/** Off: what floats is solid, for clearer reading and older phones. */
 	glass: boolean;
 	/** Pulling the toolbar down puts the keyboard away. */
@@ -64,6 +66,7 @@ export interface Settings {
 const KEY = "yuwanglu:settings";
 const defaults: Settings = {
 	theme: "auto",
+	noticeText: false,
 	glass: true,
 	pullDown: true,
 	toolbar: "top",

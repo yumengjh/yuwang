@@ -1,5 +1,5 @@
 import { type Block, listOrdinals, plainTextOf } from "@yumg/yueditor/react";
-import { collectTasks, dueOf, fromDay, isImportant } from "@yumg/yuetodo/tasks";
+import { collectTasks, dueOf, fromDay, isImportant, timeOf } from "@yumg/yuetodo/tasks";
 import { plainDate } from "../data/dates";
 import type { Summary } from "../data/library";
 import { NOTE_PARTS, type NoteDocument, type NotePart } from "../data/types";
@@ -62,7 +62,7 @@ export function summarize(document: NoteDocument): Summary | null {
 /** Behind the text of a to-do: "（12月30日，重要）". */
 function factsOf(block: Block) {
 	const due = fromDay(dueOf(block));
-	const facts = [due && plainDate(+due), isImportant(block) && "重要"].filter(Boolean);
+	const facts = [due && [plainDate(+due), timeOf(block)].filter(Boolean).join(" "), isImportant(block) && "重要"].filter(Boolean);
 	return facts.length ? `（${facts.join("，")}）` : "";
 }
 
