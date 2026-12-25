@@ -41,6 +41,8 @@ export interface EditorHandle {
 	history(): void;
 	/** The same for what was accepted and rejected in it. */
 	records(): void;
+	/** Changes wait to be decided on, shown or not. */
+	reviewing(): boolean;
 	/** Save now what was just written; false when it could not be kept. */
 	flush(): Promise<boolean>;
 	/** For what changes the note from outside of its page: src/editor/todo.ts. */
@@ -165,6 +167,7 @@ export function NoteEditor(props: {
 			goTo: (id) => editor.current?.scrollToBlock(id, "start"),
 			history: () => editor.current?.openHistory(),
 			records: () => void editor.current?.review.openRecords(),
+			reviewing: () => Boolean(editor.current?.review.getState()?.count),
 			flush,
 			api: () => editor.current,
 		}),

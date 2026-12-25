@@ -938,3 +938,25 @@ mark {
 		transition-duration: 0.01ms !important;
 	}
 }
+
+/* What the three ways to see changes are. */
+.review-help {
+	display: grid;
+	gap: 14px;
+	margin: 8px 0 0;
+}
+.review-help dt {
+	font-weight: var(--ui-strong);
+}
+.review-help dd {
+	margin: 2px 0 0;
+	color: var(--ui-soft);
+	line-height: 1.5;
+}
+.review-help-note {
+	margin: 16px 0 0;
+	padding-top: 14px;
+	border-top: 1px solid var(--ui-line);
+	font-size: 14px;
+	line-height: 1.5;
+}

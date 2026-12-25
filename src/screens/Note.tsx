@@ -38,6 +38,7 @@ import { createOutline, hasOutline, OutlineIsland, showOutline, useHasOutline, u
 import { ask, askErase, askMoveNotes } from "./overlays";
 import { askElsewhere, COMPUTER } from "./Sharing";
 import { editReminder, reminderOf } from "./Reminders";
+import { showReviewHelp } from "./ReviewHelp";
 import { showShortcuts } from "./Shortcuts";
 import { useToolsRoom } from "./toolsRoom";
 
@@ -384,6 +385,8 @@ export function NoteScreen({ noteId, notebookId, fresh, at }: Props) {
 						...(hasRecords(noteId)
 							? [{ label: "修改记录", icon: "list" as const, run: () => editor.current?.records() }]
 							: []),
+						// Only while the switch for them is there.
+						...(editor.current?.reviewing() ? [{ label: "编辑、对照、改后是什么", icon: "read" as const, opens: true, run: showReviewHelp }] : []),
 					],
 					[
 						...(syncServer ? [elsewhereItem] : []),
