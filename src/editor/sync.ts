@@ -15,6 +15,7 @@ import { changeSettings, type Settings, settings } from "../data/settings";
 import { joinPacks, loadStickers, tidyStickers } from "../data/stickers";
 import { createStore } from "../data/store";
 import { alone } from "./alone";
+import { followNews } from "./news";
 import { serverOf } from "./pairing";
 import { randomLetters } from "./secret";
 import { endShares, startShares } from "./share";
@@ -156,6 +157,7 @@ async function begin({ syncServer, syncKey, syncStickers, syncConflicts }: Setti
 	let records: LibrarySync | null = null;
 	let requests: LibrarySync | null = null;
 	let stopped = false;
+	const listening = new AbortController();
 	/** The notes first; those of a device that is new may take a while. */
 	const others = (async () => {
 		await joined.catch(() => notes.sync()).catch(() => {});
@@ -193,8 +195,8 @@ async function begin({ syncServer, syncKey, syncStickers, syncConflicts }: Setti
 		if (stopped) return;
 		requests = createRequestSync({
 			...shared,
-			// An AI tool may be waiting for the answer.
-			pullInterval: 10_000,
+			// What AI tools ask for is told at once; this is for what another device decided.
+			pullInterval: 60_000,
 			onStatus(state, error) {
 				if (state === "synced") void tidyRequests().catch(console.error);
 				report("requests", state as PartState, error);
@@ -202,6 +204,11 @@ async function begin({ syncServer, syncKey, syncStickers, syncConflicts }: Setti
 		});
 		also.push(requests.sync());
 		await Promise.allSettled(also);
+		if (stopped) return;
+		void followNews(listening.signal, () => {
+			void requests?.sync().catch(() => {});
+			void notes.sync().catch(() => {});
+		});
 	})().catch(console.error);
 
 	onWritten(() => {
@@ -220,6 +227,7 @@ async function begin({ syncServer, syncKey, syncStickers, syncConflicts }: Setti
 		},
 		stop() {
 			stopped = true;
+			listening.abort();
 			onWritten(() => {});
 			linked.set(null);
 			notes.destroy();

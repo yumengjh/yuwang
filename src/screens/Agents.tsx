@@ -299,8 +299,6 @@ function LetIn({ code, asking }: { code: string; asking: Asking }) {
 		void task.run(async () => {
 			await letIn(code, name, notebooks, preset, daysOf(lasts), password);
 			closeOverlay(() => toast("好了，回到刚才的网页"));
-			// It is there once the platform has fetched what it needs.
-			for (const wait of [2500, 4000]) setTimeout(() => void loadAgents(), wait);
 		});
 	};
 	const refuse = () =>

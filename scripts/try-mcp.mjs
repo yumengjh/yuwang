@@ -327,6 +327,23 @@ async function walk(address, headers) {
 	assert.equal(await status(again.access_token), 401);
 	assert.equal((await renew(again.refresh_token)).error, "invalid_grant");
 
+	// A device that waits hears of a request at once, and of nothing else.
+	{
+		const before = await agents("/news");
+		const asks = await make("先问的", { preset: "ask" });
+		const waiting = agents(`/news?seen=${before.seen}`).then((said) => ({ ...said, at: performance.now() }));
+		const quiet = await Promise.race([waiting, new Promise((done) => setTimeout(done, 700, "quiet"))]);
+		assert.equal(quiet, "quiet", "told of nothing");
+		const asked = await ask(asks, "append_to_note", { id: "n1", why: "试一下", markdown: "帽子" });
+		assert.equal(asked.status, "pending", asked.error);
+		const answered = performance.now();
+		const told = await waiting;
+		assert(told.seen > before.seen && told.at - answered < 500, `told ${Math.round(told.at - answered)} ms later`);
+		console.log(`Told ${Math.round(told.at - answered)} ms after the answer.`);
+		await ask(asks, "withdraw_request", { request: asked.request });
+		await agents(`/${asks.id}/remove`, {});
+	}
+
 	const { calls } = await agents(`/${all.id}/calls`);
 	assert(calls.some((call) => call.tool === "read_note" && call.notes[0] === "n1"));
 	assert(!JSON.stringify(calls).includes("防晒"));

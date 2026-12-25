@@ -4,6 +4,7 @@ use std::io::{BufRead, BufReader, Read, Write};
 use std::net::TcpStream;
 use std::path::PathBuf;
 use std::process::{Child, Command, Output, Stdio};
+use std::time::{Duration, Instant};
 
 const PROGRAM: &str = env!("CARGO_BIN_EXE_yuwang-server");
 
@@ -588,6 +589,35 @@ fn ai_tools_belong_to_a_user() {
     assert!(server.command(&["agent", "remove", "Two"]).status.success());
     assert!(!server.command(&["agent", "remove", "Two"]).status.success());
     assert_eq!(server.tool(AGENT, "get_status").0, 401);
+}
+
+#[test]
+fn news_is_for_a_user_with_agents() {
+    let first = Server::start("news");
+    let key = first.key("ann");
+    let get =
+        |server: &Server, more: &str, key: Option<&str>| server.agents("GET", &format!("/news{more}"), key, "");
+    assert_eq!(get(&first, "", Some(&key)).0, 404);
+    let (server, _) = Server::again(first.data.clone(), MCP);
+    assert_eq!(get(&server, "", None).0, 401);
+    assert_eq!(get(&server, "", Some(AGENT)).0, 401);
+
+    // Nobody to wait for: at once, also with the number that is known.
+    let number = |said: &str| said.split([':', ',']).nth(1).unwrap().to_string();
+    let (status, said) = get(&server, "", Some(&key));
+    assert!(status == 200 && said.contains(r#""agents":0"#), "{said}");
+    let known = format!("?seen={}", number(&said));
+    let start = Instant::now();
+    assert_eq!(get(&server, &known, Some(&key)), (200, said));
+    assert!(start.elapsed() < Duration::from_secs(5));
+
+    // With one, the first question is answered at once, and so is one from before a restart.
+    server.agents("POST", "", Some(&key), &new_agent("A", AGENT, r#"{"preset":"read"}"#));
+    for more in ["", "?seen=1"] {
+        let (status, said) = get(&server, more, Some(&key));
+        assert!(status == 200 && said.contains(r#""agents":1"#), "{said}");
+    }
+    assert!(start.elapsed() < Duration::from_secs(5));
 }
 
 #[test]

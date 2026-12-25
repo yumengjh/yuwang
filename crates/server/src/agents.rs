@@ -30,6 +30,7 @@ use yueditor_server::{Error, ErrorCode, Result};
 
 use crate::keys::random;
 use crate::logins;
+use crate::news;
 use crate::server::{bearer, Core, Who};
 
 /// `wrapped`: the keys of the notes, which only the key of the agent opens.
@@ -311,12 +312,14 @@ impl Host for Notes {
 }
 
 /// What agents write goes the way of what devices send.
-struct Synced(Arc<Core>);
+struct Synced(Arc<Core>, news::Shared);
 
 impl Keep for Synced {
     fn push(&self, place: &str, doc: &str, body: &str) -> Result<String> {
-        let user = Who::User(place.trim_end_matches('/').into());
-        self.0.push(&user, &format!("{place}{doc}"), body)
+        let user = place.trim_end_matches('/');
+        let answer = self.0.push(&Who::User(user.into()), &format!("{place}{doc}"), body)?;
+        self.1.tell(user);
+        Ok(answer)
     }
 
     fn put(&self, place: &str, name: &str, bytes: &[u8]) -> Result<()> {
@@ -333,8 +336,9 @@ pub fn endpoint(
     data: &str,
     proxies: usize,
     oauth: Option<&OAuth>,
+    news: news::Shared,
 ) -> std::result::Result<(Router, Sessions<Reader>), Box<dyn StdError>> {
-    let keep = Arc::new(Synced(core.clone()));
+    let keep = Arc::new(Synced(core.clone(), news));
     let core = core.clone();
     let source = Source {
         // A connection of its own: a long search does not keep the sync waiting.
@@ -418,6 +422,7 @@ pub struct Desk {
     pub agents: Arc<Agents>,
     pub sessions: Sessions<Reader>,
     pub oauth: Option<OAuth>,
+    pub news: news::Shared,
 }
 
 impl Desk {
@@ -556,6 +561,7 @@ pub fn router(desk: Desk) -> Router {
     };
     Router::new()
         .route("/", get(top).post(top))
+        .route("/news", get(news::news))
         .route("/{id}", post(one))
         .route("/{id}/{what}", get(more).post(more))
         .layer(DefaultBodyLimit::max(MAX_BODY))

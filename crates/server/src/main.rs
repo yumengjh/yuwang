@@ -4,6 +4,7 @@
 mod agents;
 mod keys;
 mod logins;
+mod news;
 mod server;
 mod shares;
 

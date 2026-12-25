@@ -22,6 +22,7 @@ use yueditor_server::{Action, ErrorCode, Host, Policy, Result, ServerCore};
 use crate::agents::{self, Agents, Desk};
 use crate::keys::Keys;
 use crate::logins;
+use crate::news;
 use crate::shares::{self, Member, Role, Shares};
 
 const DAY: Duration = Duration::from_secs(24 * 60 * 60);
@@ -178,7 +179,7 @@ fn stores(files: PathBuf, s3: Option<S3Options>) -> Result<(Blobs, String)> {
     Ok((if files.is_dir() { blobs.and_from(DiskStore::open(files)?) } else { blobs }, place))
 }
 
-async fn told_to_stop() {
+pub async fn told_to_stop() {
     let Ok(mut terminate) = signal(SignalKind::terminate()) else { return std::future::pending().await };
     tokio::select! {
         _ = terminate.recv() => {}
@@ -210,13 +211,15 @@ async fn serve(settings: Settings) -> std::result::Result<(), Box<dyn Error>> {
             logins::open(logins::Settings { public, proxies, register }, all.clone(), opened.clone())
         });
         let oauth = sign_in.transpose()?;
-        let (endpoint, sessions) = agents::endpoint(&core, all.clone(), &data, proxies, oauth.as_ref())?;
+        let news = news::Shared::default();
+        let (endpoint, sessions) =
+            agents::endpoint(&core, all.clone(), &data, proxies, oauth.as_ref(), news.clone())?;
         let _ = opened.set(sessions.clone());
         tools = tools.nest("/mcp", endpoint);
         if let Some(oauth) = &oauth {
             tools = tools.merge(oauth.router());
         }
-        let desk = Desk { core: core.clone(), agents: all.clone(), sessions, oauth };
+        let desk = Desk { core: core.clone(), agents: all.clone(), sessions, oauth, news };
         app = app.nest("/api/agents", agents::router(desk));
         agents = Some(all);
     }

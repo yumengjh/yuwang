@@ -1,6 +1,7 @@
 import { VaultError, wrapKeysForAgent } from "@yumg/yueditor/sync";
 import { settings } from "../data/settings";
 import { createStore } from "../data/store";
+import { lookForNews } from "./news";
 import { serverOf } from "./pairing";
 import { randomLetters } from "./secret";
 import { explain } from "./sync";
@@ -156,6 +157,7 @@ export async function addAgent(name: string, notebooks: string[] | null, preset:
 		}),
 	);
 	await loadAgents();
+	lookForNews();
 	return key;
 }
 
@@ -199,6 +201,12 @@ export async function letIn(
 	const { key: secret, wrapped } = await makeKey("yc_", password);
 	const may = mayOf(preset, notebooks, days);
 	await waits(ask(`/connect/${plainCode(code)}`, { name: name.trim(), secret, wrapped, may }));
+	// It is there once the platform has fetched what it needs.
+	for (const wait of [2500, 5000])
+		setTimeout(() => {
+			void loadAgents();
+			lookForNews();
+		}, wait);
 }
 
 export const turnAway = (code: string) => waits(ask(`/connect/${plainCode(code)}`, { refused: true }));
