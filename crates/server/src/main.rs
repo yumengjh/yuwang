@@ -1,6 +1,7 @@
 //! The server of 鱼忘. The app does without it: it is for those who want the
 //! same notes on several devices, and does nothing but keep them the same.
 
+mod agents;
 mod keys;
 mod server;
 mod shares;
@@ -9,6 +10,7 @@ use std::error::Error;
 use std::path::Path;
 use std::process::ExitCode;
 
+use agents::Agents;
 use keys::Keys;
 use server::Settings;
 use yueditor_server::blobs::S3Options;
@@ -18,11 +20,16 @@ yuwang-server                              serve
 yuwang-server key add <user>               make a key, and show it this once
 yuwang-server key list                     whose keys there are
 yuwang-server key remove <key, prefix or user>  remove one key, or all of a user
+yuwang-server agent list                   the AI tools that may read notes
+yuwang-server agent remove <name, prefix or id>
+yuwang-server agent log <name, prefix or id>    its last calls
 
 Environment: YUWANG_LISTEN (127.0.0.1:8787), YUWANG_DATA (yuwang.db),
 YUWANG_FILES (a directory; yuwang.files beside the data).
 Files in S3 instead: YUWANG_S3_ENDPOINT, _BUCKET, _REGION, _KEY, _SECRET,
-and if needed _PREFIX and _PATH_STYLE (true or false).";
+and if needed _PREFIX and _PATH_STYLE (true or false).
+YUWANG_MCP=1 lets AI tools connect at /mcp, with keys that the app makes;
+YUWANG_PROXIES (0): how many proxies stand in front of the server.";
 
 fn setting(name: &str, default: &str) -> String {
     std::env::var(name).ok().filter(|value| !value.is_empty()).unwrap_or_else(|| default.into())
@@ -50,6 +57,28 @@ fn s3() -> Result<Option<S3Options>, String> {
     Ok(Some(S3Options { endpoint, region, bucket, key, secret, prefix, path_style }))
 }
 
+/// `None` unless it is wanted; otherwise how many proxies there are.
+fn mcp() -> Result<Option<usize>, String> {
+    match setting("YUWANG_MCP", "0").as_str() {
+        "0" | "false" => return Ok(None),
+        "1" | "true" => {}
+        _ => return Err("YUWANG_MCP is 1 or 0".into()),
+    }
+    let proxies = setting("YUWANG_PROXIES", "0");
+    proxies.parse().map(Some).map_err(|_| "YUWANG_PROXIES is a number".into())
+}
+
+/// The agent that is meant: there must be exactly one.
+fn agent(agents: &Agents, which: &str) -> Result<agents::Entry, Box<dyn Error>> {
+    let fits = |it: &agents::Entry| [&it.id, &it.prefix, &it.name].into_iter().any(|name| name == which);
+    let mut found: Vec<_> = agents.list(None)?.into_iter().filter(fits).collect();
+    match (found.pop(), found.len()) {
+        (Some(one), 0) => Ok(one),
+        (None, _) => Err(format!("no agent {which}").into()),
+        _ => Err(format!("there are several {which}: say which by its id, see `agent list`").into()),
+    }
+}
+
 fn run() -> Result<(), Box<dyn Error>> {
     let data = setting("YUWANG_DATA", "yuwang.db");
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -59,7 +88,7 @@ fn run() -> Result<(), Box<dyn Error>> {
             let files =
                 std::env::var_os("YUWANG_FILES").filter(|value| !value.is_empty()).map_or(beside, Into::into);
             let listen = setting("YUWANG_LISTEN", "127.0.0.1:8787");
-            server::run(Settings { listen, data, files, s3: s3()? })?;
+            server::run(Settings { listen, data, files, s3: s3()?, mcp: mcp()? })?;
         }
         ["key", "add", user] => {
             let key = Keys::open(&data)?.add(user)?;
@@ -76,6 +105,26 @@ fn run() -> Result<(), Box<dyn Error>> {
             0 => return Err(format!("no key or user {which} in {data}").into()),
             removed => println!("Removed: {removed}"),
         },
+        ["agent", "list"] => {
+            Keys::open(&data)?;
+            for it in Agents::open(&data)?.list(None)? {
+                println!("{}  {:<16}  {}…  {}", it.id, it.user, it.prefix, it.name);
+            }
+        }
+        ["agent", "remove", which] => {
+            Keys::open(&data)?;
+            let agents = Agents::open(&data)?;
+            let one = agent(&agents, which)?;
+            agents.remove(&one.id)?;
+            println!("Removed: {}", one.name);
+        }
+        ["agent", "log", which] => {
+            Keys::open(&data)?;
+            let agents = Agents::open(&data)?;
+            for it in agents.calls(&agent(&agents, which)?.id)? {
+                println!("{}  {:<18}  {:<8}  {}", it.when, it.tool, it.outcome, it.notes);
+            }
+        }
         ["help" | "--help" | "-h"] => println!("{USAGE}"),
         _ => return Err(USAGE.into()),
     }

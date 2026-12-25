@@ -60,7 +60,7 @@ const RECORDS_JOINED = "records-joined";
 /** Only one tab syncs: they share the notes, and what is remembered. */
 const LOCK = "yuwanglu:sync";
 
-function explain(error: unknown): string {
+export function explain(error: unknown): string {
 	if (error instanceof VaultError)
 		return {
 			password: "密码不对",

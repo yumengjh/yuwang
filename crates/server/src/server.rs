@@ -1,7 +1,9 @@
 //! The editor's sync, mounted at `/api/sync`, for whoever has a key. At
-//! `/api/share`: a note for another computer, see `shares.rs`.
+//! `/api/share`: a note for another computer, see `shares.rs`. And if it is
+//! wanted, the notes for AI tools at `/mcp`, see `agents.rs`.
 
 use std::error::Error;
+use std::net::SocketAddr;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
@@ -17,6 +19,7 @@ use yueditor_server::http::{router, HttpHost};
 use yueditor_server::storage::SqliteStore;
 use yueditor_server::{Action, ErrorCode, Host, Policy, Result, ServerCore};
 
+use crate::agents::{self, Agents, Desk};
 use crate::keys::Keys;
 use crate::shares::{self, Member, Role, Shares};
 
@@ -30,6 +33,8 @@ pub struct Settings {
     /// Where files are, or were before there was `s3`.
     pub files: PathBuf,
     pub s3: Option<S3Options>,
+    /// For AI tools, behind so many proxies. `None`: there is no such thing.
+    pub mcp: Option<usize>,
 }
 
 /// Who may do what. Each user has documents of their own, `<user>/<docId>`,
@@ -132,16 +137,17 @@ async fn cors(request: Request, next: Next) -> Response {
 }
 
 /// Forget what is past its time, now and then once a day.
-async fn tidy(core: Arc<Core>) {
+async fn tidy(core: Arc<Core>, agents: Option<Arc<Agents>>) {
     let mut days = tokio::time::interval(DAY);
     loop {
         days.tick().await;
-        let core = core.clone();
+        let (core, agents) = (core.clone(), agents.clone());
         // A thread of its own: many files in S3 take a while, and neither the
         // requests nor the end of the server should wait for that.
         std::thread::spawn(move || {
             let notes = || core.storage().documents()?.iter().try_for_each(|doc_id| core.maintenance(doc_id));
-            for done in [shares::sweep(&core), notes(), core.clean_blobs().map(|_| ())] {
+            let calls = || agents.map_or(Ok(()), |agents| agents.tidy()).map_err(yueditor_server::Error::internal);
+            for done in [shares::sweep(&core), notes(), core.clean_blobs().map(|_| ()), calls()] {
                 done.unwrap_or_else(|error| eprintln!("yuwang-server: maintenance: {error}"));
             }
         });
@@ -176,22 +182,32 @@ async fn told_to_stop() {
 }
 
 async fn serve(settings: Settings) -> std::result::Result<(), Box<dyn Error>> {
-    let Settings { listen, data, files, s3 } = settings;
+    let Settings { listen, data, files, s3, mcp } = settings;
     let (blobs, place) = stores(files, s3)?;
     // The keys first: the other table is used together with theirs.
     let users = Users { keys: Keys::open(&data)?, shares: Shares::open(&data)? };
     let core = ServerCore::new(SqliteStore::open(&data)?, users).with_blobs(blobs)?;
     let core = Arc::new(core);
     let listener = tokio::net::TcpListener::bind(&listen).await.map_err(|error| format!("{listen}: {error}"))?;
-    eprintln!("yuwang-server: listening on {}, data in {data}, {place}", listener.local_addr()?);
+    let tools = if mcp.is_some() { ", AI tools at /mcp" } else { "" };
+    eprintln!("yuwang-server: listening on {}, data in {data}, {place}{tools}", listener.local_addr()?);
     for store in core.unknown_stores()? {
         eprintln!("yuwang-server: there are files in {store}, which is not set up: they count as missing");
     }
-    tokio::spawn(tidy(core.clone()));
-    let app = Router::new()
-        .nest("/api/sync", router(core.clone()))
-        .nest("/api/share", shares::router(core))
-        .layer(from_fn(cors));
+    let mut app =
+        Router::new().nest("/api/sync", router(core.clone())).nest("/api/share", shares::router(core.clone()));
+    let mut agents = None;
+    let mut tools = Router::new();
+    if let Some(proxies) = mcp {
+        let all = Arc::new(Agents::open(&data)?);
+        let (endpoint, sessions) = agents::endpoint(&core, all.clone(), &data, proxies)?;
+        tools = tools.nest("/mcp", endpoint);
+        app = app.nest("/api/agents", agents::router(Desk { core: core.clone(), agents: all.clone(), sessions }));
+        agents = Some(all);
+    }
+    tokio::spawn(tidy(core, agents));
+    // Not for /mcp: it looks itself where a request comes from.
+    let app = tools.fallback_service(app.layer(from_fn(cors))).into_make_service_with_connect_info::<SocketAddr>();
     tokio::select! {
         done = axum::serve(listener, app).with_graceful_shutdown(told_to_stop()) => done?,
         // A connection that hangs is not waited for.
@@ -203,9 +219,11 @@ async fn serve(settings: Settings) -> std::result::Result<(), Box<dyn Error>> {
 pub fn run(settings: Settings) -> std::result::Result<(), Box<dyn Error>> {
     // One thread for the network, and two that read and write: a note with
     // many pictures takes a few times its size in memory, for each of them.
+    // Two more where AI tools search, so that the sync has its own.
+    let threads = if settings.mcp.is_some() { 4 } else { 2 };
     tokio::runtime::Builder::new_current_thread()
         .enable_all()
-        .max_blocking_threads(2)
+        .max_blocking_threads(threads)
         .build()?
         .block_on(serve(settings))
 }

@@ -20,7 +20,10 @@ export type Route =
 	| { screen: "stickers" }
 	/** Which note new to-dos go into, or the app opens with. */
 	| { screen: "chooseNote"; use: "todos" | "start" }
-	| { screen: "sync" };
+	| { screen: "sync" }
+	/** AI tools that may read the notes. */
+	| { screen: "agents" }
+	| { screen: "agent"; agentId: string };
 
 /**
  * How deep each page lies. Where pages stand side by side, one takes the place
@@ -37,6 +40,8 @@ export const DEPTH: Record<Route["screen"], number> = {
 	reminders: 3,
 	chooseNote: 3,
 	sync: 3,
+	agents: 4,
+	agent: 5,
 };
 /** A note is the same one in whichever way it was opened. */
 export const sameRoute = (a: Route, b: Route) =>

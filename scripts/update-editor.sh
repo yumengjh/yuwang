@@ -1,7 +1,7 @@
 #!/bin/bash
 # Take the editor, the board, the to-dos, the look and the emoji font from a checkout of their repository,
 # until the versions this app needs are on npm: scripts/update-editor.sh /path/to/editor-start
-# The sync core of the server comes along as source.
+# The sync core of the server and the MCP server come along as source.
 # Afterwards run `npm install` (this unpacks them as well, so that is optional).
 set -e
 cd "$(dirname "$0")/.."
@@ -28,3 +28,9 @@ done
 rsync -a --delete --exclude target --exclude Cargo.lock --exclude .gitignore --exclude conformance.test.ts \
 	"$source/server-rs/" vendor/yueditor-server/
 echo "yueditor-server $(sed -n 's/^version = "\(.*\)"/\1/p' vendor/yueditor-server/Cargo.toml | head -1), source"
+rsync -a --delete --exclude target --exclude Cargo.lock --exclude .gitignore --exclude tests \
+	--exclude 'js/*.mjs' --exclude js/entry.js --exclude js/globals.js --exclude js/fixture.json \
+	"$source/mcp-rs/" vendor/yueditor-mcp/
+# Its neighbour has another name here.
+sed 's|"\.\./server-rs"|"../yueditor-server"|' "$source/mcp-rs/Cargo.toml" > vendor/yueditor-mcp/Cargo.toml
+echo "yueditor-mcp $(sed -n 's/^version = "\(.*\)"/\1/p' vendor/yueditor-mcp/Cargo.toml | head -1), source"

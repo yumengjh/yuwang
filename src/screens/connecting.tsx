@@ -38,7 +38,7 @@ export const Problem = ({ children }: { children: string }) =>
 		</p>
 	) : null;
 
-function Password(props: {
+export function Password(props: {
 	ref?: Ref<HTMLInputElement>;
 	label: string;
 	value: string;

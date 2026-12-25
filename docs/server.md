@@ -13,11 +13,14 @@
 
 **笔记在设备上加密以后才上传**，服务器上的数据和备份里都没有能读的内容。文字、图片、附件、标题、本子的名字、贴纸、版本的名字和备注，管服务器的人也看不到。
 
+建了 [AI 工具](#ai-工具)以后有一个例外：它们在用的时候，服务器会在内存里临时打开笔记。一个也没有建时，服务器从头到尾打不开。
+
 他仍然能看到：
 
 - 有哪些用户，各有多少篇笔记，每篇有多少段、多少个历史版本；
 - 每一段和每个文件大约多大、什么时候改的，各段的先后顺序；
 - 哪些地方用到同一个文件；
+- 有哪些 AI 工具，叫什么、能看哪几个本子（只有编号，没有本子的名字），什么时候用了什么、哪一篇（也是编号）；
 - 哪一篇正在[别的电脑上写](features.md#在别的电脑上写)，到什么时候。看不到配对码。
 
 文件放在 S3 时，存储的服务商能看到用户名，以及每个文件的大小和时间。
@@ -28,7 +31,7 @@
 
 ## 构建
 
-需要 Rust 1.85 以上和 C 编译器（SQLite 和连接 S3 用的加密库一起编译）。
+需要 Rust 1.88 以上和 C 编译器（SQLite、连接 S3 用的加密库、给 AI 工具转换正文的 QuickJS 一起编译）。
 
 ```sh
 cargo build --release -p yuwang-server     # 得到 target/release/yuwang-server
@@ -57,6 +60,8 @@ cargo zigbuild --release -p yuwang-server --target aarch64-unknown-linux-musl   
 | `YUWANG_DATA` | `yuwang.db` | 数据文件，没有就新建。旁边的 `-wal` 和 `-shm` 是 SQLite 运行时用的，不要删 |
 | `YUWANG_FILES` | 数据文件旁边，扩展名换成 `.files`，例如 `yuwang.files` | 存图片和附件的目录，没有就新建，见「图片和附件」 |
 | `YUWANG_S3_…` | 没有 | 把图片和附件放到 S3，见「放到 S3」 |
+| `YUWANG_MCP` | `0` | 设成 `1`，允许 AI 工具连接，见「AI 工具」 |
+| `YUWANG_PROXIES` | `0` | 前面有几层反向代理，只有允许 AI 工具时有用。按上面的配置是 `1`。写少了，看到的是代理的地址；写多了，别人可以伪造地址 |
 
 用 systemd 长期运行。先把程序放到 `/usr/local/bin/`，建一个专用的用户：
 
@@ -123,6 +128,34 @@ yuwang-server key remove yw_ab12cd    # 按开头或整把删一把；写用户�
 sudo -u yuwang env YUWANG_DATA=/var/lib/yuwang/yuwang.db yuwang-server key add me
 ```
 
+## AI 工具
+
+让 Claude 这类 AI 工具通过 [MCP](https://modelcontextprotocol.io) 读笔记。**默认不打开**，没有打开时服务器和以前完全一样。为什么这样设计见 [mcp.md](mcp.md)。
+
+1. 启动时设 `YUWANG_MCP=1`；前面有反向代理的话，再设 `YUWANG_PROXIES=1`。
+2. 反向代理多转一个路径 `/mcp`，见下面的配置。
+3. 在 app 里建：设置 → 同步 → AI 工具。要输一次同步的密码，密钥只显示一次。
+4. 把地址 `https://notes.example.com/mcp` 和密钥填到 AI 工具里。Claude Code：
+
+```sh
+claude mcp add --transport http yuwang https://notes.example.com/mcp --header "Authorization: Bearer ym_…"
+```
+
+服务器的命令行只能看和删，不能新建：它没有密码，包不了打开笔记的钥匙。
+
+```sh
+yuwang-server agent list                 # 编号、用户、密钥的开头、名称
+yuwang-server agent remove 工作助手       # 名称、开头或编号；重名时要用编号
+yuwang-server agent log 工作助手          # 最近 200 次：时间、工具、结果、笔记的编号
+```
+
+- **能控制这台服务器的人，在 AI 工具用着的时候有办法看到全部笔记**，不只是它能看的那几个本子：打开笔记的钥匙只有一套，看得到哪些是程序管的。10 分钟没有请求就从内存里抹掉。
+- 只拿到数据库或备份的人，仍然什么也看不到：钥匙的另一半在 AI 工具的密钥里，这里只有它的 SHA-256。但**密钥和备份都泄露，就等于全部笔记泄露**，丢了要马上删。
+- 删掉、到期、改范围，都从下一次请求起生效。某个用户的 `yw_` 密钥全删光了，他的 AI 工具也不能用；重新生成一把又能用；到每天的清理时还没有，就一起删掉。
+- 改同步的密码，不影响已经建好的。
+- 每把每分钟最多 60 次请求，每个用户最多 50 把。记录留 90 天，不记标题、内容和搜索的词。
+- claude.ai 网页版这类要自己登录的平台还连不了，要等 OAuth。
+
 ## 域名和 HTTPS
 
 **必须用 https**，程序自己不处理证书，交给反向代理：
@@ -153,6 +186,10 @@ server {
 		proxy_pass http://127.0.0.1:8787;    # 后面不要加斜杠，否则地址会被改写
 		client_max_body_size 64m;            # 默认只有 1m，大的图片和附件会传不上来
 	}
+	location = /mcp {                        # 只有允许 AI 工具时才要
+		proxy_pass http://127.0.0.1:8787;
+		proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+	}
 }
 ```
 
@@ -164,6 +201,9 @@ server {
 notes.example.com {
 	encode gzip
 	handle /api/* {
+		reverse_proxy 127.0.0.1:8787
+	}
+	handle /mcp {
 		reverse_proxy 127.0.0.1:8787
 	}
 	handle {
@@ -329,7 +369,7 @@ sudo systemctl start yuwang-server
 
 ## 占多少内存
 
-在 Mac（arm64）上测的，正式构建，程序 4.2 MB。每一项都重新启动后再测，各测三次，数字是进程占用的物理内存，单位 MB：
+在 Mac（arm64）上测的，正式构建，程序 8.4 MB（没有 AI 工具以前是 4.2 MB）。每一项都重新启动后再测，各测三次，数字是进程占用的物理内存，单位 MB：
 
 | 做什么 | 最高 |
 | --- | ---: |
@@ -340,6 +380,7 @@ sudo systemctl start yuwang-server
 | 4 台设备同时各上传一个 60 MB 的文件 | 10–11 |
 | 4 台设备同时各下载一个 | 5–8 |
 
+- **允许 AI 工具（`YUWANG_MCP=1`）**：空闲 9–12。200 篇各 200 段的加密笔记，第一次搜索全部要打开，约 0.3 秒，升到 27–28；之后再搜约 15 毫秒。记住的文字每把密钥最多 32 MB，同时最多打开 8 把，10 分钟不用就抹掉。测了三次。不允许时是 4–5。
 - **文件多大都不要紧**：边收边写，边读边发，不会整个放进内存。放在 S3 的根本不经过服务器。
 - 文字分批下载，一批最多 4 MB。上传时一次的内容整个放在内存里，上限 64 MB，但文字平常远没有这么多。
 - Linux 上常见的 glibc 会一直占着用过的大块内存，所以上面的 systemd 配置里有 `MALLOC_MMAP_THRESHOLD_`。用一个同样申请和释放内存的小程序试过：不设时最后占着 120 MB，设了以后回到 1 MB。用 musl 构建的程序应当不需要它，没有试过。

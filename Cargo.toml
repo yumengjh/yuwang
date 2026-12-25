@@ -7,4 +7,5 @@ exclude = ["vendor"]
 strip = true
 lto = true
 codegen-units = 1
-panic = "abort"
+# Not `panic = "abort"`: what goes wrong for one AI tool must not end the sync
+# of all, see docs/mcp.md.

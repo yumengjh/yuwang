@@ -31,6 +31,7 @@
 | 小组件 | iPhone 的主屏幕和锁定屏幕上都能放，「写笔记」和「添加待办」两种，点一下直接开始写 |
 | 带走 | 复制全文、分享文字、导出 Markdown 和 HTML、导出画板；导入 Markdown、HTML 和文本 |
 | 同步 | 可选，端到端加密，要有自己的服务器，见 [docs/server.md](docs/server.md)。自动、手动或暂停，版本历史和贴纸可以不同步 |
+| AI 工具 | 让 Claude 这类支持 MCP 的工具读笔记，现在只能读。每个有自己的密钥、能看的本子和有效期，看得到它最近做了什么。要自己的服务器打开这个功能，默认关闭，见 [docs/server.md](docs/server.md#ai-工具) |
 | 在别的电脑上写 | 手机出一个配对码，公共电脑的浏览器里输入它，就能写这一篇，两边互相看得到；到期自动断开，那台电脑上不留内容。要先打开同步 |
 | 设置 | 主题、毛玻璃、表情样式（iPhone 上可选安卓或系统）、字体、字号、代码字号、中英文间距、排序、下拉收起键盘、工具栏在上面、下面或隐藏（用鼠标时）、浮动工具栏、字数统计、新笔记和待办存到哪里、打开时显示首页、全部笔记、某个本子或某一篇、正文宽度（电脑上）、默认只读 |
 | 返回 | 左上角的圆形按钮；iOS 从左边缘滑动；Android 用系统的返回键或手势，在首页按返回会退到后台 |
@@ -95,7 +96,7 @@ npx vite preview   # 在自己电脑上看构建的结果
 
 想让几台设备的笔记保持一样，可以自己运行一个小服务器：`crates/server`，用 Rust 写的，一个程序加一个 SQLite 文件，空闲时占不到 4 MB 内存（在 Mac 上测的）。不用它，app 的功能一样不少。
 
-笔记在设备上加密后才上传，没有密码，管服务器的人也打不开；忘了密码，服务器上的那份谁也找不回来，设备上的不受影响。构建、密钥、HTTPS 和备份见 [docs/server.md](docs/server.md)。
+笔记在设备上加密后才上传，没有密码，管服务器的人也打不开（建了 AI 工具时有例外，见 [docs/server.md](docs/server.md#ai-工具)）；忘了密码，服务器上的那份谁也找不回来，设备上的不受影响。构建、密钥、HTTPS 和备份见 [docs/server.md](docs/server.md)。
 
 ## 结构
 
@@ -116,19 +117,19 @@ src/
     editor.css     笔记怎样铺满页面：高度、字号、给顶部按钮留的空
   platform/    iOS、Android、电脑、浏览器的差别都在这里，页面代码不问自己在哪个系统上
   app/         页面栈和返回（用浏览器的历史记录）、转场、边缘滑动；宽屏上几页并排
-  screens/     首页、笔记列表、待办、笔记、最近删除、设置、选一篇笔记、我的贴纸、同步、别的电脑上的那一页（Guest）；Searchable 是带搜索的页面，
+  screens/     首页、笔记列表、待办、笔记、最近删除、设置、选一篇笔记、我的贴纸、同步、AI 工具（Agents）、别的电脑上的那一页（Guest）；Searchable 是带搜索的页面，
                NoteList 画列表和画廊，choosing 是选择多篇
   styles/      base.css，只有这个 app 才有的样式：页面栈、笔记列表、待办、画廊、贴纸
 docs/          features.md 是功能清单，float-glass-ui.md 是界面规范，ui.md 是它在
                这个 app 里的用法，desktop.md 是电脑版的设计，
                write-elsewhere.md 是在别的电脑上写的设计，yu-format.md 是备份文件的格式，server.md 是同步用的服务器，
-               mcp.md 是让 AI 工具读写笔记的设计，还没有实现
+               mcp.md 是让 AI 工具读写笔记的设计，现在做到只读
 ios/  android/ 原生工程
 desktop/       电脑版的窗口，用 Rust 写，不在下面的工作区里：构建服务器时不会带上它
 Cargo.toml         Rust 的工作区，成员是 crates/ 下的每一个
-crates/server/     可选的同步服务器：密钥、用户、在别的电脑上写，和监听。同步本身在 vendor/yueditor-server
+crates/server/     可选的同步服务器：密钥、用户、在别的电脑上写、AI 工具，和监听。同步本身在 vendor/yueditor-server
 assets/icon.svg    图标的原图，scripts/icons.sh 生成所有尺寸（需要 macOS）
-vendor/            编辑器、画板、待办、外观和表情字体的安装包，yueditor-server 的源码，见下
+vendor/            编辑器、画板、待办、外观和表情字体的安装包，yueditor-server 和 yueditor-mcp 的源码，见下
 ```
 
 以后如果用 Rust 写给手机或网页用的性能模块，也放在 `crates/`：计算写在 `crates/core`，不碰系统接口；`crates/wasm` 和 `crates/mobile` 只是很薄的一层，分别给网页和两个原生工程调用。现在还没有这样的模块，所以也没有这几个目录。
@@ -181,9 +182,9 @@ Android 上旧的系统 WebView（低于 105）不支持编辑器的部分样式
 scripts/update-editor.sh /path/to/editor-start
 ```
 
-脚本也会更新 `vendor/yueditor-server`，它是编辑器仓库里 `packages/server-rs` 的副本：不要直接改这里，下次更新会被盖掉。app 里的同步和服务器要一起更新。
+脚本也会更新 `vendor/yueditor-server` 和 `vendor/yueditor-mcp`，它们是编辑器仓库里 `packages/server-rs` 和 `packages/mcp-rs` 的副本：不要直接改这里，下次更新会被盖掉。改过服务器这部分，用 `scripts/try-mcp.mjs` 走一遍：它自己起一个服务器，同步编的笔记，再像 AI 工具那样去读。app 里的同步和服务器要一起更新。
 
-等 npm 上有 0.3.0 以后，把 `package.json` 里的 `file:vendor/…` 换成版本号，删掉 `vendor/` 里的安装包。`vendor/yueditor-server` 要留着，服务器还在用。
+等 npm 上有 0.3.0 以后，把 `package.json` 里的 `file:vendor/…` 换成版本号，删掉 `vendor/` 里的安装包。`vendor/yueditor-server` 和 `vendor/yueditor-mcp` 要留着，服务器还在用。
 
 ## 说明
 

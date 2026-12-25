@@ -2,7 +2,7 @@
 
 让各处的 agent（本机的、云上的、别的平台的）通过 [MCP](https://modelcontextprotocol.io/specification/2026-07-28) 读写鱼忘里的笔记。服务做在 `yuwang-server` 里，部署在云服务器上。agent 改笔记时，可以像 IDE 里写代码那样先提出来：笔记里用红、绿、黄标出改了什么，由人接受或拒绝。
 
-**这是设计，还没有实现。** 写着「试过」的是实际跑过的，见[试过的](#试过的)。
+**现在能用的是第 2 步“服务器只读”**：AI 工具能列出、搜索、读，看历史版本和图片，还不能改。怎么打开见 [server.md](server.md#ai-工具)，app 里的入口见 [features.md](features.md#ai-工具)。下面写的申请、问询、直接改、OAuth 都是后面的步骤，还没有。写着「试过」的是实际跑过的，见[试过的](#试过的)。
 
 ## 三个关键决定
 
@@ -315,6 +315,8 @@ agent ──HTTPS + 令牌──▶ yuwang-server
 }
 ```
 
+- **这是设计时的写法，实际的名字跟着包走**：`notebooks`、`notes` 写成 `folders`、`items`，种类里的 `notes.`、`notebooks.` 也是。名称单独存，不在这份 JSON 里。`todos.…` 要到有待办工具时才加。
+- app 现在只会写 `{"preset":"read"}`，加上 `where.folders`（只选几个本子时）和 `expires`（有期限时）。其余的服务器认得，app 里还没有地方设。
 - `where`：看得到哪些本子，或哪几篇。范围外的一律当作不存在。
 - `preset` 是上面表里的一列，`rules` 在它上面改。值是 `auto`（直接）、`review`（申请）、`ask`（问询）、`no`（不行）。
 - 对得上几条时：**写着单篇的比本子优先，本子比全部优先；同一级里取更严的**。`no` 不论写在哪一级都优先。
@@ -335,7 +337,7 @@ agent ──HTTPS + 令牌──▶ yuwang-server
 
 ### 密钥
 
-`Authorization: Bearer ym_…`，200 位随机。在 app 的设置 → AI 工具里新建，只显示一次。服务器的命令行不能新建（它没有密码，包不了钥匙），只能看和删：
+`Authorization: Bearer ym_…`，200 位以上随机。在 app 的设置 → 同步 → AI 工具里新建，只显示一次。放在同步里面，因为没有同步就没有服务器，不用它的人也看不到它。服务器的命令行不能新建（它没有密码，包不了钥匙），只能看和删：
 
 ```sh
 yuwang-server agent list
@@ -374,7 +376,9 @@ yuwang-server agent log 工作助手
 
 ## 工具
 
-41 个，`tools/list` 只列这把密钥用得上的，顺序固定。
+**已经有的 11 个**：`get_status`、`list_notebooks`、`list_notes`、`search_notes`、`read_note`、`get_outline`、`export_note`、`list_versions`、`compare_versions`、`list_files`、`get_file`。都是包里通用的，每个给什么、有什么限制见[包的说明](../vendor/yueditor-mcp/README.md#工具)。和下表的出入：读旧版本用 `read_note` 的 `version`，没有单独的 `read_version`；`list_notes` 不能按有没有图片筛选，用 `search_notes` 的 `has`；搜索不能连历史版本一起搜。
+
+一共打算做 41 个，`tools/list` 只列这把密钥用得上的，顺序固定。
 
 | 工具 | 做什么 |
 | --- | --- |
@@ -410,7 +414,7 @@ yuwang-server agent log 工作助手
 
 - 用 Markdown，待办的日期写成 `📅 2026-12-30`。画板这样的块写成 ```` ```block:board ````，写回来不变（试过）。
 - **没改的块，编号不变**，否则整篇都会变成红和绿。编辑器的源码视图已经有这个算法（`reconcileSourceBlocks`），要导出。
-- 图片换成引用 `![合影](yuwang://file/<笔记>/<块>)`，写回时还原；还原不了就报错，不能把图片弄丢。
+- 图片换成引用 `![合影](yueditor:file/<块>)`，写回时还原；还原不了就报错，不能把图片弄丢。
 - 不收图片的网址让服务器去下载，那是访问内网的口子。
 
 ### 搜索
@@ -443,28 +447,28 @@ yuwang-server agent log 工作助手
 | `editor.review`（新） | **已做。** 显示一层改动，底部的岛也由编辑器画（`bar: false` 可以关掉）；返回键由 app 接，用 `getState()` 和 `leave()` |
 | 块的渲染 | **已做。** 在块的位置画对照，在两块之间画不属于文档的内容，虚拟滚动认得它们的高度 |
 | `ui/versions/DiffBlocks.tsx` | **已做。** 和历史面板共用；图片和画板并排、改动太大时上下放、代码按行 |
-| `sync/vault.ts` | 用密码取出内容密钥的函数，给新建 agent 密钥用。现在的都不能导出 |
+| `sync/vault.ts` | 用密码取出内容密钥、再用 agent 的密钥包起来的 `wrapKeysForAgent`，给新建 agent 密钥用。主密钥不给出来 |
 | `@yumg/float-glass` | 审阅用的岛**已做**；卡片到第 3 步 |
 
 ### 服务器
 
-```
-crates/server/src/agents/
-  vault.rs     拆开包好的钥匙、解开和封上块、大文件
-  notes.rs     读目录和笔记，写回去
-  script.rs    QuickJS，运行编辑器的核心
-  policy.rs    预设、规则、自动收紧
-  view.rs      带着权限的笔记库，工具只拿得到它
-  requests.rs  申请和问询
-  tools/       工具
-  oauth.rs     登录
-```
+**通用的做成包，放在编辑器仓库**：`packages/mcp-rs`（crate `yueditor-mcp`），和同步用的 `yueditor-server` 一样由 `scripts/update-editor.sh` 带过来。别的应用用这个编辑器，也能让 agent 读写。分界见[那边的设计](https://github.com/yumengjh/editor-start/blob/main/docs/design/2026-12-25-mcp.md)。
 
-- **编辑器的核心直接在 Rust 里运行，不重写。** 用 `rquickjs` 嵌入 QuickJS，装进 `core`、`review` 和待办插件打包成的一个文件。Markdown、对比、待办日期都和 app 用同一份代码。试过：输出和 Node 逐字相同。
+| 在包里 | 在 `crates/server` |
+| --- | --- |
+| MCP 的入口、检查来源、限速 | 挂在 `/mcp`，默认不打开（`YUWANG_MCP=1`） |
+| 解密、读目录和正文、历史版本、搜索 | 笔记和本子的字段是什么意思 |
+| 权限的格式和算法，看不到的怎么过滤 | 存 agent 密钥和权限的表、给 app 用的 `/api/agents`、命令行 `agent list / remove / log` |
+| 列出、搜索、读、大纲、导出、历史、文件这些工具 | 待办、贴纸这些只有鱼忘有的工具 |
+
+- **编辑器的核心直接在 Rust 里运行，不重写。** 用 `rquickjs` 嵌入 QuickJS。Markdown、对比、待办日期都和 app 用同一份代码。试过：输出和 Node 逐字相同。
 - 脚本没有网络和文件，限制内存 64 MB、一次 2 秒。
 - 加密用 Rust 写，因为每块都要用，要快。格式见编辑器仓库的[加密设计](https://github.com/yumengjh/editor-start/blob/main/docs/design/2026-12-24-encrypted-sync.md)。
 - **不用在服务器上再实现一遍同步**：数据就在本地，读到什么就是最新的。写的时候带上读到的哈希，被设备抢先了就重读、重算、再写；试 3 次不行就转成申请。先写笔记，再更新目录，和设备的顺序一样。
-- 图片在 S3 上时，服务器要自己取和传，现在它只签名、不经手，要加。
+- 图片在 S3 上时，服务器自己去取（`ServerCore::read_blob`），设备的仍然不经过服务器。传上去到能写的时候再加。
+- **正式构建不再用 `panic = "abort"`**。那样程序小一点，但工具里任何一处崩溃都会让整个同步停掉；现在只有那一次调用失败。
+- 读笔记用另一个 SQLite 连接，工具最多同时跑 2 个，多开两个线程：搜索再久，同步也不用等。
+- 需要 Rust 1.88（`rmcp` 的要求），以前是 1.85。
 
 ### 这个 app
 
@@ -495,7 +499,16 @@ crates/server/src/agents/
 | 两台设备改不同的段落，经服务器合并 | 两处都在，服务器的数据库里找不到原文 |
 | 程序多大 | 小程序一共 1.6 MB |
 
-**没有试过的**：由 Rust 封上、写回并被手机认出；`rmcp` 接进现在的服务器，以及对旧客户端的兼容；用 zig 给 Linux 交叉编译 QuickJS；几千篇笔记时搜索要多久、占多少内存；审阅界面在手机上的流畅程度；和 claude.ai 实际登录。
+2026-12-26，只读这一步做好以后，在同一台 Mac 上：
+
+| 试了什么 | 结果 |
+| --- | --- |
+| 从建密钥到读、搜、拿图片、比较版本，用真的加密笔记 | 都对；磁盘上找不到原文；没给它看的本子搜不到、也读不到 |
+| 手机大小的浏览器里建、改范围、看记录、删除 | 都对；删除后同一把密钥马上得到 401 |
+| 200 篇各 200 段，第一次搜索全部 / 再搜 | 约 0.27 秒 / 14 毫秒，内存 27–28 MB |
+| 正式构建的程序多大 | 8.4 MB，以前 4.2 MB |
+
+**没有试过的**：由 Rust 封上、写回并被手机认出；真的 AI 客户端（包括 Claude Code）连上来用；真的 S3；用 zig 给 Linux 交叉编译 QuickJS；几千篇笔记时搜索要多久、占多少内存；审阅界面在手机上的流畅程度；和 claude.ai 实际登录。
 
 ## 怎么测
 
@@ -512,7 +525,7 @@ crates/server/src/agents/
 
 1. **编辑器的审阅**：`review` 的算法和显示。先接到历史版本上，把「恢复」做成可以一处一处接受，**不用等服务器就能用、能验收手感**。已经做好：浏览器里按手机和电脑的尺寸测过，真机上还没有。
    **自己的修改也标出来**、**修改记录**、改动出现时的动画、切换条、移动的编号和连线、几处一起决定、先看「改后」也做好了，同样只在浏览器里测过。出过的问题和原因见编辑器仓库的 `docs/design/2026-12-25-review-retro.md`，第 3 步动手前先看它的“以后”。
-2. **服务器只读**：钥匙、解密、QuickJS、密钥、权限、读和搜索的工具，设置里的「AI 工具」。
+2. **服务器只读**：钥匙、解密、QuickJS、密钥、权限、读和搜索的工具，同步那一页里的「AI 工具」。已经做好，用真的加密笔记从建密钥到读、搜、拿图片走过一遍（`scripts/try-mcp.mjs`），浏览器里点过每一步。**还没有**在 Linux 服务器上跑过，也没有用真的 AI 客户端连过。
 3. **申请和问询**：写的工具、申请的同步、「AI 的请求」页面、笔记里的岛。
 4. **直接改和版本历史的写入**，自动收紧，临时放行。
 5. **OAuth**，接 claude.ai 等平台。

@@ -17,6 +17,7 @@ import { startReminding } from "./screens/reminding";
 import { SettingsScreen } from "./screens/SettingsScreen";
 import { Stickers } from "./screens/Stickers";
 import { Sync } from "./screens/Sync";
+import { AgentPage, Agents } from "./screens/Agents";
 import { addTodo, Todos } from "./screens/Todos";
 
 function render(route: Route) {
@@ -41,6 +42,10 @@ function render(route: Route) {
 			return <ChooseNote {...route} />;
 		case "sync":
 			return <Sync />;
+		case "agents":
+			return <Agents />;
+		case "agent":
+			return <AgentPage {...route} />;
 	}
 }
 

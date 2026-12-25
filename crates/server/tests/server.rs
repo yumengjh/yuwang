@@ -62,9 +62,11 @@ impl Server {
         let mut stream = TcpStream::connect(&self.address).unwrap();
         let key = key.map(|key| format!("Authorization: Bearer {key}\r\n")).unwrap_or_default();
         write!(stream, "{head}\r\nHost: test\r\nConnection: close\r\n{key}\r\n{body}").unwrap();
-        let mut answer = String::new();
-        stream.read_to_string(&mut answer).unwrap();
-        let (head, body) = answer.split_once("\r\n\r\n").unwrap();
+        let mut answer = Vec::new();
+        // Refused before all was read, the connection may end with an error: what counts is the answer.
+        let ended = stream.read_to_end(&mut answer);
+        let answer = String::from_utf8(answer).unwrap();
+        let (head, body) = answer.split_once("\r\n\r\n").unwrap_or_else(|| panic!("{ended:?}"));
         (head[9..12].parse().unwrap(), head.to_lowercase(), body.into())
     }
 
@@ -444,4 +446,146 @@ fn what_is_asked_of_a_shared_note_has_limits() {
     assert_eq!(server.share("POST", "/nothing", Some(&host), "").0, 404);
     let long = format!(r#"{{"name":"{}","sealed":"{}"}}"#, "ab".repeat(32), "x".repeat(5000));
     assert_eq!(server.share("POST", "/code", Some(&host), &long).0, 413);
+}
+
+/* -------------------------------- AI tools ------------------------------- */
+
+const MCP: &[(&str, &str)] = &[("YUWANG_MCP", "1")];
+
+fn sha(text: &str) -> String {
+    use sha2::Digest;
+    sha2::Sha256::digest(text).iter().map(|byte| format!("{byte:02x}")).collect()
+}
+
+/// What the app sends for a new agent; nobody can open what is wrapped here.
+fn new_agent(name: &str, key: &str, may: &str) -> String {
+    let wrapped = "A".repeat(122) + "A=";
+    format!(
+        r#"{{"name":"{name}","hash":"{}","prefix":"{}","wrapped":"{wrapped}","may":{may}}}"#,
+        sha(key),
+        &key[..9]
+    )
+}
+
+impl Server {
+    fn agents(&self, method: &str, route: &str, key: Option<&str>, body: &str) -> (u16, String) {
+        let head = format!("{method} /api/agents{route} HTTP/1.1\r\nContent-Length: {}", body.len());
+        let (status, headers, body) = self.send(&head, key, body);
+        assert!(headers.contains(ANY_ORIGIN), "{headers}");
+        (status, body)
+    }
+
+    fn mcp(&self, key: Option<&str>, more: &str, method: &str, params: &str) -> (u16, String, String) {
+        let body = format!(r#"{{"jsonrpc":"2.0","id":1,"method":"{method}","params":{params}}}"#);
+        let head = format!(
+            "POST /mcp HTTP/1.1\r\nContent-Type: application/json\r\nAccept: application/json, text/event-stream\r\n{more}Content-Length: {}",
+            body.len()
+        );
+        self.send(&head, key, &body)
+    }
+
+    fn tool(&self, key: &str, name: &str) -> (u16, String) {
+        let (status, _, body) =
+            self.mcp(Some(key), "", "tools/call", &format!(r#"{{"name":"{name}","arguments":{{}}}}"#));
+        (status, body)
+    }
+}
+
+const AGENT: &str = "ym_first0000000000000000000000000000000000";
+
+#[test]
+fn no_ai_tools_unless_wanted() {
+    let server = Server::start("no-agents");
+    let key = server.key("ann");
+    assert_eq!(server.agents("GET", "", Some(&key), "").0, 404);
+    assert_eq!(server.mcp(Some(&key), "", "tools/list", "{}").0, 404);
+}
+
+#[test]
+fn ai_tools_belong_to_a_user() {
+    let first = Server::start("agents");
+    let (server, _) = Server::again(first.data.clone(), MCP);
+    let (ann, bob) = (server.key("ann"), server.key("bob"));
+    let read = r#"{"preset":"read"}"#;
+    assert_eq!(server.agents("GET", "", None, "").0, 401);
+    assert_eq!(server.agents("GET", "", Some(&ann), ""), (200, r#"{"agents":[]}"#.into()));
+
+    // What could not be used later is not taken.
+    for (body, what) in [
+        (new_agent("", AGENT, read), "name"),
+        (new_agent("A", AGENT, r#"{"preset":"all"}"#), "may"),
+        (new_agent("A", AGENT, r#"{"preset":"read","what":1}"#), "may"),
+        (new_agent("A", AGENT, read).replace(&sha(AGENT), "12"), "hash"),
+        (new_agent("A", AGENT, read).replace("ym_first0", "xx_first0"), "prefix"),
+        (new_agent("A", AGENT, read).replace("AAAA", ""), "wrapped"),
+    ] {
+        let (status, said) = server.agents("POST", "", Some(&ann), &body);
+        assert!(status == 400 && said.contains(what), "{what}: {status} {said}");
+    }
+
+    let (status, made) = server.agents("POST", "", Some(&ann), &new_agent("工作助手", AGENT, read));
+    assert_eq!(status, 200, "{made}");
+    let id = made.split('"').nth(3).unwrap().to_string();
+    let list = server.agents("GET", "", Some(&ann), "").1;
+    assert!(list.contains("工作助手") && list.contains("ym_first0") && !list.contains(AGENT), "{list}");
+    assert!(!list.contains(&sha(AGENT)) && !list.contains("AAAA"), "{list}");
+
+    // Somebody else neither sees nor changes it, and is told as of one that is not there.
+    assert_eq!(server.agents("GET", "", Some(&bob), "").1, r#"{"agents":[]}"#);
+    for route in [format!("/{id}"), format!("/{id}/remove"), "/none".into()] {
+        assert_eq!(server.agents("POST", &route, Some(&bob), "{}").0, 404, "{route}");
+    }
+    assert_eq!(server.agents("GET", &format!("/{id}/calls"), Some(&bob), "").0, 404);
+
+    // The key of an agent is for /mcp only, and that of a user for the rest.
+    assert_eq!(server.agents("GET", "", Some(AGENT), "").0, 401);
+    assert_eq!(server.pull("index", Some(AGENT)).0, 401);
+    assert_eq!(server.mcp(Some(&ann), "", "tools/list", "{}").0, 401);
+    assert_eq!(server.mcp(None, "", "tools/list", "{}").0, 401);
+
+    let (status, headers, tools) = server.mcp(Some(AGENT), "", "tools/list", "{}");
+    assert_eq!(status, 200, "{tools}");
+    assert!(tools.contains("search_notes") && !headers.contains("access-control"), "{headers} {tools}");
+    // A web page may not.
+    assert_eq!(server.mcp(Some(AGENT), "Origin: https://example.com\r\n", "tools/list", "{}").0, 403);
+    let (status, said) = server.tool(AGENT, "get_status");
+    assert!(status == 200 && said.contains("工作助手"), "{said}");
+    // What is wrapped here opens nothing; that is told, and the server goes on.
+    let (status, said) = server.tool(AGENT, "list_notes");
+    assert!(status == 200 && said.contains("does not open"), "{said}");
+
+    let calls = server.agents("GET", &format!("/{id}/calls"), Some(&ann), "").1;
+    assert!(calls.contains("list_notes") && calls.contains("get_status"), "{calls}");
+    let log = String::from_utf8(server.command(&["agent", "log", "工作助手"]).stdout).unwrap();
+    assert!(log.lines().next().unwrap().contains("list_notes"), "{log}");
+    assert!(server.agents("GET", "", Some(&ann), "").1.contains(r#""used":1"#));
+
+    // A change counts with the next call, and so does the end of it.
+    let (status, said) = server.agents(
+        "POST",
+        &format!("/{id}"),
+        Some(&ann),
+        r#"{"may":{"preset":"read","expires":"2020-01-01"}}"#,
+    );
+    assert_eq!(status, 200, "{said}");
+    assert_eq!(server.tool(AGENT, "get_status").0, 401);
+    assert_eq!(server.agents("POST", &format!("/{id}"), Some(&ann), &format!(r#"{{"may":{read}}}"#)).0, 200);
+    assert_eq!(server.tool(AGENT, "get_status").0, 200);
+    assert!(server.agents("GET", "", Some(&ann), "").1.contains("工作助手"));
+
+    // Without any key of its user it is good for nothing.
+    server.command(&["key", "remove", "ann"]);
+    assert_eq!(server.tool(AGENT, "get_status").0, 401);
+    let ann = server.key("ann");
+    assert_eq!(server.tool(AGENT, "get_status").0, 200);
+    assert_eq!(server.agents("POST", &format!("/{id}/remove"), Some(&ann), "{}").0, 200);
+    assert_eq!(server.tool(AGENT, "get_status").0, 401);
+    assert_eq!(server.agents("POST", &format!("/{id}/remove"), Some(&ann), "{}").0, 404);
+
+    server.agents("POST", "", Some(&ann), &new_agent("Two", AGENT, read));
+    let list = String::from_utf8(server.command(&["agent", "list"]).stdout).unwrap();
+    assert!(list.contains("ann") && list.contains("ym_first0") && list.contains("Two"), "{list}");
+    assert!(server.command(&["agent", "remove", "Two"]).status.success());
+    assert!(!server.command(&["agent", "remove", "Two"]).status.success());
+    assert_eq!(server.tool(AGENT, "get_status").0, 401);
 }

@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { push, showOverlay, usePage } from "../app/router";
 import { changeSettings, type Settings, useSettings } from "../data/settings";
 import { disconnectSync } from "../editor/sync";
+import { AgentsRow } from "./Agents";
 import { askConnect, askNewPassword } from "./connecting";
 import { SharedNotes } from "./Sharing";
 import { useSyncing } from "./syncing";
@@ -126,13 +127,14 @@ export function Sync() {
 				/>
 			</div>
 			<p className="ui-hint">合在一起：两种写法都留在这篇里，一上一下。另存副本：这台设备写的，另存为一篇“冲突副本”。</p>
+			<AgentsRow />
 			<h2 className="ui-heading">密码</h2>
 			<div className="ui-card sync">
 				<button type="button" className="ui-row" onClick={(e) => askNewPassword(from(e.currentTarget))}>
 					<span className="ui-row-label">更改密码…</span>
 				</button>
 			</div>
-			<p className="ui-hint">内容在设备上加密后才上传，没有密码谁也打不开，管服务器的人也一样。</p>
+			<p className="ui-hint">内容在设备上加密后才上传，没有密码谁也打不开，管服务器的人也一样。建了 AI 工具时有例外，见那一页的说明。</p>
 			<div className="ui-card sync ui-apart">
 				<button type="button" className="ui-row" onClick={() => askStop(leave)}>
 					<span className="ui-row-label ui-danger">停止同步…</span>
