@@ -279,10 +279,10 @@ iPhone 13 Pro 及以后的 Pro 机型是 120Hz。菜单和面板的动画在 iPh
 
 ## 图片
 
-手柄、看大图、裁剪都在编辑器包里，规则见规范 16.11，这里只写接入（`src/editor/images.ts`）：
+手柄、看大图、裁剪都在编辑器包里，规则见规范 16.11，为什么这样做见编辑器仓库的 `docs/design/2026-12-25-images.md`，这里只写接入（`src/editor/images.ts`）：
 
 - 看大图和裁剪打开时用 `coverScreen` 接上返回键。它们可能叠着：返回一次只退最上面一层，还有剩下的就重新接上。
-- 存储交给 `platform.shareFile`，和画板的导出一样。
+- 存储交给 `platform.shareFile`，和画板的导出一样。iPhone 上「存储图像」要 `Info.plist` 里的 `NSPhotoLibraryAddUsageDescription`，少了它 app 会被系统关掉。
 - 选中的图片左边的圆点离屏幕边缘很近，从它开始的拖动不算边缘滑动返回（`Stack.tsx`）。
 
 ## 画板
