@@ -131,8 +131,8 @@ export function followEdge(root: HTMLElement, goBack: () => void, find = topPage
 		const target = e.target as Element;
 		start = null;
 		if (pages || e.touches.length !== 1 || touch.clientX - root.getBoundingClientRect().left > EDGE) return;
-		// The handle of a text selection may be there: that one is for the text.
-		if (!getSelection()?.isCollapsed || target.closest(".fo-range-grip")) return;
+		// The handle of a text selection may be there, or the corner of an image: those are for the note.
+		if (!getSelection()?.isCollapsed || target.closest(".fo-range-grip, .fo-image-corner")) return;
 		start = { x: touch.clientX, y: touch.clientY, at: e.timeStamp };
 	};
 	const onMove = (e: TouchEvent) => {

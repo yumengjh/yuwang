@@ -9,6 +9,7 @@ import type { NoteDocument } from "../data/types";
 import { GUEST } from "../data/guest";
 import { emojiFont, useSettings } from "../data/settings";
 import "./board";
+import { noteImages } from "./images";
 import { MOUSE, PLUGINS, type View } from "./options";
 import { comesFromGuest } from "./share";
 import { noteStickers } from "./stickers";
@@ -208,6 +209,7 @@ export function NoteEditor(props: {
 				skin={floatGlass}
 				emojiFont={emojiFont(emoji)}
 				stickers={GUEST ? undefined : noteStickers}
+				images={noteImages}
 				plugins={PLUGINS}
 				onThemeChange={ignore}
 				settings={settings}
