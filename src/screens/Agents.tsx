@@ -476,6 +476,10 @@ const DOES: Record<string, string> = {
 	edit_note: "修改",
 	update_blocks: "修改",
 	append_to_note: "加内容",
+	list_todos: "看待办",
+	add_todos: "加待办",
+	update_todos: "修改待办",
+	delete_todos: "删除待办",
 	replace_note: "重写",
 	create_note: "新建笔记",
 	add_file: "加图片或附件",
@@ -555,6 +559,9 @@ function ChangeMay(props: { anchor: Anchor; agent: Agent; of?: "books" | "preset
 			<Step title={agent.name} onSubmit={save}>
 				{of === "preset" ? null : <Notebooks chosen={chosen} onChange={setChosen} />}
 				{of === "books" ? null : <May preset={preset} onChange={setPreset} />}
+				{preset !== presetOf(agent) && preset !== "read" ? (
+					<p className="connect-soft">它要是说没有能改的工具，让它重新连接一次。</p>
+				) : null}
 				<Problem>{task.problem}</Problem>
 				<button type="submit" className="ui-done" disabled={task.busy}>
 					{task.busy ? "正在更改…" : "更改"}
