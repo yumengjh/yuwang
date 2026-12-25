@@ -76,6 +76,8 @@ export function NoteEditor(props: {
 	sync?: SyncProvider;
 	/** The versions cover the note, and what closes them; null: not any more. */
 	onHistory(close: (() => void) | null): void;
+	/** Changes are shown in the text, and what going back does then; null: not any more. */
+	onReview(leave: (() => void) | null): void;
 	/** Before a version is restored or deleted. */
 	confirm(message: string): Promise<boolean>;
 }) {
@@ -153,6 +155,7 @@ export function NoteEditor(props: {
 		[flush],
 	);
 
+	const leaveReview = useRef(() => editor.current?.review.leave()).current;
 	const unwatch = useRef<(() => void) | null>(null);
 	useEffect(() => () => unwatch.current?.(), []);
 
@@ -238,6 +241,9 @@ export function NoteEditor(props: {
 					const offs = [
 						api.subscribeOutline((outline) => latest.current.onOutline(outline)),
 						api.subscribeStats((stats) => latest.current.onStats(stats)),
+						api.review.subscribe(() =>
+							latest.current.onReview(api.review.getState()?.open ? leaveReview : null),
+						),
 					];
 					unwatch.current = () => {
 						for (const off of offs) off();

@@ -120,7 +120,8 @@ src/
   styles/      base.css，只有这个 app 才有的样式：页面栈、笔记列表、待办、画廊、贴纸
 docs/          features.md 是功能清单，float-glass-ui.md 是界面规范，ui.md 是它在
                这个 app 里的用法，desktop.md 是电脑版的设计，
-               write-elsewhere.md 是在别的电脑上写的设计，yu-format.md 是备份文件的格式，server.md 是同步用的服务器
+               write-elsewhere.md 是在别的电脑上写的设计，yu-format.md 是备份文件的格式，server.md 是同步用的服务器，
+               mcp.md 是让 AI 工具读写笔记的设计，还没有实现
 ios/  android/ 原生工程
 desktop/       电脑版的窗口，用 Rust 写，不在下面的工作区里：构建服务器时不会带上它
 Cargo.toml         Rust 的工作区，成员是 crates/ 下的每一个

@@ -105,6 +105,9 @@ export function NoteScreen({ noteId, notebookId, fresh, at }: Props) {
 	useEffect(() => {
 		if (versions && platform.edgeSwipeBack && page.current) return followEdge(page.current, goBack, versionsPage);
 	}, [versions, page]);
+	/** Puts the changes in the text out of sight, while they are shown. */
+	const [review, setReview] = useState<(() => void) | null>(null);
+	useMode(review !== null, () => review?.());
 	// Setting up the editor takes a moment, in which the page could not start to
 	// move: let it start first.
 	const [moving, setMoving] = useState(false);
@@ -457,6 +460,7 @@ export function NoteScreen({ noteId, notebookId, fresh, at }: Props) {
 					onStats={stats.set}
 					sync={provider}
 					onHistory={(close) => setHistory(() => close)}
+					onReview={(leave) => setReview(() => leave)}
 					confirm={ask}
 				/>
 			) : null}

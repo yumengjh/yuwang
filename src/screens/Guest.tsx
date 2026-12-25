@@ -98,6 +98,7 @@ function Writing({ guest }: { guest: Guest }) {
 				onView={() => {}}
 				onStats={() => {}}
 				onHistory={() => {}}
+				onReview={() => {}}
 				confirm={ask}
 				sync={guest.sync}
 			/>
