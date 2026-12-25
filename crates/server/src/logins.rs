@@ -10,6 +10,7 @@ use serde_json::Value;
 use yueditor_mcp::http::Sessions;
 use yueditor_mcp::oauth::{escape, known, Approval, Login, Logins, OAuth, Options, Page, Tokens};
 use yueditor_mcp::policy::Grant;
+use yueditor_mcp::tools::TODOS;
 use yueditor_mcp::view::Reader;
 use yueditor_server::{Error, Result};
 
@@ -75,7 +76,7 @@ fn add(db: &rusqlite::Connection, agent: &str, turn: i64, tokens: &Tokens) -> ru
 
 /// Whether what a person allowed has ended by itself.
 fn ended(may: &str, now: i64) -> bool {
-    Grant::parse(may).map_or(true, |may| may.expires().is_some_and(|until| until <= now))
+    Grant::parse_with(may, TODOS).map_or(true, |may| may.expires().is_some_and(|until| until <= now))
 }
 
 impl Kept {

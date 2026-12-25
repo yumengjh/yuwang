@@ -327,6 +327,23 @@ async function walk(address, headers) {
 	assert.equal(await status(again.access_token), 401);
 	assert.equal((await renew(again.refresh_token)).error, "invalid_grant");
 
+	// To-dos: with a date that is one, in the note that is begun for them.
+	{
+		const free = await make("放手的", { preset: "free" });
+		const todo = { text: "交报告", due: "2026-12-30", time: "09:30", important: true };
+		const added = await ask(free, "add_todos", { folder: "b1", why: "记下来", todos: [todo] });
+		assert.equal(added.status, "applied", added.error);
+		const { todos } = await ask(free, "list_todos", { view: "planned", today: "2026-12-26" });
+		assert.deepEqual(todos.map(({ id, title, text }) => [id, title, text]), [[added.id, "待办", "交报告"]]);
+		const { blocks } = await ask(free, "read_note", { id: added.id });
+		assert.equal(blocks[1].markdown, "- [ ] 交报告 ⏰ 2026-12-30 09:30 📅 2026-12-30 ⏫");
+		await library.sync();
+		const here = notes.get(added.id);
+		assert.equal(here.props.inbox, true);
+		assert.equal(here.blocks[1].props.due, "2026-12-30");
+		await agents(`/${free.id}/remove`, {});
+	}
+
 	// A device that waits hears of a request at once, and of nothing else.
 	{
 		const before = await agents("/news");

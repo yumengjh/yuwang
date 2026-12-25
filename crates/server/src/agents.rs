@@ -21,7 +21,7 @@ use yueditor_mcp::http::{Options, Sessions};
 use yueditor_mcp::library::Item;
 use yueditor_mcp::oauth::OAuth;
 use yueditor_mcp::policy::Grant;
-use yueditor_mcp::script::Script;
+use yueditor_mcp::script::{self, Script};
 use yueditor_mcp::tools::{self, Names, INSTRUCTIONS, WRITING};
 use yueditor_mcp::view::{Reader, Source};
 use yueditor_mcp::write::Keep;
@@ -230,7 +230,7 @@ impl Host for Notes {
                 place: format!("{user}/"),
                 wrapped: row.get(3)?,
                 // One that cannot be read allows nothing.
-                grant: Grant::parse(&may).unwrap_or_default(),
+                grant: Grant::parse_with(&may, tools::TODOS).unwrap_or_default(),
             })
         };
         let db = self.0.db();
@@ -256,10 +256,18 @@ impl Host for Notes {
                 pinned: is("pinned"),
                 read_only: is("readOnly"),
                 trashed: time("deletedAt") > 0,
+                inbox: is("inbox"),
+                no_todos: is("noTodos"),
             }),
             "notebook" => {
                 let created = time("createdAt");
-                Kind::Folder(Info { title: text("name"), created, updated: created, ..Info::default() })
+                Kind::Folder(Info {
+                    title: text("name"),
+                    created,
+                    updated: created,
+                    no_todos: is("noTodos"),
+                    ..Info::default()
+                })
             }
             _ => Kind::Other,
         }
@@ -280,6 +288,7 @@ impl Host for Notes {
                 set("updatedAt", Some(info.updated.into()));
                 set("pinned", Some(info.pinned.into()));
                 set("readOnly", info.read_only.then_some(Value::Bool(true)));
+                set("inbox", info.inbox.then_some(Value::Bool(true)));
                 let deleted = was.and_then(|item| item.props.get("deletedAt")).cloned();
                 set("deletedAt", info.trashed.then(|| deleted.unwrap_or_else(|| info.updated.into())));
                 "note"
@@ -327,7 +336,14 @@ impl Keep for Synced {
     }
 }
 
-const NAMES: Names = Names { document: "note", documents: "notes", folder: "notebook", folders: "notebooks" };
+const NAMES: Names = Names {
+    document: "note",
+    documents: "notes",
+    folder: "notebook",
+    folders: "notebooks",
+    // As the app calls the one that it begins.
+    todos: Some("待办"),
+};
 
 /// To be mounted at `/mcp`, and what the keys opened.
 pub fn endpoint(
@@ -344,7 +360,7 @@ pub fn endpoint(
         // A connection of its own: a long search does not keep the sync waiting.
         store: Arc::new(SqliteStore::open(data)?),
         fetch: Arc::new(move |place, name| core.read_blob(place.trim_end_matches('/'), name, MAX_FILE)),
-        script: Arc::new(Script::with_threads(1, None)?),
+        script: Arc::new(Script::with_threads(1, Some(script::TODOS))?),
         keep: Some(keep),
         ledger: Arc::default(),
     };
@@ -401,7 +417,7 @@ fn name_of(name: &str) -> Result<&str> {
 /// Only what can be read again is stored.
 fn may_of(may: &Value) -> Result<String> {
     let may = may.to_string();
-    Grant::parse(&may).map_err(|error| Error::bad_request(format!("may: {error}")))?;
+    Grant::parse_with(&may, tools::TODOS).map_err(|error| Error::bad_request(format!("may: {error}")))?;
     Ok(may)
 }
 
