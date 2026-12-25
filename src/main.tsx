@@ -1,6 +1,7 @@
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
 import { goBack } from "./app/router";
+import { GUEST, PAIR } from "./data/guest";
 import { loadLibrary } from "./data/library";
 import { repository } from "./data/repository";
 import { emojiFont, settings } from "./data/settings";
@@ -19,12 +20,23 @@ page.dataset.glass = settings.get().glass ? "on" : "off";
 page.dataset.spacing = settings.get().spacing ? "on" : "off";
 page.dataset.emoji = emojiFont(settings.get().emoji) ? "android" : "system";
 
-// Ask the browser not to clear the notes when the phone runs out of space.
-void navigator.storage?.persist?.();
-void loadLibrary().then(startSync);
-platform.onBackButton?.(goBack);
-platform.onQuit?.(repository.settled);
 platform.followKeyboard?.();
 platform.fitSafeArea?.();
+const root = createRoot(document.getElementById("root") as HTMLElement);
 
-createRoot(document.getElementById("root") as HTMLElement).render(<App />);
+if (platform.visits)
+	window.addEventListener("hashchange", () => {
+		if ((location.hash === PAIR) !== GUEST) location.reload();
+	});
+
+if (GUEST) {
+	// Nothing of the app itself: not its notes, nor what it keeps in the browser.
+	void import("./screens/Guest").then(({ GuestPage }) => root.render(<GuestPage />));
+} else {
+	// Ask the browser not to clear the notes when the phone runs out of space.
+	void navigator.storage?.persist?.();
+	void loadLibrary().then(startSync);
+	platform.onBackButton?.(goBack);
+	platform.onQuit?.(repository.settled);
+	root.render(<App />);
+}

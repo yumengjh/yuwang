@@ -35,8 +35,15 @@ pub struct Key {
 /// waiting for its user while a large note is written.
 pub struct Keys(Mutex<Connection>);
 
-fn hash(key: &str) -> [u8; 32] {
+pub fn hash(key: &str) -> [u8; 32] {
     Sha256::digest(key).into()
+}
+
+/// So many characters that nobody can foresee.
+pub fn random(length: usize) -> yueditor_server::Result<String> {
+    let mut bytes = vec![0; length];
+    getrandom::fill(&mut bytes).map_err(yueditor_server::Error::internal)?;
+    Ok(bytes.iter().map(|byte| char::from(ALPHABET[usize::from(byte % 32)])).collect())
 }
 
 impl Keys {
@@ -65,10 +72,7 @@ impl Keys {
         if !(1..=32).contains(&user.len()) || !user.bytes().all(plain) || user.starts_with(MARK) {
             return Err(format!("a user is 1 to 32 of a-z 0-9 _ - and does not begin with {MARK}").into());
         }
-        let mut random = [0; LENGTH];
-        getrandom::fill(&mut random)?;
-        let mut key = String::from(MARK);
-        key.extend(random.map(|byte| char::from(ALPHABET[usize::from(byte % 32)])));
+        let key = format!("{MARK}{}", random(LENGTH)?);
         self.connection().execute(
             "INSERT INTO yuwang_keys (hash, prefix, user) VALUES (?, ?, ?)",
             (hash(&key), &key[..SHOWN], user),

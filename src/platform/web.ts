@@ -6,6 +6,7 @@ import type { Platform } from "./types";
 /** In a browser, on a phone or a computer. */
 export const web: Platform = {
 	name: "web",
+	visits: true,
 	kept: (what) => `${what}只保存在这个浏览器里，换一个浏览器或电脑看不到，清除网站数据会一起删除。`,
 	edgeSwipeBack: false,
 	/** The browser's own bars take the page's color. */

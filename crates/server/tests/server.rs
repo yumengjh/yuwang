@@ -80,6 +80,30 @@ impl Server {
         self.send(&head, Some(key), body)
     }
 
+    fn share(&self, method: &str, route: &str, key: Option<&str>, body: &str) -> (u16, String) {
+        let head = format!("{method} /api/share{route} HTTP/1.1\r\nContent-Length: {}", body.len());
+        let (status, headers, body) = self.send(&head, key, body);
+        assert!(headers.contains(ANY_ORIGIN), "{headers}");
+        (status, body)
+    }
+
+    /// Opened by this user's key, and the code used: the keys of the host and the guest.
+    fn shared(&self, key: &str, writes: bool) -> (String, String) {
+        let asked = format!(r#"{{"seconds":3600,"writes":{writes}}}"#);
+        let (status, body) = self.share("POST", "", Some(key), &asked);
+        assert_eq!(status, 200, "{body}");
+        let host = value(&body, "key");
+        (host.clone(), self.claimed(&host, &"ab".repeat(32)))
+    }
+
+    fn claimed(&self, host: &str, name: &str) -> String {
+        let offer = format!(r#"{{"name":"{name}","sealed":"the password"}}"#);
+        assert_eq!(self.share("POST", "/code", Some(host), &offer).0, 200);
+        let (status, body) = self.share("POST", "/claim", None, &format!(r#"{{"name":"{name}"}}"#));
+        assert!(status == 200 && value(&body, "sealed") == "the password", "{body}");
+        value(&body, "key")
+    }
+
     fn push(&self, doc_id: &str, key: &str, text: &str) -> (u16, String, String) {
         let body = format!(
             r#"{{"v":1,"model":"blocks/v1","pushId":"first","base":"","changes":[{{"op":"put","id":"b","baseHash":null,"after":null,"block":{{"id":"b","type":"paragraph","props":{{}},"content":[{{"text":"{text}","marks":{{}}}}]}}}}]}}"#
@@ -97,6 +121,12 @@ impl Drop for Server {
         let _ = self.process.kill();
         let _ = self.process.wait();
     }
+}
+
+/// A string in a flat JSON object.
+fn value(json: &str, name: &str) -> String {
+    let (_, rest) = json.split_once(&format!(r#""{name}":""#)).unwrap_or_else(|| panic!("no {name} in {json}"));
+    rest.split('"').next().unwrap().into()
 }
 
 const ANY_ORIGIN: &str = "access-control-allow-origin: *";
@@ -292,4 +322,126 @@ fn it_ends_when_told_to() {
     assert!(server.process.wait().unwrap().success());
     // Closed properly, SQLite has put its log into the file.
     assert!(!PathBuf::from(format!("{}-wal", server.data.display())).exists());
+}
+
+#[test]
+fn a_shared_note_is_all_that_its_keys_open() {
+    let server = Server::start("shared");
+    let alice = server.key("alice");
+    server.push("note", &alice, "of-alice");
+    let (host, guest) = server.shared(&alice, true);
+    assert!(host.starts_with("ys_") && guest.starts_with("ys_") && host != guest);
+    for key in [&host, &guest] {
+        assert!(server.pull("note", Some(key)).2.contains(r#""exists":false"#), "not the one of alice");
+        assert!(server.pull("..%2Falice%2Fnote", Some(key)).2.contains(r#""exists":false"#));
+    }
+    assert_eq!(server.push("vault", &host, "keys").0, 200);
+    assert_eq!(server.push("note", &guest, "from-the-guest").0, 200);
+    assert!(server.pull("note", Some(&host)).2.contains("from-the-guest"));
+    assert!(server.pull("note", Some(&alice)).2.contains("of-alice"));
+    // It has the note and nothing else to write in, and cannot open more.
+    assert_eq!(server.push("vault", &guest, "others").0, 403);
+    assert_eq!(server.push("index", &guest, "more").0, 403);
+    assert_eq!(server.share("POST", "", Some(&guest), r#"{"seconds":3600,"writes":true}"#).0, 401);
+    for route in ["/code", "/extend"] {
+        assert_eq!(server.share("POST", route, Some(&guest), r#"{"seconds":3600}"#).0, 403);
+    }
+    // Neither are their files those of alice.
+    let name = "0a".repeat(32);
+    assert_eq!(server.blobs("PUT", &name, &alice, "a picture").0, 204);
+    assert_eq!(server.blobs("GET", &name, &guest, "").0, 404);
+    assert_eq!(server.blobs("PUT", &name, &guest, "another").0, 204);
+    assert_eq!(server.blobs("GET", &name, &host, "").2, "another");
+    assert_eq!(server.blobs("GET", &name, &alice, "").2, "a picture");
+}
+
+#[test]
+fn a_guest_may_be_there_only_to_read() {
+    let server = Server::start("reader");
+    let (host, guest) = server.shared(&server.key("alice"), false);
+    server.push("note", &host, "to-read");
+    assert!(server.pull("note", Some(&guest)).2.contains("to-read"));
+    assert_eq!(server.push("note", &guest, "written").0, 403);
+    assert_eq!(server.blobs("PUT", &"0a".repeat(32), &guest, "a picture").0, 403);
+    let (_, _, info) = server.send("GET /api/sync/docs/note/info HTTP/1.1", Some(&guest), "");
+    assert!(info.contains(r#""write":false"#), "{info}");
+}
+
+#[test]
+fn a_code_is_good_once_and_brings_one_guest() {
+    let server = Server::start("codes");
+    let (host, first) = server.shared(&server.key("alice"), true);
+    let name = "ab".repeat(32);
+    let claim = format!(r#"{{"name":"{name}"}}"#);
+    assert_eq!(server.share("POST", "/claim", None, &claim).0, 404, "used");
+    let look = |key: &str| server.share("GET", "", Some(key), "");
+    let state = look(&host).1;
+    assert!(state.contains(r#""guest":"here""#) && state.contains(r#""code":false"#), "{state}");
+    assert_eq!(server.push("note", &first, "text").0, 200);
+    assert!(look(&host).1.contains(r#""rev":1"#));
+
+    // Another one takes the place of the first.
+    let second = server.claimed(&host, &"cd".repeat(32));
+    assert_eq!((look(&first).0, look(&second).0), (401, 200));
+    // Only the last code counts.
+    for name in ["01", "02"] {
+        let offer = format!(r#"{{"name":"{}","sealed":"x"}}"#, name.repeat(32));
+        assert_eq!(server.share("POST", "/code", Some(&host), &offer).0, 200);
+    }
+    assert!(look(&host).1.contains(r#""code":true"#));
+    let claim =
+        |name: &str| server.share("POST", "/claim", None, &format!(r#"{{"name":"{}"}}"#, name.repeat(32))).0;
+    assert_eq!((claim("01"), claim("02")), (404, 200));
+    assert_eq!(look(&second).0, 401);
+}
+
+#[test]
+fn a_shared_note_ends() {
+    let server = Server::start("ends");
+    let alice = server.key("alice");
+    let look = |key: &str| server.share("GET", "", Some(key), "");
+
+    // Given back by the guest, who may come again with another code.
+    let (host, guest) = server.shared(&alice, true);
+    assert_eq!(server.share("POST", "/end", Some(&guest), "").0, 200);
+    assert_eq!(look(&guest).0, 401);
+    assert!(look(&host).1.contains(r#""guest":"none""#));
+    let guest = server.claimed(&host, &"cd".repeat(32));
+
+    // Its time is over: the host still gets what was written, the guest nothing.
+    server.push("note", &guest, "the-last-words");
+    assert_eq!(server.share("POST", "/extend", Some(&host), r#"{"seconds":0}"#).0, 200);
+    assert_eq!((server.pull("note", Some(&guest)).0, look(&guest).0), (401, 401));
+    assert!(server.pull("note", Some(&host)).2.contains("the-last-words"));
+    assert!(look(&host).1.contains(r#""left":0"#));
+
+    // Ended by the host, nothing of it is left. Another one stays.
+    let (other, _) = server.shared(&alice, true);
+    server.push("note", &other, "of-the-other");
+    assert_eq!(server.share("POST", "/end", Some(&host), "").0, 200);
+    assert_eq!(look(&host).0, 401);
+    assert!(server.pull("note", Some(&other)).2.contains("of-the-other"));
+
+    // Without the key it was opened with, it is over as well.
+    assert!(server.command(&["key", "remove", &alice]).status.success());
+    assert_eq!(look(&other).0, 401);
+}
+
+#[test]
+fn what_is_asked_of_a_shared_note_has_limits() {
+    let server = Server::start("odd");
+    let alice = server.key("alice");
+    let open = |body: &str| server.share("POST", "", Some(&alice), body).0;
+    for wrong in ["", "{}", r#"{"seconds":59,"writes":true}"#, r#"{"seconds":604801,"writes":true}"#] {
+        assert_eq!(open(wrong), 400, "{wrong}");
+    }
+    for key in [None, Some("yw_wrong"), Some("ys_wrong")] {
+        assert_eq!(server.share("POST", "", key, r#"{"seconds":3600,"writes":true}"#).0, 401);
+        assert_eq!(server.share("GET", "", key, "").0, 401);
+    }
+    let (host, _) = server.shared(&alice, true);
+    assert_eq!(server.share("POST", "/code", Some(&host), r#"{"name":"short","sealed":"x"}"#).0, 400);
+    assert_eq!(server.share("POST", "/nothing", Some(&host), "").0, 404);
+    let long = format!(r#"{{"name":"{}","sealed":"{}"}}"#, "ab".repeat(32), "x".repeat(5000));
+    assert_eq!(server.share("POST", "/code", Some(&host), &long).0, 413);
 }

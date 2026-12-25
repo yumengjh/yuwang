@@ -3,6 +3,7 @@
 
 mod keys;
 mod server;
+mod shares;
 
 use std::error::Error;
 use std::path::Path;

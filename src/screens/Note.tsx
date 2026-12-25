@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { type Anchor, BottomBar, from, IconButton, Islands, Menu, type MenuItem, Segments, TextButton, toast } from "@yumg/float-glass/react";
 import { alone, useColumns, useRoomForTwo } from "../app/columnCount";
 import { closeOverlay, goBack, isCovered, isOpen, push, showOverlay, useMode, usePage } from "../app/router";
@@ -22,6 +22,7 @@ import { changeSettings, useSettings } from "../data/settings";
 import type { NoteDocument } from "../data/types";
 import { emptyDocument, summarize, toPlainText } from "../editor/document";
 import { type EditorHandle, NoteEditor } from "../editor/NoteEditor";
+import { isShared, useSharedHere, useShares, withShare } from "../editor/share";
 import { type OpenDocument, type OpenNote, openNotes, useRunningSync } from "../editor/sync";
 import { MOUSE, VIEWS, type View } from "../editor/options";
 import { platform } from "../platform";
@@ -31,7 +32,9 @@ import { Counter, createStats, StatsLines } from "./Counter";
 import { restore } from "./Deleted";
 import { createOutline, hasOutline, OutlineIsland, showOutline, useHasOutline, useOutlineRoom } from "./Outline";
 import { ask, askErase, askMoveNotes } from "./overlays";
+import { askElsewhere, COMPUTER } from "./Sharing";
 import { showShortcuts } from "./Shortcuts";
+import { useToolsRoom } from "./toolsRoom";
 
 const VIEW_NAMES: Record<View, string> = { wysiwyg: "编辑", split: "对照", source: "源码", preview: "预览" };
 /** Without the two beside each other, which need the room. */
@@ -56,18 +59,6 @@ const share = (sharing: Promise<void>) =>
 		toast("没有分享成功，请再试一次");
 	});
 
-/** The tools for a mouse are in the row of the page's own buttons, between them. */
-function useToolsRoom() {
-	const page = useRef<HTMLDivElement>(null);
-	useLayoutEffect(() => {
-		for (const side of ["left", "right"]) {
-			const buttons = page.current?.querySelector<HTMLElement>(`:scope > .ui-layer > .ui-top-${side}`);
-			page.current?.style.setProperty(`--ui-tools-${side}`, `${buttons ? buttons.offsetWidth + 20 : 12}px`);
-		}
-	});
-	return page;
-}
-
 /** The page of the versions that going back takes away; the editor marks it. */
 function versionsPage(note: HTMLElement) {
 	const top = note.querySelector<HTMLElement>(".fo-versions [data-leaves]");
@@ -84,7 +75,7 @@ interface Props {
 
 export function NoteScreen({ noteId, notebookId, fresh, at }: Props) {
 	const { notebooks, notes, deleted } = useLibrary();
-	const { readOnly: byDefault, listsHidden, outlineHidden, focusMode, counter } = useSettings();
+	const { readOnly: byDefault, listsHidden, outlineHidden, focusMode, counter, syncServer } = useSettings();
 	const { leave, onBack } = usePage();
 	const page = useToolsRoom();
 	const note = notes.find((each) => each.id === noteId) ?? deleted.find((each) => each.id === noteId);
@@ -173,6 +164,13 @@ export function NoteScreen({ noteId, notebookId, fresh, at }: Props) {
 			setLink(null);
 		};
 	}, [sync, noteId]);
+	// Open on another computer as well: then it follows both.
+	const sharedHere = useSharedHere(noteId);
+	const provider = useMemo(
+		() => (sharedHere ? withShare(noteId, link?.sync) : link?.sync),
+		[sharedHere, link, noteId],
+	);
+	const shared = useShares().has(noteId);
 	useEffect(() => {
 		const open: OpenNote = {
 			save: async () => (await editor.current?.flush()) ?? true,
@@ -210,11 +208,19 @@ export function NoteScreen({ noteId, notebookId, fresh, at }: Props) {
 	useEffect(
 		() => () => {
 			window.setTimeout(() => {
-				if (empty.current && !removed.current && !isOpen(noteId)) void eraseNotes([noteId]);
+				if (empty.current && !removed.current && !isOpen(noteId) && !isShared(noteId)) void eraseNotes([noteId]);
 			});
 		},
 		[noteId],
 	);
+	/** Before it is opened elsewhere there has to be a note, if only an empty one. */
+	const begin = async () => {
+		if (findAny(noteId)) return true;
+		// Unless something comes of it, it goes when it is left.
+		empty.current = true;
+		return saveNote(noteId, notebookId, editor.current?.document() ?? emptyDocument(), null, true);
+	};
+	const menuAnchor = useRef<Anchor>(null as never);
 	/** The page goes too; what was just written is kept first. */
 	const leaveWith = (run: () => void) => {
 		editor.current?.flush();
@@ -275,8 +281,16 @@ export function NoteScreen({ noteId, notebookId, fresh, at }: Props) {
 			/>,
 		);
 	};
+	const elsewhereItem: MenuItem = {
+		label: "在别的电脑上写…",
+		icon: COMPUTER,
+		opens: true,
+		run: () => askElsewhere(menuAnchor.current, noteId, begin),
+	};
 	const menu = (anchor: Anchor) => {
-		if (!note) return;
+		menuAnchor.current = anchor;
+		// Nothing is written yet: it can begin on the other computer.
+		if (!note) return showOverlay(<Menu anchor={anchor} label="更多" groups={[[elsewhereItem]]} />);
 		const written = () => editor.current?.document() ?? [];
 		const counted = stats.get();
 		const groups: MenuItem[][] = trashed
@@ -334,6 +348,7 @@ export function NoteScreen({ noteId, notebookId, fresh, at }: Props) {
 						{ label: "版本历史", icon: "history", run: () => editor.current?.history() },
 					],
 					[
+						...(syncServer ? [elsewhereItem] : []),
 						{ label: "复制全文", icon: "copy", opens: true, run: copyAll },
 						{ label: "分享文字", icon: "share", run: () => void share(platform.shareText(toPlainText(written()))) },
 						{ label: "导出…", icon: "file", opens: true, run: () => exportMenu(anchor) },
@@ -411,7 +426,7 @@ export function NoteScreen({ noteId, notebookId, fresh, at }: Props) {
 					views={views}
 					onView={setView}
 					onStats={stats.set}
-					sync={link?.sync}
+					sync={provider}
 					onHistory={(close) => setHistory(() => close)}
 					confirm={ask}
 				/>
@@ -445,6 +460,13 @@ export function NoteScreen({ noteId, notebookId, fresh, at }: Props) {
 							}}
 						/>
 					) : null}
+					{shared && !trashed && !gone ? (
+						<IconButton
+							icon={COMPUTER}
+							label="正在别的电脑上写"
+							onClick={(button) => askElsewhere(from(button), noteId, begin)}
+						/>
+					) : null}
 					{outlined && columns > 1 && !gone && !other ? (
 						<IconButton
 							icon="outline"
@@ -456,7 +478,7 @@ export function NoteScreen({ noteId, notebookId, fresh, at }: Props) {
 							}
 						/>
 					) : null}
-					<IconButton icon="more" label="更多" disabled={!note} onClick={(button) => menu(from(button))} />
+					<IconButton icon="more" label="更多" disabled={!note && (gone || !syncServer)} onClick={(button) => menu(from(button))} />
 				</Islands>
 			)}
 			{outlineShown && !history && !gone ? <OutlineIsland outline={outline} onGo={goTo} /> : null}

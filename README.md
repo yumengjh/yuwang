@@ -30,6 +30,7 @@
 | 小组件 | iPhone 的主屏幕和锁定屏幕上都能放，「写笔记」和「添加待办」两种，点一下直接开始写 |
 | 带走 | 复制全文、分享文字、导出 Markdown 和 HTML、导出画板；导入 Markdown、HTML 和文本 |
 | 同步 | 可选，端到端加密，要有自己的服务器，见 [docs/server.md](docs/server.md)。自动、手动或暂停，版本历史和贴纸可以不同步 |
+| 在别的电脑上写 | 手机出一个配对码，公共电脑的浏览器里输入它，就能写这一篇，两边互相看得到；到期自动断开，那台电脑上不留内容。要先打开同步 |
 | 设置 | 主题、毛玻璃、表情样式（iPhone 上可选安卓或系统）、字体、字号、代码字号、中英文间距、排序、下拉收起键盘、工具栏在上面、下面或隐藏（用鼠标时）、浮动工具栏、字数统计、新笔记和待办存到哪里、打开时显示首页、全部笔记、某个本子或某一篇、正文宽度（电脑上）、默认只读 |
 | 返回 | 左上角的圆形按钮；iOS 从左边缘滑动；Android 用系统的返回键或手势，在首页按返回会退到后台 |
 
@@ -109,19 +110,20 @@ src/
     todo.ts        待办插件（@yumg/yuetodo），从「待办」页面改笔记里的待办、添加新的
     versions.ts    版本历史存在哪里，第一个版本，随笔记一起删除
     sync.ts        和自己的服务器同步
+    share.ts       在别的电脑上写：手机这边；guest.ts 是那台电脑，pairing.ts 是配对码和两边共用的
     editor.css     笔记怎样铺满页面：高度、字号、给顶部按钮留的空
   platform/    iOS、Android、电脑、浏览器的差别都在这里，页面代码不问自己在哪个系统上
   app/         页面栈和返回（用浏览器的历史记录）、转场、边缘滑动；宽屏上几页并排
-  screens/     首页、笔记列表、待办、笔记、最近删除、设置、选一篇笔记、我的贴纸、同步；Searchable 是带搜索的页面，
+  screens/     首页、笔记列表、待办、笔记、最近删除、设置、选一篇笔记、我的贴纸、同步、别的电脑上的那一页（Guest）；Searchable 是带搜索的页面，
                NoteList 画列表和画廊，choosing 是选择多篇
   styles/      base.css，只有这个 app 才有的样式：页面栈、笔记列表、待办、画廊、贴纸
 docs/          features.md 是功能清单，float-glass-ui.md 是界面规范，ui.md 是它在
                这个 app 里的用法，desktop.md 是电脑版的设计，
-               yu-format.md 是备份文件的格式，server.md 是同步用的服务器
+               write-elsewhere.md 是在别的电脑上写的设计，yu-format.md 是备份文件的格式，server.md 是同步用的服务器
 ios/  android/ 原生工程
 desktop/       电脑版的窗口，用 Rust 写，不在下面的工作区里：构建服务器时不会带上它
 Cargo.toml         Rust 的工作区，成员是 crates/ 下的每一个
-crates/server/     可选的同步服务器：密钥、用户和监听。同步本身在 vendor/yueditor-server
+crates/server/     可选的同步服务器：密钥、用户、在别的电脑上写，和监听。同步本身在 vendor/yueditor-server
 assets/icon.svg    图标的原图，scripts/icons.sh 生成所有尺寸（需要 macOS）
 vendor/            编辑器、画板、待办、外观和表情字体的安装包，yueditor-server 的源码，见下
 ```

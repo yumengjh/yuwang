@@ -4,6 +4,7 @@ import { push, showOverlay, usePage } from "../app/router";
 import { changeSettings, type Settings, useSettings } from "../data/settings";
 import { disconnectSync } from "../editor/sync";
 import { askConnect, askNewPassword } from "./connecting";
+import { SharedNotes } from "./Sharing";
 import { useSyncing } from "./syncing";
 
 const askStop = (then: () => void) =>
@@ -100,6 +101,7 @@ export function Sync() {
 				/>
 			</div>
 			<p className="ui-hint">{MODES[syncMode][1]}</p>
+			<SharedNotes />
 			<h2 className="ui-heading">和笔记一起同步</h2>
 			<div className="ui-card">
 				<Choice

@@ -1,3 +1,5 @@
+import { GUEST } from "./guest";
+
 /**
  * In a browser the app may be open in several tabs, all with the same notes.
  * Each says what it wrote, or an old copy in one tab would replace what was
@@ -10,9 +12,11 @@ interface Written {
 	stickers?: boolean;
 	/** About versions: only src/editor/syncVersions.ts knows what it says. */
 	versions?: unknown;
+	/** Not notes, but which ones are open on another computer. */
+	shares?: boolean;
 }
 
-const channel = typeof BroadcastChannel === "undefined" ? null : new BroadcastChannel("yuwanglu");
+const channel = GUEST || typeof BroadcastChannel === "undefined" ? null : new BroadcastChannel("yuwanglu");
 
 export type { Written };
 export const tellTabs = (written: Written) => channel?.postMessage(written);

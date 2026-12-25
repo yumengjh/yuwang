@@ -82,8 +82,8 @@ export async function keep(writing: Promise<void>, what: Written = {}) {
 /** The text of this note was written by something else than its page. */
 export const writtenElsewhere = createStore<{ noteId: string } | null>(null);
 let catchingUp = 0;
-onOtherTab(({ noteId, stickers, versions }) => {
-	if (stickers || versions || library.get().status !== "ready") return;
+onOtherTab(({ noteId, stickers, versions, shares }) => {
+	if (stickers || versions || shares || library.get().status !== "ready") return;
 	if (noteId) writtenElsewhere.set({ noteId });
 	catchUp();
 });

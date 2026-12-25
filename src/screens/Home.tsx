@@ -3,11 +3,14 @@ import { isInView } from "@yumg/yuetodo/tasks";
 import { useColumns } from "../app/columnCount";
 import { ALL_NOTES, push, type Route, useBeside } from "../app/router";
 import { emojiOf } from "../data/emoji";
+import { reopen } from "../data/guest";
 import { findNotebook, newId, useLibrary } from "../data/library";
 import { type Settings, useSettings } from "../data/settings";
 import type { Note, Notebook } from "../data/types";
+import { platform } from "../platform";
 import { askDeleteNotebook, editNotebook } from "./overlays";
 import { Searchable } from "./Searchable";
+import { COMPUTER } from "./Sharing";
 import { useSyncing } from "./syncing";
 
 /** Where a note goes that is not started inside a notebook. */
@@ -39,7 +42,7 @@ export function startRoute(notes: Note[], settings: Settings): Route {
 
 export function Home() {
 	const { notebooks, notes, deleted } = useLibrary();
-	const { defaultNotebook } = useSettings();
+	const { defaultNotebook, syncServer } = useSettings();
 	const columns = useColumns();
 	const { list } = useBeside();
 	const { byHand, askAndTell } = useSyncing();
@@ -131,6 +134,18 @@ export function Home() {
 						);
 					})}
 				</div>
+				{platform.visits && !syncServer && !notes.length && !deleted.length ? (
+					<>
+						<div className="ui-card ui-with-icons ui-apart">
+							<button type="button" className="ui-row" onClick={() => reopen(true)}>
+								<span className="ui-row-icon">{COMPUTER}</span>
+								<span className="ui-row-label">输入配对码</span>
+								<Icon name="next" size={16} />
+							</button>
+						</div>
+						<p className="ui-hint">在这台电脑上写手机里的一篇笔记，写完不留下内容。</p>
+					</>
+				) : null}
 				{deleted.length ? (
 					<div className="ui-card ui-with-icons ui-apart">
 						<button

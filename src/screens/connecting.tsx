@@ -1,17 +1,19 @@
 import { type Anchor, Icon, IconButton, Popover, toast } from "@yumg/float-glass/react";
 import { type FormEvent, type ReactNode, type Ref, useEffect, useRef, useState } from "react";
 import { closeOverlay, push, showOverlay } from "../app/router";
+import { reopen } from "../data/guest";
 import { changePassword, type FoundServer, findServer, makePassword, startWith } from "../editor/sync";
+import { platform } from "../platform";
 
 /** Typed as it is: nothing to correct. */
-const EXACT = { autoCorrect: "off", autoCapitalize: "none", spellCheck: false } as const;
+export const EXACT = { autoCorrect: "off", autoCapitalize: "none", spellCheck: false } as const;
 /** A key is not a password of a site: nothing to fill in, or to keep. */
-const NO_SITE = { autoComplete: "off", "data-1p-ignore": "", "data-lpignore": "true", "data-bwignore": "" } as const;
+export const NO_SITE = { autoComplete: "off", "data-1p-ignore": "", "data-lpignore": "true", "data-bwignore": "" } as const;
 
 const SHORTEST = 10;
 
 /** One thing at a time; what went wrong is said, and what was typed stays. */
-function useTask() {
+export function useTask() {
 	const [busy, setBusy] = useState(false);
 	const [problem, setProblem] = useState("");
 	const run = async (task: () => Promise<void>) => {
@@ -29,7 +31,7 @@ function useTask() {
 }
 type Task = ReturnType<typeof useTask>;
 
-const Problem = ({ children }: { children: string }) =>
+export const Problem = ({ children }: { children: string }) =>
 	children ? (
 		<p className="ui-danger" role="alert">
 			{children}
@@ -146,7 +148,7 @@ function useNewPassword(task: Task) {
 }
 
 /** One panel, and one step of it after another. */
-function Step(props: { title: string; onBack?(): void; onSubmit(): void; children: ReactNode }) {
+export function Step(props: { title: string; onBack?(): void; onSubmit(): void; children: ReactNode }) {
 	const submit = (e: FormEvent) => {
 		e.preventDefault();
 		props.onSubmit();
@@ -280,6 +282,11 @@ function ConnectPanel({ anchor }: { anchor: Anchor }) {
 					<button type="submit" className="ui-done" disabled={task.busy}>
 						{task.busy ? "正在连接…" : "继续"}
 					</button>
+					{platform.visits ? (
+						<button type="button" className="ui-btn ui-text" onClick={() => reopen(true)}>
+							有配对码
+						</button>
+					) : null}
 				</Step>
 			)}
 		</Popover>

@@ -12,6 +12,8 @@ axum = { version = "0.8", default-features = false, features = ["http1", "tokio"
 getrandom = { version = "0.4", features = ["std"] }
 # The same version as in yueditor-server: there can be only one SQLite.
 rusqlite = "0.34"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
 sha2 = "0.10"
 tokio = { version = "1", features = ["macros", "net", "rt", "signal", "time"] }
 yueditor-server = { path = "../../vendor/yueditor-server", features = ["s3"] }

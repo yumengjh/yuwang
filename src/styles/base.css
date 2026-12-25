@@ -752,11 +752,13 @@ mark {
 .connect {
 	width: min(calc(100vw - 16px), 320px);
 }
-.connect label {
+.connect label,
+.connect-choice {
 	display: grid;
 	gap: 6px;
 }
-.connect label span {
+.connect label span,
+.connect-choice > span {
 	padding: 0 4px;
 	color: var(--ui-soft);
 	font-size: 13px;
@@ -789,6 +791,19 @@ mark {
 	margin: -4px 0 -8px;
 	color: var(--ui-accent);
 }
+.connect-soft {
+	color: var(--ui-soft);
+}
+/* What ends it, beside what makes it last. */
+.connect-ends {
+	display: flex;
+	justify-content: space-between;
+	margin: -4px 0 -8px;
+	color: var(--ui-accent);
+}
+.connect-ends > .ui-danger {
+	color: var(--ui-danger);
+}
 /* A step of the panel in place of another. */
 .connect > :not(.connect-title) {
 	animation: ui-fade 0.18s;
@@ -809,6 +824,36 @@ mark {
 	overflow-wrap: anywhere;
 	-webkit-user-select: all;
 	user-select: all;
+}
+/* To be typed on another computer: large enough to read from the phone beside it. */
+.pair-code {
+	padding: 12px 14px;
+	text-align: center;
+}
+.pair-code code {
+	font-size: 28px;
+	letter-spacing: 0.06em;
+}
+.pair {
+	padding-top: 20vh;
+}
+.pair input {
+	font-size: 20px;
+	letter-spacing: 0.06em;
+	text-align: center;
+}
+.pair .connect-title {
+	justify-content: center;
+}
+.pair p {
+	font-size: 13px;
+}
+.pair-said {
+	align-self: center;
+	padding: 0 2px 0 15px;
+	color: var(--ui-soft);
+	font-size: 14px;
+	white-space: nowrap;
 }
 
 @media (prefers-reduced-motion: reduce) {

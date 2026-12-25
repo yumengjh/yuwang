@@ -14,6 +14,10 @@ import { repository } from "../data/repository";
 import { changeSettings, type Settings, settings } from "../data/settings";
 import { joinPacks, loadStickers, tidyStickers } from "../data/stickers";
 import { createStore } from "../data/store";
+import { alone } from "./alone";
+import { serverOf } from "./pairing";
+import { randomLetters } from "./secret";
+import { endShares, startShares } from "./share";
 import { createNoteSync, type OpenNote, openNotes } from "./syncNotes";
 import { createStickerSync } from "./syncStickers";
 import { nothingDue, startVersions, type VersionsRunning } from "./syncVersions";
@@ -53,12 +57,6 @@ const STICKERS_JOINED = "stickers-joined";
 
 /** Only one tab syncs: they share the notes, and what is remembered. */
 const LOCK = "yuwanglu:sync";
-
-/** People enter where the server is; the rest is this app's business. */
-const serverOf = (address: string, key: string) => ({
-	url: `${address}/api/sync`,
-	headers: { authorization: `Bearer ${key}` },
-});
 
 function explain(error: unknown): string {
 	if (error instanceof VaultError)
@@ -203,17 +201,6 @@ async function begin({ syncServer, syncKey, syncStickers, syncConflicts }: Setti
 	};
 }
 
-/** With nobody else doing it. `elsewhere`: called when somebody is. */
-async function alone(signal: AbortSignal, run: () => Promise<void>, elsewhere = () => {}) {
-	if (!navigator.locks) return run();
-	const mine = await navigator.locks.request(LOCK, { ifAvailable: true }, async (lock) => {
-		if (lock) await run();
-		return Boolean(lock);
-	});
-	if (mine || signal.aborted) return;
-	elsewhere();
-	await navigator.locks.request(LOCK, { signal }, run);
-}
 const ended = (signal: AbortSignal) =>
 	new Promise<void>((resolve) => {
 		if (signal.aborted) resolve();
@@ -230,6 +217,7 @@ let current: { as: string; stop: AbortController; ask(): Promise<void> } | null 
 /** Once the notes are read, and whenever the settings change, here or in another tab. */
 export function startSync() {
 	const now = settings.get();
+	startShares();
 	const as = chosen(now);
 	if (current?.as === as) return;
 	const { at } = status.get();
@@ -276,7 +264,7 @@ export function startSync() {
 				? async () => running?.sync()
 				: () => {
 						status.set({ state: "syncing", at: status.get().at });
-						asked ??= alone(signal, once)
+						asked ??= alone(LOCK, signal, once)
 							.catch(failed)
 							.finally(() => {
 								asked = null;
@@ -287,7 +275,7 @@ export function startSync() {
 	};
 	if (now.syncMode === "auto") {
 		status.set({ state: "syncing", at });
-		void alone(signal, all, () => status.set({ state: "elsewhere" })).catch(failed);
+		void alone(LOCK, signal, all, () => status.set({ state: "elsewhere" })).catch(failed);
 	} else status.set({ state: "waiting", at });
 	if (at) return;
 	void repository.sync.get(AT).then((before) => {
@@ -356,19 +344,8 @@ export async function startWith({ address, key, locked }: FoundServer, password:
 	changeSettings({ syncServer: address, syncKey: key });
 }
 
-/** Without letters that look alike, also when written by hand. */
-const LETTERS = "abcdefghjkmnpqrstuvwxyz23456789";
 /** Long enough not to be guessed, and to be written down. */
-export function makePassword() {
-	let out = "";
-	while (out.length < 23) {
-		const [byte] = crypto.getRandomValues(new Uint8Array(1));
-		if (byte >= 256 - (256 % LETTERS.length)) continue;
-		out += LETTERS[byte % LETTERS.length];
-		if (out.length % 6 === 5 && out.length < 23) out += "-";
-	}
-	return out;
-}
+export const makePassword = () => randomLetters(20, 5);
 
 /** The other devices go on, and need the new one only when they are connected again. */
 export async function changePassword(old: string, next: string): Promise<void> {
@@ -380,6 +357,7 @@ export async function changePassword(old: string, next: string): Promise<void> {
 
 /** The notes stay, here and there. Connecting again puts both together. */
 export async function disconnectSync() {
+	await endShares();
 	changeSettings({ syncServer: "", syncKey: "" });
 	const clear = () => repository.sync.clear();
 	// Another tab may be the one that syncs: not before it has stopped, or it would write some of it again.

@@ -1,4 +1,5 @@
 import { platform } from "../platform";
+import { GUEST } from "./guest";
 import { createStore } from "./store";
 
 export interface Settings {
@@ -97,6 +98,7 @@ const defaults: Settings = {
 };
 
 function read(): Settings {
+	if (GUEST) return defaults;
 	try {
 		return { ...defaults, ...JSON.parse(localStorage.getItem(KEY) ?? "{}") };
 	} catch {
@@ -112,10 +114,11 @@ export const settings = createStore(read());
 export const useSettings = settings.use;
 // Changed in another tab: this one would write the old ones back.
 window.addEventListener("storage", (e) => {
-	if (e.key === KEY) settings.set(read());
+	if (e.key === KEY && !GUEST) settings.set(read());
 });
 export function changeSettings(part: Partial<Settings>) {
 	settings.set({ ...settings.get(), ...part });
+	if (GUEST) return;
 	try {
 		localStorage.setItem(KEY, JSON.stringify(settings.get()));
 	} catch {

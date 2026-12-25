@@ -1,8 +1,8 @@
-import { OverlayHost, type Overlays, ToastHost, UiProvider } from "@yumg/float-glass/react";
-import { type ReactNode, useEffect, useLayoutEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 import { Columns } from "./app/Columns";
-import { begin, closeOverlay, type Route, showOverlay, start, usePlace } from "./app/router";
+import { begin, type Route, start } from "./app/router";
 import { useAppShortcuts } from "./app/shortcuts";
+import { Ui } from "./app/Ui";
 import { getLibrary, loadLibrary, useLibrary } from "./data/library";
 import { emojiFont, settings, useSettings } from "./data/settings";
 import { startSync } from "./editor/sync";
@@ -38,24 +38,6 @@ function render(route: Route) {
 		case "sync":
 			return <Sync />;
 	}
-}
-
-const LABELS = { back: "返回", cancel: "取消", close: "关闭" };
-
-/** The package's parts, with the app's history: going back closes what is open. */
-function Ui({ children }: { children: ReactNode }) {
-	const { overlay } = usePlace();
-	const overlays: Overlays = {
-		// What draws itself is not theirs.
-		overlay: overlay?.leave ? null : overlay,
-		show: showOverlay,
-		close: closeOverlay,
-	};
-	return (
-		<UiProvider overlays={overlays} labels={LABELS} edgeSwipeBack={platform.edgeSwipeBack}>
-			{children}
-		</UiProvider>
-	);
 }
 
 function AppShortcuts() {
@@ -122,8 +104,6 @@ export function App() {
 					</div>
 				}
 			/>
-			<OverlayHost />
-			<ToastHost />
 		</Ui>
 	);
 }

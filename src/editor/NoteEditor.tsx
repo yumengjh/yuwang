@@ -6,9 +6,11 @@ import type { SyncProvider } from "@yumg/yueditor/sync";
 import "@yumg/yueditor/style.css";
 import { type Ref, useEffect, useImperativeHandle, useMemo, useRef } from "react";
 import type { NoteDocument } from "../data/types";
+import { GUEST } from "../data/guest";
 import { emojiFont, useSettings } from "../data/settings";
 import "./board";
 import { MOUSE, PLUGINS, type View } from "./options";
+import { comesFromGuest } from "./share";
 import { noteStickers } from "./stickers";
 import { todos } from "./todo";
 import { versionChangesOf, versionsDue } from "./syncVersions";
@@ -118,7 +120,7 @@ export function NoteEditor(props: {
 	);
 	const changed = useRef(false);
 	const onChange = ({ origin }: EditorChange) => {
-		if (origin !== "remote") here.current = true;
+		if (origin !== "remote" || comesFromGuest()) here.current = true;
 		later();
 		if (changed.current) return;
 		changed.current = true;
@@ -205,7 +207,7 @@ export function NoteEditor(props: {
 				theme={theme}
 				skin={floatGlass}
 				emojiFont={emojiFont(emoji)}
-				stickers={noteStickers}
+				stickers={GUEST ? undefined : noteStickers}
 				plugins={PLUGINS}
 				onThemeChange={ignore}
 				settings={settings}

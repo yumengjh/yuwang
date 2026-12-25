@@ -1,4 +1,5 @@
-//! The editor's sync, mounted at `/api/sync`, for whoever has a key.
+//! The editor's sync, mounted at `/api/sync`, for whoever has a key. At
+//! `/api/share`: a note for another computer, see `shares.rs`.
 
 use std::error::Error;
 use std::path::PathBuf;
@@ -17,6 +18,7 @@ use yueditor_server::storage::SqliteStore;
 use yueditor_server::{Action, ErrorCode, Host, Policy, Result, ServerCore};
 
 use crate::keys::Keys;
+use crate::shares::{self, Member, Role, Shares};
 
 const DAY: Duration = Duration::from_secs(24 * 60 * 60);
 /// For requests under way when the server is told to stop.
@@ -30,15 +32,43 @@ pub struct Settings {
     pub s3: Option<S3Options>,
 }
 
-/// Users, and that each has documents of their own: `<user>/<docId>`. Files
-/// belong to the user, whichever note they are in.
-struct Users(Keys);
+/// Who may do what. Each user has documents of their own, `<user>/<docId>`,
+/// and so has each note that is open elsewhere. Files belong to the user,
+/// whichever note they are in.
+pub struct Users {
+    pub keys: Keys,
+    pub shares: Shares,
+}
+
+pub type Core = ServerCore<SqliteStore, Users>;
+
+pub enum Who {
+    User(String),
+    Member(Member),
+}
+
+impl Who {
+    /// What stands before the names of all that is theirs.
+    fn place(&self) -> String {
+        match self {
+            Self::User(user) => user.clone(),
+            Self::Member(member) => member.place(),
+        }
+    }
+}
 
 impl Host for Users {
-    type Ctx = String;
+    type Ctx = Who;
 
-    fn authorize(&self, user: &String, doc_id: &str, _action: Action) -> bool {
-        doc_id.strip_prefix(user.as_str()).is_some_and(|rest| rest.starts_with('/'))
+    fn authorize(&self, who: &Who, doc_id: &str, action: Action) -> bool {
+        let place = who.place();
+        let Some(name) = doc_id.strip_prefix(place.as_str()).and_then(|rest| rest.strip_prefix('/')) else {
+            return false;
+        };
+        match who {
+            Who::User(_) => true,
+            Who::Member(member) => action == Action::Read || member.writes(name),
+        }
     }
 
     fn policy(&self, _doc_id: &str) -> Policy {
@@ -49,30 +79,37 @@ impl Host for Users {
         policy
     }
 
-    fn blob_owner(&self, user: &String, _action: Action) -> Option<String> {
-        Some(user.clone())
+    fn blob_owner(&self, who: &Who, action: Action) -> Option<String> {
+        let reads_only = matches!(who, Who::Member(Member { role: Role::Guest { writes: false }, .. }));
+        (action == Action::Read || !reads_only).then(|| who.place())
     }
 
     fn document_owner(&self, doc_id: &str) -> Option<String> {
-        doc_id.split_once('/').map(|(user, _)| user.into())
+        doc_id.split_once('/').map(|(place, _)| place.into())
     }
 }
 
-fn bearer(headers: &HeaderMap) -> Option<&str> {
+pub fn bearer(headers: &HeaderMap) -> Option<&str> {
     let (scheme, key) = headers.get(header::AUTHORIZATION)?.to_str().ok()?.split_once(' ')?;
     scheme.eq_ignore_ascii_case("bearer").then(|| key.trim())
 }
 
 impl HttpHost for Users {
-    fn context(&self, headers: &HeaderMap) -> Result<String> {
-        let user = bearer(headers).map(|key| self.0.user(key)).transpose();
-        user.map_err(yueditor_server::Error::internal)?.flatten().ok_or_else(|| {
-            yueditor_server::Error::new(ErrorCode::Unauthenticated, "No key, or not one of this server")
-        })
+    fn context(&self, headers: &HeaderMap) -> Result<Who> {
+        let who = |key: &str| {
+            if key.starts_with(shares::MARK) {
+                return Ok(self.shares.member(key)?.map(Who::Member));
+            }
+            Ok(self.keys.user(key)?.map(Who::User))
+        };
+        let found = bearer(headers).map(who).transpose();
+        found.map_err(|error: rusqlite::Error| yueditor_server::Error::internal(error))?.flatten().ok_or_else(
+            || yueditor_server::Error::new(ErrorCode::Unauthenticated, "No key, or not one of this server"),
+        )
     }
 
-    fn document(&self, user: &String, doc_id: String) -> String {
-        format!("{user}/{doc_id}")
+    fn document(&self, who: &Who, doc_id: String) -> String {
+        format!("{}/{doc_id}", who.place())
     }
 }
 
@@ -95,7 +132,7 @@ async fn cors(request: Request, next: Next) -> Response {
 }
 
 /// Forget what is past its time, now and then once a day.
-async fn tidy(core: Arc<ServerCore<SqliteStore, Users>>) {
+async fn tidy(core: Arc<Core>) {
     let mut days = tokio::time::interval(DAY);
     loop {
         days.tick().await;
@@ -104,7 +141,7 @@ async fn tidy(core: Arc<ServerCore<SqliteStore, Users>>) {
         // requests nor the end of the server should wait for that.
         std::thread::spawn(move || {
             let notes = || core.storage().documents()?.iter().try_for_each(|doc_id| core.maintenance(doc_id));
-            for done in [notes(), core.clean_blobs().map(|_| ())] {
+            for done in [shares::sweep(&core), notes(), core.clean_blobs().map(|_| ())] {
                 done.unwrap_or_else(|error| eprintln!("yuwang-server: maintenance: {error}"));
             }
         });
@@ -141,7 +178,9 @@ async fn told_to_stop() {
 async fn serve(settings: Settings) -> std::result::Result<(), Box<dyn Error>> {
     let Settings { listen, data, files, s3 } = settings;
     let (blobs, place) = stores(files, s3)?;
-    let core = ServerCore::new(SqliteStore::open(&data)?, Users(Keys::open(&data)?)).with_blobs(blobs)?;
+    // The keys first: the other table is used together with theirs.
+    let users = Users { keys: Keys::open(&data)?, shares: Shares::open(&data)? };
+    let core = ServerCore::new(SqliteStore::open(&data)?, users).with_blobs(blobs)?;
     let core = Arc::new(core);
     let listener = tokio::net::TcpListener::bind(&listen).await.map_err(|error| format!("{listen}: {error}"))?;
     eprintln!("yuwang-server: listening on {}, data in {data}, {place}", listener.local_addr()?);
@@ -149,7 +188,10 @@ async fn serve(settings: Settings) -> std::result::Result<(), Box<dyn Error>> {
         eprintln!("yuwang-server: there are files in {store}, which is not set up: they count as missing");
     }
     tokio::spawn(tidy(core.clone()));
-    let app = Router::new().nest("/api/sync", router(core)).layer(from_fn(cors));
+    let app = Router::new()
+        .nest("/api/sync", router(core.clone()))
+        .nest("/api/share", shares::router(core))
+        .layer(from_fn(cors));
     tokio::select! {
         done = axum::serve(listener, app).with_graceful_shutdown(told_to_stop()) => done?,
         // A connection that hangs is not waited for.

@@ -4,6 +4,8 @@
  */
 export interface Platform {
 	name: "ios" | "android" | "web" | "desktop";
+	/** Opened from an address, also on a computer that is not one's own: a note can be written there with a code. */
+	visits?: boolean;
 	/** The phone's own emoji are Android's already: no font for them, and no setting. */
 	androidEmoji?: boolean;
 	/** Pages can be dragged back from the left edge; Android has its own gesture. */
