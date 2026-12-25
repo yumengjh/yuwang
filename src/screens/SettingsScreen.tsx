@@ -179,9 +179,11 @@ export function SettingsScreen() {
 			</p>
 			<div className="ui-card ui-apart">
 				<Switch label="标出自己的修改" of="markOwn" />
+				<Switch label="显示全部备注" of="allNotes" />
 			</div>
 			<p className="ui-hint">
 				逐处恢复一个版本时，这时自己写的也标成红绿黄，可以加备注，一起接受或拒绝。平时写字不标。
+				正文右边放得下时，每处改动的备注都显示在它旁边；关掉就只显示正在看的那一处。手机上放不下，总是只显示一处。
 			</p>
 			{TOUCH ? null : (
 				<>

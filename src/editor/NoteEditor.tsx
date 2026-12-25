@@ -126,7 +126,7 @@ export function NoteEditor(props: {
 		}),
 		[noteId],
 	);
-	const { markOwn } = useSettings();
+	const { markOwn, allNotes } = useSettings();
 	const records = useMemo(
 		() =>
 			GUEST
@@ -137,7 +137,10 @@ export function NoteEditor(props: {
 					}),
 		[noteId],
 	);
-	const review = useMemo(() => ({ own: markOwn, records }), [markOwn, records]);
+	const review = useMemo(
+		() => ({ own: markOwn, cards: allNotes ? ("all" as const) : ("current" as const), records }),
+		[markOwn, allNotes, records],
+	);
 	const changed = useRef(false);
 	const onChange = ({ origin }: EditorChange) => {
 		if (origin !== "remote" || comesFromGuest()) here.current = true;
