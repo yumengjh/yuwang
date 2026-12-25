@@ -28,7 +28,16 @@ const stay = process.argv.includes("--stay");
 if (!program) throw new Error("Which server?");
 
 const folder = mkdtempSync(join(tmpdir(), "yuwang-mcp-"));
-const env = { ...process.env, YUWANG_LISTEN: "127.0.0.1:0", YUWANG_DATA: join(folder, "try.db"), YUWANG_MCP: "1" };
+/** What it calls itself for those that sign in, as behind a proxy; nobody connects to it. */
+const PUBLIC = "http://localhost:9";
+const env = {
+	...process.env,
+	YUWANG_LISTEN: "127.0.0.1:0",
+	YUWANG_DATA: join(folder, "try.db"),
+	YUWANG_MCP: "1",
+	YUWANG_PUBLIC_URL: PUBLIC,
+	YUWANG_OAUTH_REGISTER: "1",
+};
 const server = spawn(resolve(program), [], { env, stdio: ["ignore", "ignore", "pipe"] });
 try {
 	const address = await new Promise((done, failed) => {
@@ -82,7 +91,9 @@ async function walk(address, headers) {
 				...books.map(([id, name]) => ({ id, type: "notebook", props: { name, createdAt: 1 } })),
 				...[...notes].map(([id, { props }]) => ({ id, type: "note", props, version: props.updatedAt })),
 			],
-			put: async () => {},
+			put: async ({ id, type, props }, blocks) => {
+				if (type === "note") notes.set(id, { props, blocks: blocks ?? notes.get(id).blocks });
+			},
 			remove: async () => {},
 			read: async (id) => notes.get(id)?.blocks ?? null,
 		},
@@ -184,6 +195,137 @@ async function walk(address, headers) {
 	library.changed();
 	await library.sync();
 	assert.equal((await ask(all, "search_notes", { query: "帽子" })).total, 1);
+
+	// Asked for: the device gets it, whole, and what it decides comes back.
+	const requests = new Map();
+	const inbox = new Map();
+	const asked = createLibrarySync({
+		...at,
+		name: "requests",
+		pullInterval: 0,
+		codec: createVaultCodec({ ...at, keys }),
+		state: {
+			get: async (key) => inbox.get(key),
+			set: async (key, value) => void inbox.set(key, structuredClone(value)),
+			delete: async (key) => void inbox.delete(key),
+		},
+		host: {
+			items: () => [...requests].map(([id, props]) => ({ id, type: "request", props })),
+			put: async ({ id, props }) => void requests.set(id, props),
+			remove: async (ids) => ids.forEach((id) => requests.delete(id)),
+			read: async () => null,
+		},
+	});
+	const helper = await make("先问我", { preset: "ask" });
+	const wanted = await ask(helper, "update_blocks", {
+		id: "n1",
+		rev: (await ask(helper, "read_note", { id: "n1" })).rev,
+		why: "改到周日",
+		edits: [
+			{ do: "set", block: "p", markdown: "周日去海边，带上防晒霜。" },
+			{ do: "set", block: "pic", markdown: "![海边](yueditor:file/pic)" },
+		],
+	});
+	assert.equal(wanted.status, "pending", wanted.error);
+	await asked.sync();
+	const [[id, request]] = requests;
+	assert.equal(id, wanted.request);
+	assert.equal(request.by, "先问我");
+	assert.deepEqual(request.changes.map((change) => change.before), [trip[1], trip[3]]);
+	assert.deepEqual(request.changes[1].after, { ...trip[3], props: { src: picture, alt: "海边" } });
+	const waiting = ask(helper, "get_requests", { request: id, wait: true });
+	requests.set(id, { ...request, decidedAt: Date.now(), decisions: Object.fromEntries(request.changes.map((change, i) => [change.id, { accepted: !i }])) });
+	asked.changed();
+	await asked.sync();
+	const [told] = (await waiting).requests;
+	assert.deepEqual([told.status, ...told.changes.map((change) => change.status)], ["decided", "accepted", "rejected"]);
+
+	// Done at once: the other blocks come back as they were.
+	const hand = await make("放手", { preset: "free" });
+	const dot = randomBytes(40_000).toString("base64");
+	assert.equal((await ask(hand, "edit_note", { id: "n1", why: "日期", edits: [{ old: "周末", new: "周六" }] })).status, "applied");
+	assert.equal((await ask(hand, "add_file", { id: "n1", name: "点", type: "image/png", base64: dot, after: "h", why: "图" })).status, "applied");
+	const made = await ask(hand, "create_note", { folder: "b1", markdown: "# 清单\n\n- [ ] 毛巾", why: "新的" });
+	await library.sync();
+	const [head, added, ...rest] = notes.get("n1").blocks;
+	assert.deepEqual(head, trip[0]);
+	assert.equal(added.props.src, `data:image/png;base64,${dot}`);
+	assert.deepEqual(rest, [text("p", "周六去海边，带上防晒霜。"), trip[2], trip[3], text("new", "记得带帽子。")]);
+	assert.deepEqual(notes.get(made.id).blocks.map((block) => block.type), ["heading", "todo"]);
+	assert.equal(notes.get(made.id).props.notebookId, "b1");
+	await versionSync.sync("n1");
+	const kept = (await versions.list("n1")).find((version) => version.createdBy === "放手");
+	assert.equal(kept.stats.blocks, trip.length + 1);
+	// And the device goes on writing on top of that.
+	notes.get("n1").blocks[2] = text("p", "周六去爬山。");
+	notes.get("n1").props = { ...notes.get("n1").props, updatedAt: Date.now() + 1000 };
+	library.changed();
+	await library.sync();
+	const last = await ask(hand, "read_note", { id: "n1" });
+	assert.equal(last.blocks[2].markdown, "周六去爬山。");
+	assert.equal(last.blocks.length, 6);
+	asked.destroy();
+
+	// One that signs in: a platform, its page in a browser, and the device that says yes.
+	const send = async (path, form) => {
+		const answer = await fetch(`${address}${path}`, { method: "POST", body: new URLSearchParams(form) });
+		return { status: answer.status, ...(await answer.json()) };
+	};
+	const refused = await fetch(`${address}/mcp`, { method: "POST" });
+	assert.equal(refused.status, 401);
+	const [, about] = /resource_metadata="([^"]+)"/.exec(refused.headers.get("www-authenticate"));
+	const { resource, authorization_servers: servers } = await (await fetch(about.replace(PUBLIC, address))).json();
+	assert.deepEqual([resource, servers], [`${PUBLIC}/mcp`, [PUBLIC]]);
+	const { client_id } = await (
+		await fetch(`${address}/oauth/register`, {
+			method: "POST",
+			body: JSON.stringify({ client_name: "某个平台", redirect_uris: ["https://platform.example/back"] }),
+		})
+	).json();
+	const signIn = async (answer) => {
+		const code_verifier = randomBytes(40).toString("base64url");
+		const code_challenge = createHash("sha256").update(code_verifier).digest("base64url");
+		const back = { client_id, redirect_uri: "https://platform.example/back", resource };
+		const query = new URLSearchParams({ ...back, response_type: "code", code_challenge, code_challenge_method: "S256", state: "s" });
+		const page = await (await fetch(`${address}/oauth/authorize?${query}`)).text();
+		const [, code] = />([0-9A-Z]{4}-[0-9A-Z]{4})</.exec(page);
+		const [, ticket] = /data-ticket="(\w+)"/.exec(page);
+		const who = await agents(`/connect/${code}`);
+		assert.deepEqual([who.name, who.back, who.host], ["某个平台", "platform.example", null]);
+		await agents(`/connect/${code}`, await answer());
+		const { go } = await send("/oauth/wait", { ticket });
+		const said = new URL(go).searchParams;
+		assert.equal(said.get("state"), "s");
+		if (said.has("error")) return said.get("error");
+		return send("/oauth/token", { ...back, grant_type: "authorization_code", code: said.get("code"), code_verifier });
+	};
+	const yes = (may) => async () => {
+		const secret = `yc_${[...randomBytes(40)].map((byte) => letters[byte % 32]).join("")}`;
+		return { name: "平台", secret, wrapped: await wrapKeysForAgent(at, PASSWORD, secret), may };
+	};
+	assert.equal(await signIn(() => ({ refused: true })), "access_denied");
+	const tokens = await signIn(yes({ preset: "read", where: { folders: ["b1"] } }));
+	assert.equal((await ask({ key: tokens.access_token }, "read_note", { id: made.id })).title, "清单");
+	assert((await ask({ key: tokens.access_token }, "read_note", { id: "n2" })).error);
+	const renew = (refresh_token) => send("/oauth/token", { grant_type: "refresh_token", refresh_token, client_id });
+	const next = await renew(tokens.refresh_token);
+	assert.equal((await ask({ key: next.access_token }, "list_notes")).total, (await ask(some, "list_notes")).total);
+	assert.equal((await renew((await renew(next.refresh_token)).access_token)).error, "invalid_grant");
+	const signed = async () => (await agents("")).agents.filter((agent) => agent.login);
+	const [platform] = await signed();
+	assert.deepEqual([platform.name, platform.prefix, platform.login], ["平台", "", { host: "", over: false }]);
+	// Its end, and the same one again.
+	await send("/oauth/revoke", { token: next.refresh_token });
+	const status = async (key) =>
+		(await fetch(`${address}/mcp`, { method: "POST", headers: { authorization: `Bearer ${key}` } })).status;
+	assert.equal(await status(next.access_token), 401);
+	assert.equal((await signed())[0].login.over, true);
+	const again = await signIn(yes({ preset: "ask" }));
+	assert.deepEqual((await signed()).map((agent) => [agent.id, agent.may.preset]), [[platform.id, "ask"]]);
+	assert.notEqual(await status(again.access_token), 401);
+	await agents(`/${platform.id}/remove`, {});
+	assert.equal(await status(again.access_token), 401);
+	assert.equal((await renew(again.refresh_token)).error, "invalid_grant");
 
 	const { calls } = await agents(`/${all.id}/calls`);
 	assert(calls.some((call) => call.tool === "read_note" && call.notes[0] === "n1"));

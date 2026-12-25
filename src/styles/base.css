@@ -925,6 +925,19 @@ mark {
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
+/* Read from another screen, letter by letter. */
+.connect .agent-code {
+	font: 500 20px / 1.2 ui-monospace, Menlo, monospace;
+	letter-spacing: 1px;
+}
+.connect .agent-code::placeholder {
+	font: 400 16px / 1.35 var(--ui-font);
+	letter-spacing: 0;
+}
+.connect .agent-no {
+	width: 100%;
+	color: var(--ui-accent);
+}
 .agent-call .ui-row-label {
 	flex: 1;
 	min-width: 0;
@@ -933,6 +946,99 @@ mark {
 .agent-call .ui-row-value {
 	flex: none;
 	font-size: 13px;
+}
+/* What an AI tool asks: answered on the spot. */
+.request {
+	display: grid;
+	gap: 8px;
+	margin-bottom: 10px;
+	padding: 14px;
+	font-size: 15px;
+	overflow-wrap: anywhere;
+}
+/* These are not rows, with a line between them. */
+.ui-card.request > *::before {
+	content: none;
+}
+.request p {
+	margin: 0;
+}
+.request-head {
+	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: 12px;
+}
+.request-head strong {
+	font-size: 16px;
+	font-weight: var(--ui-strong);
+}
+.request-head time {
+	flex: none;
+	color: var(--ui-soft);
+	font-size: 13px;
+	font-variant-numeric: tabular-nums;
+}
+.request-words {
+	white-space: pre-wrap;
+}
+.request-soft {
+	color: var(--ui-soft);
+	font-size: 14px;
+}
+.request-link {
+	justify-self: start;
+	padding: 6px 0;
+	color: var(--ui-accent);
+	font-size: 14px;
+	text-align: start;
+}
+/* How a new note begins, as a piece of paper. */
+.request-preview {
+	max-height: 9.5em;
+	padding: 10px 12px;
+	overflow-y: auto;
+	border-radius: 11px;
+	background: var(--ui-fill);
+	font-size: 14px;
+	line-height: 1.5;
+	white-space: pre-wrap;
+}
+.request-choices {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+.request-choices > .ui-btn {
+	height: auto;
+	min-height: 40px;
+	padding-block: 6px;
+	border-radius: 20px;
+	background: var(--ui-fill);
+	text-align: start;
+}
+.request-choices > .ui-btn[aria-pressed="true"] {
+	background: var(--ui-tint);
+	color: var(--ui-accent);
+}
+.request > input {
+	width: 100%;
+	min-height: 44px;
+	padding: 0 14px;
+	border: 0;
+	border-radius: 11px;
+	background: var(--ui-fill);
+	color: inherit;
+	font: 400 16px / 1.35 var(--ui-font);
+	caret-color: var(--ui-accent);
+}
+.request > input::placeholder {
+	color: var(--ui-soft);
+}
+.request-ends {
+	display: flex;
+	justify-content: flex-end;
+	gap: 8px;
 }
 /* To be typed on another computer: large enough to read from the phone beside it. */
 .pair-code {

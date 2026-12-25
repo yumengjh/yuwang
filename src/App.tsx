@@ -5,6 +5,7 @@ import { useAppShortcuts } from "./app/shortcuts";
 import { Ui } from "./app/Ui";
 import { getLibrary, loadLibrary, useLibrary } from "./data/library";
 import { emojiFont, settings, useSettings } from "./data/settings";
+import { loadRequests } from "./editor/requests";
 import { startSync } from "./editor/sync";
 import { platform } from "./platform";
 import { ChooseNote } from "./screens/ChooseNote";
@@ -12,6 +13,7 @@ import { Deleted } from "./screens/Deleted";
 import { Home, newNote, startRoute } from "./screens/Home";
 import { NoteScreen } from "./screens/Note";
 import { Notes } from "./screens/Notes";
+import { Requests } from "./screens/Requests";
 import { Reminders } from "./screens/Reminders";
 import { startReminding } from "./screens/reminding";
 import { SettingsScreen } from "./screens/SettingsScreen";
@@ -32,6 +34,8 @@ function render(route: Route) {
 			return <Reminders />;
 		case "deleted":
 			return <Deleted />;
+		case "requests":
+			return <Requests />;
 		case "note":
 			return <NoteScreen {...route} />;
 		case "settings":
@@ -90,6 +94,8 @@ export function App() {
 			else start(newNote(getLibrary().notebooks, settings.get().defaultNotebook));
 		});
 		startReminding();
+		// The first page says how many there are.
+		void loadRequests().catch(console.error);
 	}, [ready]);
 
 	if (status === "loading" || (ready && !begun)) return null;

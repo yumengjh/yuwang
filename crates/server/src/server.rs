@@ -5,7 +5,7 @@
 use std::error::Error;
 use std::net::SocketAddr;
 use std::path::PathBuf;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
 use axum::extract::Request;
@@ -21,6 +21,7 @@ use yueditor_server::{Action, ErrorCode, Host, Policy, Result, ServerCore};
 
 use crate::agents::{self, Agents, Desk};
 use crate::keys::Keys;
+use crate::logins;
 use crate::shares::{self, Member, Role, Shares};
 
 const DAY: Duration = Duration::from_secs(24 * 60 * 60);
@@ -35,6 +36,10 @@ pub struct Settings {
     pub s3: Option<S3Options>,
     /// For AI tools, behind so many proxies. `None`: there is no such thing.
     pub mcp: Option<usize>,
+    /// How the server is reached from outside, for AI tools that sign in.
+    pub public: Option<String>,
+    /// Whether any of them may register, see `yueditor_mcp::oauth`.
+    pub register: bool,
 }
 
 /// Who may do what. Each user has documents of their own, `<user>/<docId>`,
@@ -182,7 +187,7 @@ async fn told_to_stop() {
 }
 
 async fn serve(settings: Settings) -> std::result::Result<(), Box<dyn Error>> {
-    let Settings { listen, data, files, s3, mcp } = settings;
+    let Settings { listen, data, files, s3, mcp, public, register } = settings;
     let (blobs, place) = stores(files, s3)?;
     // The keys first: the other table is used together with theirs.
     let users = Users { keys: Keys::open(&data)?, shares: Shares::open(&data)? };
@@ -200,9 +205,19 @@ async fn serve(settings: Settings) -> std::result::Result<(), Box<dyn Error>> {
     let mut tools = Router::new();
     if let Some(proxies) = mcp {
         let all = Arc::new(Agents::open(&data)?);
-        let (endpoint, sessions) = agents::endpoint(&core, all.clone(), &data, proxies)?;
+        let opened = Arc::<OnceLock<_>>::default();
+        let sign_in = public.map(|public| {
+            logins::open(logins::Settings { public, proxies, register }, all.clone(), opened.clone())
+        });
+        let oauth = sign_in.transpose()?;
+        let (endpoint, sessions) = agents::endpoint(&core, all.clone(), &data, proxies, oauth.as_ref())?;
+        let _ = opened.set(sessions.clone());
         tools = tools.nest("/mcp", endpoint);
-        app = app.nest("/api/agents", agents::router(Desk { core: core.clone(), agents: all.clone(), sessions }));
+        if let Some(oauth) = &oauth {
+            tools = tools.merge(oauth.router());
+        }
+        let desk = Desk { core: core.clone(), agents: all.clone(), sessions, oauth };
+        app = app.nest("/api/agents", agents::router(desk));
         agents = Some(all);
     }
     tokio::spawn(tidy(core, agents));

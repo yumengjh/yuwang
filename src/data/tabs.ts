@@ -14,6 +14,8 @@ interface Written {
 	versions?: unknown;
 	/** Not notes, but what was accepted and rejected in them. */
 	records?: boolean;
+	/** Not notes, but what AI tools ask for. */
+	requests?: boolean;
 	/** Not notes, but which ones are open on another computer. */
 	shares?: boolean;
 }

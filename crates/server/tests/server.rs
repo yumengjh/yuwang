@@ -508,7 +508,7 @@ fn ai_tools_belong_to_a_user() {
     let (ann, bob) = (server.key("ann"), server.key("bob"));
     let read = r#"{"preset":"read"}"#;
     assert_eq!(server.agents("GET", "", None, "").0, 401);
-    assert_eq!(server.agents("GET", "", Some(&ann), ""), (200, r#"{"agents":[]}"#.into()));
+    assert_eq!(server.agents("GET", "", Some(&ann), ""), (200, r#"{"agents":[],"signIn":false}"#.into()));
 
     // What could not be used later is not taken.
     for (body, what) in [
@@ -531,7 +531,7 @@ fn ai_tools_belong_to_a_user() {
     assert!(!list.contains(&sha(AGENT)) && !list.contains("AAAA"), "{list}");
 
     // Somebody else neither sees nor changes it, and is told as of one that is not there.
-    assert_eq!(server.agents("GET", "", Some(&bob), "").1, r#"{"agents":[]}"#);
+    assert_eq!(server.agents("GET", "", Some(&bob), "").1, r#"{"agents":[],"signIn":false}"#);
     for route in [format!("/{id}"), format!("/{id}/remove"), "/none".into()] {
         assert_eq!(server.agents("POST", &route, Some(&bob), "{}").0, 404, "{route}");
     }
@@ -588,4 +588,40 @@ fn ai_tools_belong_to_a_user() {
     assert!(server.command(&["agent", "remove", "Two"]).status.success());
     assert!(!server.command(&["agent", "remove", "Two"]).status.success());
     assert_eq!(server.tool(AGENT, "get_status").0, 401);
+}
+
+#[test]
+fn signing_in_is_offered_only_where_it_can_work() {
+    let first = Server::start("sign-in");
+    let key = first.key("ann");
+    let (server, _) = Server::again(first.data.clone(), MCP);
+    let get =
+        |server: &Server, path: &str, key: Option<&str>| server.send(&format!("GET {path} HTTP/1.1"), key, "");
+    assert_eq!(get(&server, "/.well-known/oauth-protected-resource/mcp", None).0, 404);
+    assert!(get(&server, "/api/agents", Some(&key)).2.contains(r#""signIn":false"#));
+    assert!(!server.mcp(None, "", "tools/list", "{}").1.contains("resource_metadata"));
+
+    let public = [MCP[0], ("YUWANG_PUBLIC_URL", "https://Notes.example.com:443/")];
+    let (server, _) = Server::again(first.data.clone(), &public);
+    let (status, headers, about) = get(&server, "/.well-known/oauth-protected-resource/mcp", None);
+    assert!(status == 200 && about.contains(r#""resource":"https://notes.example.com/mcp""#), "{about}");
+    // Pages of others have no business there.
+    assert!(!headers.contains("access-control"), "{headers}");
+    let (_, headers, _) = server.mcp(None, "", "tools/list", "{}");
+    assert!(
+        headers.contains("resource_metadata=\"https://notes.example.com/.well-known/oauth-protected-resource/mcp")
+    );
+    assert_eq!(get(&server, "/oauth/register", None).0, 404);
+    let (status, headers, page) = get(&server, "/oauth/authorize?client_id=%3Cscript%3E", None);
+    assert!(status == 400 && headers.contains("script-src 'none'") && !page.contains("<script"), "{page}");
+    assert_eq!(get(&server, "/api/agents/connect/ABCD-EFGH", Some(&key)).0, 404);
+    assert_eq!(get(&server, "/api/agents/connect/ABCD-EFGH", None).0, 401);
+
+    let wrong = Command::new(PROGRAM)
+        .env("YUWANG_DATA", &first.data)
+        .envs([MCP[0], ("YUWANG_PUBLIC_URL", "notes.example.com")])
+        .env("YUWANG_LISTEN", "127.0.0.1:0")
+        .output()
+        .unwrap();
+    assert!(!wrong.status.success() && String::from_utf8_lossy(&wrong.stderr).contains("public address"));
 }

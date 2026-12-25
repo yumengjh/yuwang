@@ -8,8 +8,10 @@ import { findNotebook, newId, useLibrary } from "../data/library";
 import { type Settings, useSettings } from "../data/settings";
 import type { Note, Notebook } from "../data/types";
 import { listedNotes } from "../editor/todo";
+import { placesNow, useRequests } from "../editor/requests";
 import { platform } from "../platform";
 import { askDeleteNotebook, editNotebook } from "./overlays";
+import { SPARK } from "./Requests";
 import { Searchable } from "./Searchable";
 import { COMPUTER } from "./Sharing";
 import { useSyncing } from "./syncing";
@@ -52,6 +54,8 @@ export function Home() {
 	let toDo = 0;
 	for (const { tasks } of listedNotes(notes, notebooks, todoNote))
 		for (const task of tasks ?? []) if (!task.checked && isInView(task, "all")) toDo++;
+	const { others, done } = useRequests();
+	const asked = others.length + placesNow();
 	const write = () => push(newNote(notebooks, defaultNotebook));
 	const shown = list?.screen === "notes" ? (findNotebook(list.notebookId)?.id ?? null) : undefined;
 	const isShown = (notebookId: string | null) => shown === notebookId || undefined;
@@ -93,6 +97,19 @@ export function Home() {
 						<span className="ui-row-value">{toDo}</span>
 						<Icon name="next" size={16} />
 					</button>
+					{asked || done.length ? (
+						<button
+							type="button"
+							className="ui-row"
+							aria-current={list?.screen === "requests" || undefined}
+							onClick={() => push({ screen: "requests" })}
+						>
+							<span className="ui-row-icon">{SPARK}</span>
+							<span className="ui-row-label">AI 的请求</span>
+							<span className="ui-row-value">{asked || ""}</span>
+							<Icon name="next" size={16} />
+						</button>
+					) : null}
 				</div>
 				<div className="ui-heading-row">
 					<h2 className="ui-heading">本子</h2>

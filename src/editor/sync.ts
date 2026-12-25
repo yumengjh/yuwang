@@ -19,6 +19,7 @@ import { serverOf } from "./pairing";
 import { randomLetters } from "./secret";
 import { endShares, startShares } from "./share";
 import { createRecordSync, loadRecords } from "./records";
+import { createRequestSync, forgetRequests, loadRequests, tidyRequests } from "./requests";
 import { createNoteSync, type OpenNote, openNotes } from "./syncNotes";
 import { createStickerSync } from "./syncStickers";
 import { nothingDue, startVersions, type VersionsRunning } from "./syncVersions";
@@ -80,7 +81,7 @@ export function explain(error: unknown): string {
 
 /* --------------------------------- running -------------------------------- */
 
-type Part = "notes" | "stickers" | "versions" | "records";
+type Part = "notes" | "stickers" | "versions" | "records" | "requests";
 type PartState = "syncing" | "synced" | "offline" | "error";
 const WORST: PartState[] = ["error", "offline", "syncing", "synced"];
 const REMEMBER_AT_MS = 60_000;
@@ -153,6 +154,7 @@ async function begin({ syncServer, syncKey, syncStickers, syncConflicts }: Setti
 	let stickers: LibrarySync | null = null;
 	let versions: VersionsRunning | null = null;
 	let records: LibrarySync | null = null;
+	let requests: LibrarySync | null = null;
 	let stopped = false;
 	/** The notes first; those of a device that is new may take a while. */
 	const others = (async () => {
@@ -187,6 +189,18 @@ async function begin({ syncServer, syncKey, syncStickers, syncConflicts }: Setti
 			onStatus: (state, error) => report("records", state as PartState, error),
 		});
 		also.push(join(RECORDS_JOINED, records));
+		await loadRequests();
+		if (stopped) return;
+		requests = createRequestSync({
+			...shared,
+			// An AI tool may be waiting for the answer.
+			pullInterval: 10_000,
+			onStatus(state, error) {
+				if (state === "synced") void tidyRequests().catch(console.error);
+				report("requests", state as PartState, error);
+			},
+		});
+		also.push(requests.sync());
 		await Promise.allSettled(also);
 	})().catch(console.error);
 
@@ -194,6 +208,7 @@ async function begin({ syncServer, syncKey, syncStickers, syncConflicts }: Setti
 		notes.changed();
 		stickers?.changed();
 		records?.changed();
+		requests?.changed();
 	});
 	linked.set(notes);
 	return {
@@ -201,7 +216,7 @@ async function begin({ syncServer, syncKey, syncStickers, syncConflicts }: Setti
 			// Pages of open notes link themselves first: then what is written there goes along.
 			await new Promise((resolve) => window.setTimeout(resolve));
 			await others;
-			await Promise.allSettled([notes.sync(), stickers?.sync(), versions?.sync(), records?.sync()]);
+			await Promise.allSettled([notes.sync(), stickers?.sync(), versions?.sync(), records?.sync(), requests?.sync()]);
 		},
 		stop() {
 			stopped = true;
@@ -210,6 +225,7 @@ async function begin({ syncServer, syncKey, syncStickers, syncConflicts }: Setti
 			notes.destroy();
 			stickers?.destroy();
 			records?.destroy();
+			requests?.destroy();
 			versions?.stop();
 		},
 	};
@@ -373,7 +389,10 @@ export async function changePassword(old: string, next: string): Promise<void> {
 export async function disconnectSync() {
 	await endShares();
 	changeSettings({ syncServer: "", syncKey: "" });
-	const clear = () => repository.sync.clear();
+	const clear = async () => {
+		await repository.sync.clear();
+		await forgetRequests();
+	};
 	// Another tab may be the one that syncs: not before it has stopped, or it would write some of it again.
 	await (navigator.locks ? navigator.locks.request(LOCK, clear) : clear());
 }

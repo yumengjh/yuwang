@@ -135,4 +135,7 @@ export interface Repository {
 	readRecords(noteId: string): Promise<unknown[] | null>;
 	/** All of a note; null: it has none any more. */
 	writeRecords(noteId: string, kept: { records: unknown[]; updatedAt: number } | null): Promise<void>;
+	/** What AI tools ask for. Only src/editor/requests.ts knows what is in one. */
+	loadRequests(): Promise<{ id: string }[]>;
+	writeRequests(put: { id: string }[], gone: string[]): Promise<void>;
 }

@@ -13,15 +13,17 @@ export type Route =
 	| { screen: "reminders" }
 	/** Recently deleted. */
 	| { screen: "deleted" }
-	/** `fresh`: just started, the keyboard should come up. `at`: the block to show first. */
-	| { screen: "note"; noteId: string; notebookId: string; fresh?: boolean; at?: string }
+	/** `fresh`: just started, the keyboard should come up. `at`: the block to show first. `show`: what an AI tool asks for in it, or what was changed. */
+	| { screen: "note"; noteId: string; notebookId: string; fresh?: boolean; at?: string; show?: "review" | "records" }
 	| { screen: "settings" }
 	/** The user's own stickers. */
 	| { screen: "stickers" }
 	/** Which note new to-dos go into, or the app opens with. */
 	| { screen: "chooseNote"; use: "todos" | "start" }
 	| { screen: "sync" }
-	/** AI tools that may read the notes. */
+	/** What AI tools ask for. */
+	| { screen: "requests" }
+	/** AI tools that may read the notes, or change them. */
 	| { screen: "agents" }
 	| { screen: "agent"; agentId: string };
 
@@ -34,6 +36,7 @@ export const DEPTH: Record<Route["screen"], number> = {
 	notes: 1,
 	todos: 1,
 	deleted: 1,
+	requests: 1,
 	note: 2,
 	settings: 2,
 	stickers: 3,

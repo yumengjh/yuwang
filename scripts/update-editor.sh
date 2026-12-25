@@ -29,7 +29,7 @@ rsync -a --delete --exclude target --exclude Cargo.lock --exclude .gitignore --e
 	"$source/server-rs/" vendor/yueditor-server/
 echo "yueditor-server $(sed -n 's/^version = "\(.*\)"/\1/p' vendor/yueditor-server/Cargo.toml | head -1), source"
 rsync -a --delete --exclude target --exclude Cargo.lock --exclude .gitignore --exclude tests \
-	--exclude 'js/*.mjs' --exclude js/entry.js --exclude js/globals.js --exclude js/fixture.json \
+	--exclude 'js/*.mjs' --exclude js/entry.js --exclude js/edit.js --exclude js/blocks.js --exclude js/globals.js --exclude js/fixture.json \
 	"$source/mcp-rs/" vendor/yueditor-mcp/
 # Its neighbour has another name here.
 sed 's|"\.\./server-rs"|"../yueditor-server"|' "$source/mcp-rs/Cargo.toml" > vendor/yueditor-mcp/Cargo.toml

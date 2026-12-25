@@ -3,6 +3,7 @@
 
 mod agents;
 mod keys;
+mod logins;
 mod server;
 mod shares;
 
@@ -29,7 +30,10 @@ YUWANG_FILES (a directory; yuwang.files beside the data).
 Files in S3 instead: YUWANG_S3_ENDPOINT, _BUCKET, _REGION, _KEY, _SECRET,
 and if needed _PREFIX and _PATH_STYLE (true or false).
 YUWANG_MCP=1 lets AI tools connect at /mcp, with keys that the app makes;
-YUWANG_PROXIES (0): how many proxies stand in front of the server.";
+YUWANG_PROXIES (0): how many proxies stand in front of the server.
+YUWANG_PUBLIC_URL=https://notes.example.com lets those sign in that cannot be
+given a key (claude.ai, ChatGPT); YUWANG_OAUTH_REGISTER=1 also programs that
+have no address of their own.";
 
 fn setting(name: &str, default: &str) -> String {
     std::env::var(name).ok().filter(|value| !value.is_empty()).unwrap_or_else(|| default.into())
@@ -59,13 +63,19 @@ fn s3() -> Result<Option<S3Options>, String> {
 
 /// `None` unless it is wanted; otherwise how many proxies there are.
 fn mcp() -> Result<Option<usize>, String> {
-    match setting("YUWANG_MCP", "0").as_str() {
-        "0" | "false" => return Ok(None),
-        "1" | "true" => {}
-        _ => return Err("YUWANG_MCP is 1 or 0".into()),
+    if !yes("YUWANG_MCP")? {
+        return Ok(None);
     }
     let proxies = setting("YUWANG_PROXIES", "0");
     proxies.parse().map(Some).map_err(|_| "YUWANG_PROXIES is a number".into())
+}
+
+fn yes(name: &str) -> Result<bool, String> {
+    match setting(name, "0").as_str() {
+        "0" | "false" => Ok(false),
+        "1" | "true" => Ok(true),
+        _ => Err(format!("{name} is 1 or 0")),
+    }
 }
 
 /// The agent that is meant: there must be exactly one.
@@ -88,7 +98,9 @@ fn run() -> Result<(), Box<dyn Error>> {
             let files =
                 std::env::var_os("YUWANG_FILES").filter(|value| !value.is_empty()).map_or(beside, Into::into);
             let listen = setting("YUWANG_LISTEN", "127.0.0.1:8787");
-            server::run(Settings { listen, data, files, s3: s3()?, mcp: mcp()? })?;
+            let public = Some(setting("YUWANG_PUBLIC_URL", "")).filter(|url| !url.is_empty());
+            let register = yes("YUWANG_OAUTH_REGISTER")?;
+            server::run(Settings { listen, data, files, s3: s3()?, mcp: mcp()?, public, register })?;
         }
         ["key", "add", user] => {
             let key = Keys::open(&data)?.add(user)?;
@@ -108,7 +120,13 @@ fn run() -> Result<(), Box<dyn Error>> {
         ["agent", "list"] => {
             Keys::open(&data)?;
             for it in Agents::open(&data)?.list(None)? {
-                println!("{}  {:<16}  {}…  {}", it.id, it.user, it.prefix, it.name);
+                // One that signed in has no key.
+                let how =
+                    it.login.as_ref().map_or(format!("{}…", it.prefix), |login| match login.host.as_str() {
+                        "" => "signed in".into(),
+                        host => host.into(),
+                    });
+                println!("{}  {:<16}  {how}  {}", it.id, it.user, it.name);
             }
         }
         ["agent", "remove", which] => {

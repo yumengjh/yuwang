@@ -20,7 +20,7 @@
 - 有哪些用户，各有多少篇笔记，每篇有多少段、多少个历史版本；
 - 每一段和每个文件大约多大、什么时候改的，各段的先后顺序；
 - 哪些地方用到同一个文件；
-- 有哪些 AI 工具，叫什么、能看哪几个本子（只有编号，没有本子的名字），什么时候用了什么、哪一篇（也是编号）；
+- 有哪些 AI 工具，叫什么、能看哪几个本子（只有编号，没有本子的名字）、能做什么，什么时候用了什么、哪一篇（也是编号）；它们提了几份请求，看不到内容；
 - 哪一篇正在[别的电脑上写](features.md#在别的电脑上写)，到什么时候。看不到配对码。
 
 文件放在 S3 时，存储的服务商能看到用户名，以及每个文件的大小和时间。
@@ -61,6 +61,8 @@ cargo zigbuild --release -p yuwang-server --target aarch64-unknown-linux-musl   
 | `YUWANG_FILES` | 数据文件旁边，扩展名换成 `.files`，例如 `yuwang.files` | 存图片和附件的目录，没有就新建，见「图片和附件」 |
 | `YUWANG_S3_…` | 没有 | 把图片和附件放到 S3，见「放到 S3」 |
 | `YUWANG_MCP` | `0` | 设成 `1`，允许 AI 工具连接，见「AI 工具」 |
+| `YUWANG_PUBLIC_URL` | 没有 | 对外的地址，例如 `https://notes.example.com`。设了才能让 claude.ai 这类平台登录，见「在平台上登录」 |
+| `YUWANG_OAUTH_REGISTER` | `0` | 设成 `1`，也让没有自己网址的程序登录 |
 | `YUWANG_PROXIES` | `0` | 前面有几层反向代理，只有允许 AI 工具时有用。按上面的配置是 `1`。写少了，看到的是代理的地址；写多了，别人可以伪造地址 |
 
 用 systemd 长期运行。先把程序放到 `/usr/local/bin/`，建一个专用的用户：
@@ -130,7 +132,7 @@ sudo -u yuwang env YUWANG_DATA=/var/lib/yuwang/yuwang.db yuwang-server key add m
 
 ## AI 工具
 
-让 Claude 这类 AI 工具通过 [MCP](https://modelcontextprotocol.io) 读笔记。**默认不打开**，没有打开时服务器和以前完全一样。为什么这样设计见 [mcp.md](mcp.md)。
+让 Claude 这类 AI 工具通过 [MCP](https://modelcontextprotocol.io) 读笔记，在允许时改笔记。**默认不打开**，没有打开时服务器和以前完全一样。为什么这样设计见 [mcp.md](mcp.md)。
 
 1. 启动时设 `YUWANG_MCP=1`；前面有反向代理的话，再设 `YUWANG_PROXIES=1`。
 2. 反向代理多转一个路径 `/mcp`，见下面的配置。
@@ -154,7 +156,26 @@ yuwang-server agent log 工作助手          # 最近 200 次：时间、工具
 - 删掉、到期、改范围，都从下一次请求起生效。某个用户的 `yw_` 密钥全删光了，他的 AI 工具也不能用；重新生成一把又能用；到每天的清理时还没有，就一起删掉。
 - 改同步的密码，不影响已经建好的。
 - 每把每分钟最多 60 次请求，每个用户最多 50 把。记录留 90 天，不记标题、内容和搜索的词。
-- claude.ai 网页版这类要自己登录的平台还连不了，要等 OAuth。
+
+### claude.ai、ChatGPT：在平台上登录
+
+这些平台不让人填密钥，要走 OAuth。再设一个变量，写服务器对外的地址，后面什么都不带：
+
+```sh
+YUWANG_PUBLIC_URL=https://notes.example.com
+```
+
+1. 反向代理再多转两样：`/oauth/`，和 `/.well-known/` 里 `oauth-` 开头的，见下面的配置。
+2. 在平台上添加自定义连接器，地址填 `https://notes.example.com/mcp`。它会打开一个网页，上面有 8 位的连接码。
+3. 在 app 里：设置 → 同步 → AI 工具 → 输入连接码。看清楚会交给哪个域名，选本子和权限，输同步的密码，点“允许”。网页自己跳回去。
+
+- 网页上不输密码，也不会问。连接码 5 分钟内有效，只能用一次。**别人发给你的连接码不要输**：输了就是把你的笔记给他用的 AI。
+- 平台拿到的令牌 1 小时换一次，30 天没用过就要重新登录。服务器只存令牌的 SHA-256；打开笔记的钥匙跟着令牌重新包，和密钥一样，服务器自己打不开。
+- 用过的旧令牌过 1 分钟再出现，就当成被人复制了，整个登录作废，要重新连接。
+- 平台要连得到你的服务器：只在家里、公司里能访问的不行。
+- 服务器会去平台的网站（claude.ai、chatgpt.com）取它的资料，确认能跳回哪里。取不到时用程序里带的一份，所以在打不开这些网站的地方也能用；别的平台取不到就连不了。
+- 命令行工具（Claude Code、Codex 这类）直接用密钥更简单。只会动态登记的旧程序，设 `YUWANG_OAUTH_REGISTER=1` 才能登录；谁都能自称任何名字，所以默认不开。
+- 改了 `YUWANG_PUBLIC_URL`，以前的登录全部要重来。
 
 ## 域名和 HTTPS
 
@@ -186,7 +207,7 @@ server {
 		proxy_pass http://127.0.0.1:8787;    # 后面不要加斜杠，否则地址会被改写
 		client_max_body_size 64m;            # 默认只有 1m，大的图片和附件会传不上来
 	}
-	location = /mcp {                        # 只有允许 AI 工具时才要
+	location ~ ^/(mcp$|oauth/|\.well-known/oauth-) {   # 只有允许 AI 工具时才要
 		proxy_pass http://127.0.0.1:8787;
 		proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
 	}
@@ -203,7 +224,8 @@ notes.example.com {
 	handle /api/* {
 		reverse_proxy 127.0.0.1:8787
 	}
-	handle /mcp {
+	@ai path /mcp /oauth/* /.well-known/oauth-*
+	handle @ai {
 		reverse_proxy 127.0.0.1:8787
 	}
 	handle {

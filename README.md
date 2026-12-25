@@ -31,7 +31,7 @@
 | 小组件 | iPhone 的主屏幕和锁定屏幕上都能放，「写笔记」和「添加待办」两种，点一下直接开始写 |
 | 带走 | 复制全文、分享文字、导出 Markdown 和 HTML、导出画板；导入 Markdown、HTML 和文本 |
 | 同步 | 可选，端到端加密，要有自己的服务器，见 [docs/server.md](docs/server.md)。自动、手动或暂停，版本历史和贴纸可以不同步 |
-| AI 工具 | 让 Claude 这类支持 MCP 的工具读笔记，现在只能读。每个有自己的密钥、能看的本子和有效期，看得到它最近做了什么。要自己的服务器打开这个功能，默认关闭，见 [docs/server.md](docs/server.md#ai-工具) |
+| AI 工具 | 让 Claude 这类支持 MCP 的工具读和改笔记。能填密钥的用密钥，claude.ai、ChatGPT 这类在平台上登录、在 app 里点允许。每个有自己的能看的本子、能做什么（只读、先问我、放手）和有效期，看得到它最近做了什么。它要改的先标在笔记里，红绿黄看得出改了什么，一处一处接受或拒绝；要删除、移动的先问你。要自己的服务器打开这个功能，默认关闭，见 [docs/server.md](docs/server.md#ai-工具) |
 | 在别的电脑上写 | 手机出一个配对码，公共电脑的浏览器里输入它，就能写这一篇，两边互相看得到；到期自动断开，那台电脑上不留内容。要先打开同步 |
 | 设置 | 主题、毛玻璃、表情样式（iPhone 上可选安卓或系统）、字体、字号、代码字号、中英文间距、排序、下拉收起键盘、工具栏在上面、下面或隐藏（用鼠标时）、浮动工具栏、字数统计、新笔记和待办存到哪里、打开时显示首页、全部笔记、某个本子或某一篇、正文宽度（电脑上）、默认只读 |
 | 返回 | 左上角的圆形按钮；iOS 从左边缘滑动；Android 用系统的返回键或手势，在首页按返回会退到后台 |
@@ -112,18 +112,20 @@ src/
     todo.ts        待办插件（@yumg/yuetodo），从「待办」页面改笔记里的待办、添加新的
     versions.ts    版本历史存在哪里，第一个版本，随笔记一起删除
     records.ts     修改记录存在哪里、怎样同步，随笔记一起删除
+    requests.ts    AI 工具要做什么、怎么决定的：存、同步、照着去做；reviewing.ts 在打开的笔记里显示它们
+    write.ts       不打开笔记也能改它的内容，给待办页和“接受全部”用
     sync.ts        和自己的服务器同步
     share.ts       在别的电脑上写：手机这边；guest.ts 是那台电脑，pairing.ts 是配对码和两边共用的
     editor.css     笔记怎样铺满页面：高度、字号、给顶部按钮留的空
   platform/    iOS、Android、电脑、浏览器的差别都在这里，页面代码不问自己在哪个系统上
   app/         页面栈和返回（用浏览器的历史记录）、转场、边缘滑动；宽屏上几页并排
-  screens/     首页、笔记列表、待办、笔记、最近删除、设置、选一篇笔记、我的贴纸、同步、AI 工具（Agents）、别的电脑上的那一页（Guest）；Searchable 是带搜索的页面，
+  screens/     首页、笔记列表、待办、笔记、最近删除、设置、选一篇笔记、我的贴纸、同步、AI 工具（Agents）、AI 的请求（Requests）、别的电脑上的那一页（Guest）；Searchable 是带搜索的页面，
                NoteList 画列表和画廊，choosing 是选择多篇
   styles/      base.css，只有这个 app 才有的样式：页面栈、笔记列表、待办、画廊、贴纸
 docs/          features.md 是功能清单，float-glass-ui.md 是界面规范，ui.md 是它在
                这个 app 里的用法，desktop.md 是电脑版的设计，
                write-elsewhere.md 是在别的电脑上写的设计，yu-format.md 是备份文件的格式，server.md 是同步用的服务器，
-               mcp.md 是让 AI 工具读写笔记的设计，现在做到只读
+               mcp.md 是让 AI 工具读写笔记的设计
 ios/  android/ 原生工程
 desktop/       电脑版的窗口，用 Rust 写，不在下面的工作区里：构建服务器时不会带上它
 Cargo.toml         Rust 的工作区，成员是 crates/ 下的每一个
@@ -182,7 +184,7 @@ Android 上旧的系统 WebView（低于 105）不支持编辑器的部分样式
 scripts/update-editor.sh /path/to/editor-start
 ```
 
-脚本也会更新 `vendor/yueditor-server` 和 `vendor/yueditor-mcp`，它们是编辑器仓库里 `packages/server-rs` 和 `packages/mcp-rs` 的副本：不要直接改这里，下次更新会被盖掉。改过服务器这部分，用 `scripts/try-mcp.mjs` 走一遍：它自己起一个服务器，同步编的笔记，再像 AI 工具那样去读。app 里的同步和服务器要一起更新。
+脚本也会更新 `vendor/yueditor-server` 和 `vendor/yueditor-mcp`，它们是编辑器仓库里 `packages/server-rs` 和 `packages/mcp-rs` 的副本：不要直接改这里，下次更新会被盖掉。改过服务器这部分，用 `scripts/try-mcp.mjs` 走一遍：它自己起一个服务器，同步编的笔记，再像 AI 工具那样去读、提出修改、直接改，看设备收到的对不对。app 里的同步和服务器要一起更新。
 
 等 npm 上有 0.3.0 以后，把 `package.json` 里的 `file:vendor/…` 换成版本号，删掉 `vendor/` 里的安装包。`vendor/yueditor-server` 和 `vendor/yueditor-mcp` 要留着，服务器还在用。
 

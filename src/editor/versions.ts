@@ -46,6 +46,10 @@ export async function keepFirst(store: KVStore, noteId: string, document: NoteDo
 	await versions.create(noteId, { kind: "auto" }, { blocks: document as Block[] });
 }
 
+/** As it is now, before something else than its page changes much of it. */
+export const keepVersion = (noteId: string, blocks: Block[]) =>
+	versionsIn(versionStoreOf(noteId)).create(noteId, { kind: "auto" }, { blocks });
+
 /** With their notes, for good. */
 export async function forgetVersions(noteIds: string[]) {
 	for (const id of noteIds) erased.add(id);

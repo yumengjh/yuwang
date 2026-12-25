@@ -62,5 +62,7 @@ export function createMemoryRepository(): Repository {
 		loadRecordTimes: async () => [],
 		readRecords: async () => null,
 		writeRecords: async () => {},
+		loadRequests: async () => [],
+		writeRequests: async () => {},
 	};
 }

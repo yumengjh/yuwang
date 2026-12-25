@@ -12,6 +12,7 @@ import "./board";
 import { noteImages } from "./images";
 import { MOUSE, PLUGINS, type View } from "./options";
 import { recordsOf } from "./records";
+import { followRequests } from "./reviewing";
 import { comesFromGuest } from "./share";
 import { noteStickers } from "./stickers";
 import { todos } from "./todo";
@@ -64,6 +65,8 @@ export function NoteEditor(props: {
 	autoFocus?: boolean;
 	/** The block to begin at. */
 	at?: string;
+	/** Begin with what AI tools ask for in it, or with what was changed. */
+	show?: "review" | "records";
 	/** Finished to-dos are put away. */
 	hideDone?: boolean;
 	/** `here`: something was written here, not only on another device. */
@@ -126,7 +129,7 @@ export function NoteEditor(props: {
 		}),
 		[noteId],
 	);
-	const { markOwn, allNotes } = useSettings();
+	const { markOwn, allNotes, showRequests } = useSettings();
 	const records = useMemo(
 		() =>
 			GUEST
@@ -268,6 +271,15 @@ export function NoteEditor(props: {
 							latest.current.onReview(api.review.getState()?.open ? leaveReview : null),
 						),
 					];
+					if (!GUEST)
+						offs.push(
+							followRequests(api, noteId, {
+								open: showRequests || props.show === "review",
+								onCome: (by, count) =>
+									toast(`${by}提了 ${count} 处修改`, { label: "看看", run: () => api.review.setOpen(true) }),
+							}),
+						);
+					if (props.show === "records") void api.review.openRecords();
 					unwatch.current = () => {
 						for (const off of offs) off();
 					};

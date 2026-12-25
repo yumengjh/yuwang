@@ -4,6 +4,7 @@ import { emojiOf } from "../data/emoji";
 import { type NoteGroup, shortDate } from "../data/dates";
 import { splitMatches } from "../data/search";
 import type { Note, Notebook } from "../data/types";
+import { countOf, useRequests } from "../editor/requests";
 
 interface Props {
 	groups: NoteGroup[];
@@ -37,6 +38,7 @@ const Marked = ({ text, query }: { text: string; query?: string }) =>
 export function NoteList(props: Props) {
 	const { groups, view = "list", notebooks, chosen, query } = props;
 	const gallery = view === "gallery";
+	const { changes } = useRequests();
 	return groups.map((group) => (
 		<section key={group.label}>
 			{group.label ? <h2 className="ui-heading">{group.label}</h2> : null}
@@ -44,8 +46,9 @@ export function NoteList(props: Props) {
 				{group.notes.map((note) => {
 					const home = notebooks?.find((each) => each.id === note.notebookId);
 					const when = props.when?.(note) ?? shortDate(note.updatedAt);
+					const asked = countOf(changes.get(note.id) ?? []);
 					const place =
-						home || note.conflictOf ? (
+						home || note.conflictOf || asked ? (
 							<span className="note-home">
 								{home ? (
 									<>
@@ -54,6 +57,7 @@ export function NoteList(props: Props) {
 									</>
 								) : null}
 								{note.conflictOf ? <small>冲突副本</small> : null}
+								{asked ? <small>AI 改了 {asked} 处，等你看</small> : null}
 							</span>
 						) : null;
 					const body = gallery ? (

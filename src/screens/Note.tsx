@@ -25,6 +25,8 @@ import type { NoteDocument } from "../data/types";
 import { emptyDocument, summarize, toPlainText } from "../editor/document";
 import { type EditorHandle, NoteEditor } from "../editor/NoteEditor";
 import { isShared, useSharedHere, useShares, withShare } from "../editor/share";
+import { letDirect } from "../editor/agents";
+import { requestsAbout } from "../editor/requests";
 import { type OpenDocument, type OpenNote, openNotes, useRunningSync } from "../editor/sync";
 import { hasRecords, loadRecords } from "../editor/records";
 import { inboxOf } from "../editor/todo";
@@ -38,6 +40,7 @@ import { createOutline, hasOutline, OutlineIsland, showOutline, useHasOutline, u
 import { ask, askErase, askMoveNotes } from "./overlays";
 import { askElsewhere, COMPUTER } from "./Sharing";
 import { editReminder, reminderOf } from "./Reminders";
+import { askToSay, SPARK } from "./Requests";
 import { showReviewHelp } from "./ReviewHelp";
 import { showShortcuts } from "./Shortcuts";
 import { useToolsRoom } from "./toolsRoom";
@@ -77,9 +80,10 @@ interface Props {
 	fresh?: boolean;
 	/** The block it was opened for. */
 	at?: string;
+	show?: "review" | "records";
 }
 
-export function NoteScreen({ noteId, notebookId, fresh, at }: Props) {
+export function NoteScreen({ noteId, notebookId, fresh, at, show }: Props) {
 	const { notebooks, notes, deleted } = useLibrary();
 	const { readOnly: byDefault, listsHidden, outlineHidden, focusMode, counter, syncServer, todoNote } = useSettings();
 	const reminder = reminderOf(useReminders(), noteId);
@@ -99,7 +103,8 @@ export function NoteScreen({ noteId, notebookId, fresh, at }: Props) {
 	const gone = known.current && !note && !removed.current;
 	const locked = note ? isReadOnly(note, byDefault) : byDefault && Boolean(fresh);
 	// Writing in a note that opens to read, until it is left.
-	const [writing, setWriting] = useState(Boolean(fresh && !note));
+	// Opened to decide about changes, which are writing as well.
+	const [writing, setWriting] = useState(Boolean(fresh && !note) || show === "review");
 	/** Closes the versions, while they cover the note. */
 	const [history, setHistory] = useState<(() => void) | null>(null);
 	const versions = history !== null;
@@ -294,6 +299,27 @@ export function NoteScreen({ noteId, notebookId, fresh, at }: Props) {
 			/>,
 		);
 	};
+	/** About each AI tool that wants something here, or did lately. */
+	const agentItems = (anchor: Anchor): MenuItem[] => {
+		const last = new Map(requestsAbout(noteId).map((request) => [request.agent, request]));
+		return [...last.values()].flatMap((request) => [
+			{
+				label: last.size > 1 ? `${request.by}：1 小时内直接改` : "AI 接下来 1 小时直接改",
+				icon: SPARK,
+				run: () =>
+					void letDirect(request.agent, noteId).then(
+						() => toast(`接下来 1 小时，${request.by}改这篇不用先问`),
+						(error: Error) => toast(error.message),
+					),
+			},
+			{
+				label: `给${request.by}留句话…`,
+				icon: "write" as const,
+				opens: true,
+				run: () => askToSay(anchor, request),
+			},
+		]);
+	};
 	const elsewhereItem: MenuItem = {
 		label: "在别的电脑上写…",
 		icon: COMPUTER,
@@ -388,6 +414,7 @@ export function NoteScreen({ noteId, notebookId, fresh, at }: Props) {
 						// Only while the switch for them is there.
 						...(editor.current?.reviewing() ? [{ label: "编辑、对照、改后是什么", icon: "read" as const, opens: true, run: showReviewHelp }] : []),
 					],
+					agentItems(anchor),
 					[
 						...(syncServer ? [elsewhereItem] : []),
 						{ label: "复制全文", icon: "copy", opens: true, run: copyAll },
@@ -428,7 +455,7 @@ export function NoteScreen({ noteId, notebookId, fresh, at }: Props) {
 						onChange={(next) => closeOverlay(() => setView(next))}
 					/>
 				}
-				groups={groups}
+				groups={groups.filter((group) => group.length)}
 				foot={
 					<>
 						{counted ? <StatsLines stats={counted} /> : null}
@@ -459,6 +486,7 @@ export function NoteScreen({ noteId, notebookId, fresh, at }: Props) {
 					writtenAt={note?.updatedAt}
 					autoFocus={fresh && !note}
 					at={at}
+					show={trashed ? undefined : show}
 					hideDone={note?.hideDone}
 					readOnly={readOnly}
 					onSave={save}

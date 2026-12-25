@@ -31,12 +31,18 @@ export function useTask() {
 }
 type Task = ReturnType<typeof useTask>;
 
-export const Problem = ({ children }: { children: string }) =>
-	children ? (
-		<p className="ui-danger" role="alert">
+/** A panel may be higher than a phone: what is said has to be seen. */
+export function Problem({ children }: { children: string }) {
+	const line = useRef<HTMLParagraphElement>(null);
+	useEffect(() => {
+		if (children) line.current?.scrollIntoView({ block: "nearest" });
+	}, [children]);
+	return children ? (
+		<p ref={line} className="ui-danger" role="alert">
 			{children}
 		</p>
 	) : null;
+}
 
 export function Password(props: {
 	ref?: Ref<HTMLInputElement>;

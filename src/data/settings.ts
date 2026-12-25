@@ -19,6 +19,8 @@ export interface Settings {
 	/** All but the paragraph being written fades. */
 	/** While changes are shown in a note, what is written there is marked as well. */
 	markOwn: boolean;
+	/** A note opens with what an AI tool asks for marked in the text, or only at its side. */
+	showRequests: boolean;
 	/** What is said about each change is beside it, where there is room; else only about the current one. */
 	allNotes: boolean;
 	focusMode: boolean;
@@ -78,6 +80,7 @@ const defaults: Settings = {
 	counter: true,
 	markOwn: true,
 	allNotes: true,
+	showRequests: true,
 	focusMode: false,
 	typewriter: false,
 	spacing: true,

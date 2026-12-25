@@ -1,9 +1,10 @@
-//! AI tools that may read the notes over MCP, at `/mcp`. Each has a key that
+//! AI tools that may read the notes, and change them, over MCP, at `/mcp`. Each has a key that
 //! the app makes, and a grant that says what it may do. The app looks after
-//! them at `/api/agents`. See docs/mcp.md.
+//! them at `/api/agents`. Platforms that cannot be given a key sign in
+//! instead: `logins.rs`. See docs/mcp.md.
 
 use std::error::Error as StdError;
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 
 use axum::body::Bytes;
 use axum::extract::{DefaultBodyLimit, Path, State};
@@ -14,19 +15,22 @@ use axum::Router;
 use base64::prelude::{Engine, BASE64_STANDARD};
 use rusqlite::{Connection, OptionalExtension, Row};
 use serde::Deserialize;
-use serde_json::{json, Value};
+use serde_json::{json, Map, Value};
 use yueditor_mcp::host::{Agent, Call, Host, Info, Kind};
 use yueditor_mcp::http::{Options, Sessions};
 use yueditor_mcp::library::Item;
+use yueditor_mcp::oauth::OAuth;
 use yueditor_mcp::policy::Grant;
 use yueditor_mcp::script::Script;
-use yueditor_mcp::tools::{reading, Names, INSTRUCTIONS};
+use yueditor_mcp::tools::{self, Names, INSTRUCTIONS, WRITING};
 use yueditor_mcp::view::{Reader, Source};
+use yueditor_mcp::write::Keep;
 use yueditor_server::storage::SqliteStore;
 use yueditor_server::{Error, ErrorCode, Result};
 
 use crate::keys::random;
-use crate::server::{bearer, Core};
+use crate::logins;
+use crate::server::{bearer, Core, Who};
 
 /// `wrapped`: the keys of the notes, which only the key of the agent opens.
 /// `calls` has never what was asked or answered.
@@ -60,7 +64,7 @@ const WRAPPED: usize = 12 + 64 + 16;
 /// Characters of a name.
 const MAX_NAME: usize = 40;
 /// Of one user.
-const MAX_AGENTS: i64 = 50;
+pub const MAX_AGENTS: i64 = 50;
 /// Days that calls are remembered.
 const CALLS_LAST: i64 = 90;
 /// Calls that are shown at once.
@@ -69,7 +73,11 @@ const MAX_BODY: usize = 64 << 10;
 /// Of a note that is opened for an agent. Two may be in memory at a time.
 const MAX_FILE: u64 = 32 << 20;
 
-pub struct Agents(Mutex<Connection>);
+pub struct Agents {
+    db: Mutex<Connection>,
+    /// Where tokens are good, once there may be any: see `logins.rs`.
+    pub resource: OnceLock<String>,
+}
 
 /// For the app and the command line, without anything secret.
 pub struct Entry {
@@ -80,6 +88,15 @@ pub struct Entry {
     may: String,
     made: i64,
     used: Option<i64>,
+    /// Signed in instead of having a key.
+    pub login: Option<Signed>,
+}
+
+pub struct Signed {
+    /// What vouches for it; empty: nothing does.
+    pub host: String,
+    /// Without a token that could be renewed, it has to sign in again.
+    over: bool,
 }
 
 /// One call, for people to look at.
@@ -92,7 +109,9 @@ pub struct Called {
     pub notes: String,
 }
 
-const ENTRY: &str = "SELECT id, user, name, prefix, may, made_at, used_at FROM yuwang_agents";
+const ENTRY: &str = "SELECT id, user, name, prefix, may, made_at, used_at, host,
+    (SELECT max(until) FROM yuwang_tokens WHERE agent = id AND refresh)
+    FROM yuwang_agents LEFT JOIN yuwang_logins ON agent = id";
 
 fn entry(row: &Row<'_>) -> rusqlite::Result<Entry> {
     Ok(Entry {
@@ -103,7 +122,17 @@ fn entry(row: &Row<'_>) -> rusqlite::Result<Entry> {
         may: row.get(4)?,
         made: row.get(5)?,
         used: row.get(6)?,
+        login: row.get::<_, Option<String>>(7)?.map(|host| {
+            let until: Option<i64> = row.get(8).unwrap_or_default();
+            Signed { host, over: until.is_none_or(|until| until <= now()) }
+        }),
     })
+}
+
+/// Milliseconds since 1970.
+pub fn now() -> i64 {
+    let since = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH);
+    since.map_or(i64::MAX, |since| since.as_millis() as i64)
 }
 
 impl Agents {
@@ -112,11 +141,12 @@ impl Agents {
         let db = Connection::open(path)?;
         db.execute_batch("PRAGMA busy_timeout = 5000;")?;
         db.execute_batch(SCHEMA)?;
-        Ok(Self(Mutex::new(db)))
+        db.execute_batch(logins::SCHEMA)?;
+        Ok(Self { db: Mutex::new(db), resource: OnceLock::new() })
     }
 
-    fn db(&self) -> MutexGuard<'_, Connection> {
-        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    pub fn db(&self) -> MutexGuard<'_, Connection> {
+        self.db.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     /// Of one user, or all.
@@ -129,7 +159,18 @@ impl Agents {
 
     /// What it had wrapped goes with it.
     pub fn remove(&self, id: &str) -> rusqlite::Result<usize> {
-        self.db().execute("DELETE FROM yuwang_agents WHERE id = ?", [id])
+        let db = self.db();
+        let removed = db.execute("DELETE FROM yuwang_agents WHERE id = ?", [id])?;
+        db.execute_batch(logins::ORPHANS)?;
+        Ok(removed)
+    }
+
+    /// All that a login has, by their hashes.
+    pub fn tokens(&self, id: &str) -> rusqlite::Result<Vec<[u8; 32]>> {
+        let db = self.db();
+        let mut query = db.prepare("SELECT hash FROM yuwang_tokens WHERE agent = ?")?;
+        let hashes = query.query_map([id], |row| row.get(0))?;
+        hashes.collect()
     }
 
     /// The last calls, the newest first.
@@ -160,6 +201,8 @@ impl Agents {
              WHERE at < unixepoch() - ? * 86400 OR agent NOT IN (SELECT id FROM yuwang_agents)",
             [CALLS_LAST],
         )?;
+        db.execute_batch(logins::ORPHANS)?;
+        db.execute("DELETE FROM yuwang_tokens WHERE until <= ?", [now()])?;
         Ok(())
     }
 }
@@ -172,28 +215,30 @@ struct Notes(Arc<Agents>);
 impl Host for Notes {
     /// An agent is good as long as its user has any key.
     fn agent(&self, key_hash: &[u8; 32]) -> Result<Option<Agent>> {
-        self.0
-            .db()
-            .prepare_cached(
-                "SELECT id, name, user, wrapped, may FROM yuwang_agents
-                 WHERE hash = ? AND user IN (SELECT user FROM yuwang_keys)",
-            )
-            .and_then(|mut query| {
-                query
-                    .query_row([key_hash], |row| {
-                        let (user, may): (String, String) = (row.get(2)?, row.get(4)?);
-                        Ok(Agent {
-                            id: row.get(0)?,
-                            name: row.get(1)?,
-                            place: format!("{user}/"),
-                            wrapped: row.get(3)?,
-                            // One that cannot be read allows nothing.
-                            grant: Grant::parse(&may).unwrap_or_default(),
-                        })
-                    })
-                    .optional()
+        const KEY: &str = "SELECT id, name, user, wrapped, may FROM yuwang_agents
+             WHERE hash = ?1 AND user IN (SELECT user FROM yuwang_keys)";
+        const TOKEN: &str = "SELECT id, name, user, t.wrapped, may FROM yuwang_tokens t
+             JOIN yuwang_logins l ON l.agent = t.agent JOIN yuwang_agents ON id = t.agent
+             WHERE t.hash = ?1 AND NOT refresh AND until > ?2 AND resource = ?3
+             AND user IN (SELECT user FROM yuwang_keys)";
+        let read = |row: &Row<'_>| {
+            let (user, may): (String, String) = (row.get(2)?, row.get(4)?);
+            Ok(Agent {
+                id: row.get(0)?,
+                name: row.get(1)?,
+                place: format!("{user}/"),
+                wrapped: row.get(3)?,
+                // One that cannot be read allows nothing.
+                grant: Grant::parse(&may).unwrap_or_default(),
             })
-            .map_err(Error::internal)
+        };
+        let db = self.0.db();
+        let by_key = || db.prepare_cached(KEY)?.query_row([key_hash], read).optional();
+        let by_token = || {
+            let Some(resource) = self.0.resource.get() else { return Ok(None) };
+            db.prepare_cached(TOKEN)?.query_row((key_hash, now(), resource), read).optional()
+        };
+        by_key().and_then(|found| found.map_or_else(by_token, |agent| Ok(Some(agent)))).map_err(Error::internal)
     }
 
     fn kind(&self, item: &Item) -> Kind {
@@ -219,6 +264,35 @@ impl Host for Notes {
         }
     }
 
+    /// The fields are those of `SyncedNote` and `Notebook` in the app, which
+    /// leaves out what is not set.
+    fn item(&self, kind: &Kind, was: Option<&Item>) -> Option<(String, Map<String, Value>)> {
+        let mut props = was.map(|item| item.props.clone()).unwrap_or_default();
+        let mut set = |name: &str, value: Option<Value>| match value {
+            Some(value) => drop(props.insert(name.into(), value)),
+            None => drop(props.remove(name)),
+        };
+        let name = match kind {
+            Kind::Document(info) => {
+                set("notebookId", Some(info.folder.clone().unwrap_or_default().into()));
+                set("createdAt", Some(info.created.into()));
+                set("updatedAt", Some(info.updated.into()));
+                set("pinned", Some(info.pinned.into()));
+                set("readOnly", info.read_only.then_some(Value::Bool(true)));
+                let deleted = was.and_then(|item| item.props.get("deletedAt")).cloned();
+                set("deletedAt", info.trashed.then(|| deleted.unwrap_or_else(|| info.updated.into())));
+                "note"
+            }
+            Kind::Folder(info) => {
+                set("name", Some(info.title.as_str().into()));
+                set("createdAt", Some(info.created.into()));
+                "notebook"
+            }
+            Kind::Other => return None,
+        };
+        Some((name.into(), props))
+    }
+
     fn called(&self, call: Call<'_>) {
         let db = self.0.db();
         let noted = db
@@ -236,6 +310,20 @@ impl Host for Notes {
     }
 }
 
+/// What agents write goes the way of what devices send.
+struct Synced(Arc<Core>);
+
+impl Keep for Synced {
+    fn push(&self, place: &str, doc: &str, body: &str) -> Result<String> {
+        let user = Who::User(place.trim_end_matches('/').into());
+        self.0.push(&user, &format!("{place}{doc}"), body)
+    }
+
+    fn put(&self, place: &str, name: &str, bytes: &[u8]) -> Result<()> {
+        self.0.write_blob(place.trim_end_matches('/'), name, bytes)
+    }
+}
+
 const NAMES: Names = Names { document: "note", documents: "notes", folder: "notebook", folders: "notebooks" };
 
 /// To be mounted at `/mcp`, and what the keys opened.
@@ -244,23 +332,28 @@ pub fn endpoint(
     agents: Arc<Agents>,
     data: &str,
     proxies: usize,
+    oauth: Option<&OAuth>,
 ) -> std::result::Result<(Router, Sessions<Reader>), Box<dyn StdError>> {
+    let keep = Arc::new(Synced(core.clone()));
     let core = core.clone();
     let source = Source {
         // A connection of its own: a long search does not keep the sync waiting.
         store: Arc::new(SqliteStore::open(data)?),
         fetch: Arc::new(move |place, name| core.read_blob(place.trim_end_matches('/'), name, MAX_FILE)),
         script: Arc::new(Script::with_threads(1, None)?),
+        keep: Some(keep),
+        ledger: Arc::default(),
     };
-    let (endpoint, _) = reading(Arc::new(Notes(agents)), source, NAMES)?;
+    let (endpoint, _) = tools::endpoint(Arc::new(Notes(agents)), source, NAMES)?;
     let options = Options {
         name: "yuwang".into(),
         version: env!("CARGO_PKG_VERSION").into(),
-        instructions: Some(format!("The notes of one person, in the app 鱼忘. {INSTRUCTIONS}")),
+        instructions: Some(format!("The notes of one person, in the app 鱼忘. {INSTRUCTIONS} {WRITING}")),
         proxies,
         // A small server, that the sync needs as well.
         max_running: 2,
         max_open: 8,
+        resource_metadata: oauth.map(OAuth::metadata),
         ..Options::default()
     };
     Ok(endpoint.options(options).build())
@@ -275,6 +368,14 @@ struct New {
     prefix: String,
     wrapped: String,
     may: Value,
+}
+
+/// An answer to one that wants to sign in: a yes says all of this.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum Answered {
+    Yes { name: String, secret: String, wrapped: String, may: Value },
+    No { refused: bool },
 }
 
 #[derive(Deserialize)]
@@ -300,6 +401,11 @@ fn may_of(may: &Value) -> Result<String> {
     Ok(may)
 }
 
+fn wrapped_of(base64: &str) -> Result<Vec<u8>> {
+    let bytes = BASE64_STANDARD.decode(base64).ok().filter(|it| it.len() == WRAPPED);
+    bytes.ok_or_else(|| Error::bad_request(format!("wrapped must be {WRAPPED} bytes")))
+}
+
 fn hash_of(hex: &str) -> Option<Vec<u8>> {
     let good = hex.len() == 64 && hex.bytes().all(|byte| byte.is_ascii_hexdigit());
     good.then(|| (0..64).step_by(2).filter_map(|at| u8::from_str_radix(&hex[at..at + 2], 16).ok()).collect())
@@ -311,6 +417,7 @@ pub struct Desk {
     pub core: Arc<Core>,
     pub agents: Arc<Agents>,
     pub sessions: Sessions<Reader>,
+    pub oauth: Option<OAuth>,
 }
 
 impl Desk {
@@ -319,6 +426,8 @@ impl Desk {
         let hash = self.agents.db().query_row(query, (id, user), |row| row.get::<_, [u8; 32]>(0)).optional();
         if let Some(hash) = hash.map_err(Error::internal)? {
             self.sessions.forget(&hash);
+            let tokens = self.agents.tokens(id).map_err(Error::internal)?;
+            tokens.iter().for_each(|hash| self.sessions.forget(hash));
         }
         Ok(())
     }
@@ -336,9 +445,10 @@ impl Desk {
                     json!({
                         "id": it.id, "name": it.name, "prefix": it.prefix, "made": it.made, "used": it.used,
                         "may": serde_json::from_str::<Value>(&it.may).unwrap_or_default(),
+                        "login": it.login.map(|login| json!({ "host": login.host, "over": login.over })),
                     })
                 });
-                Ok(json!({ "agents": said.collect::<Vec<_>>() }))
+                Ok(json!({ "agents": said.collect::<Vec<_>>(), "signIn": self.oauth.is_some() }))
             }
             (true, "", "") => {
                 let New { name, hash, prefix, wrapped, may } = read(body)?;
@@ -348,9 +458,7 @@ impl Desk {
                 if prefix.len() != SHOWN || !prefix.starts_with(MARK) || !prefix.bytes().all(plain) {
                     return Err(Error::bad_request(format!("prefix must be {MARK} and 6 characters")));
                 }
-                let wrapped = BASE64_STANDARD.decode(wrapped).ok().filter(|it| it.len() == WRAPPED);
-                let wrapped =
-                    wrapped.ok_or_else(|| Error::bad_request(format!("wrapped must be {WRAPPED} bytes")))?;
+                let wrapped = wrapped_of(&wrapped)?;
                 let id = random(16)?;
                 let added = self.agents.db().execute(
                     "INSERT INTO yuwang_agents (id, user, name, hash, prefix, wrapped, may)
@@ -361,6 +469,27 @@ impl Desk {
                 match added.map_err(Error::internal)? {
                     0 => Err(Error::bad_request(format!("No more than {MAX_AGENTS}"))),
                     _ => Ok(json!({ "id": id })),
+                }
+            }
+            // An id has 16 letters: this is none.
+            (posts, "connect", code) if !code.is_empty() => {
+                let gone = || Error::new(ErrorCode::NotFound, "Nobody waits with this code");
+                let oauth = self.oauth.as_ref().ok_or_else(gone)?;
+                if !posts {
+                    return oauth.find(&user, code).map(|asking| logins::told(&asking)).ok_or_else(gone);
+                }
+                let done = match read(body)? {
+                    Answered::Yes { name, secret, wrapped, may } => {
+                        may_of(&may)?;
+                        let terms = json!({ "user": user, "name": name_of(&name)?, "may": may });
+                        oauth.approve(&user, code, secret, wrapped_of(&wrapped)?, terms)?
+                    }
+                    Answered::No { refused } => refused && oauth.refuse(&user, code),
+                };
+                if done {
+                    Ok(json!({}))
+                } else {
+                    Err(gone())
                 }
             }
             (true, id, "") => {
@@ -381,6 +510,7 @@ impl Desk {
                     .db()
                     .execute("DELETE FROM yuwang_agents WHERE id = ? AND user = ?", (id, &user))
                     .map_err(Error::internal)?;
+                self.agents.db().execute_batch(logins::ORPHANS).map_err(Error::internal)?;
                 there(removed)
             }
             (false, id, "calls") => {

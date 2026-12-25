@@ -9,7 +9,7 @@ import {
 	Segments,
 	toast,
 } from "@yumg/float-glass/react";
-import { useEffect, useRef, useState } from "react";
+import { type Ref, useEffect, useRef, useState } from "react";
 import { closeOverlay, push, showOverlay, usePage } from "../app/router";
 import { longDate, plainDate } from "../data/dates";
 import { useLibrary } from "../data/library";
@@ -17,14 +17,24 @@ import { useSettings } from "../data/settings";
 import {
 	type Agent,
 	type AgentCall,
+	type Asking,
 	addAgent,
+	agentsNow,
+	askAgain,
 	callsOf,
+	changeAgent,
+	directIn,
+	letIn,
 	loadAgents,
 	mcpAddress,
 	notebooksOf,
+	plainCode,
+	type Preset,
+	presetOf,
 	removeAgent,
-	showNotebooks,
+	turnAway,
 	useAgents,
+	whoAsks,
 } from "../editor/agents";
 import { copy } from "../platform/copy";
 import { NO_SITE, Password, Problem, Step, useTask } from "./connecting";
@@ -39,6 +49,9 @@ type Lasts = (typeof LASTS)[number][0];
 
 const expiryOf = ({ may }: Agent) => (may.expires ? Date.parse(may.expires) : null);
 const isOver = (agent: Agent) => (expiryOf(agent) ?? Number.POSITIVE_INFINITY) <= Date.now();
+/** It cannot come back by itself. */
+const isOut = (agent: Agent) => Boolean(agent.login?.over);
+const daysOf = (lasts: Lasts) => (lasts === "always" ? null : Number(lasts));
 
 /* ---------------------------------- choosing --------------------------------- */
 
@@ -80,6 +93,42 @@ function Notebooks(props: { chosen: string[] | null; onChange(chosen: string[] |
 	);
 }
 
+const PRESETS: Record<Preset, [name: string, what: string]> = {
+	read: ["只读", "只能看，不能改。"],
+	ask: ["先问我", "改你写的内容，先标在笔记里等你接受；新建笔记、改它自己新建的，不用问。"],
+	free: ["放手", "直接改，记在“修改记录”里，随时能变回去。整篇重写、删除、会去掉很多内容、你刚写过或标了只读的，仍然先问。"],
+};
+const CHOICES = (Object.keys(PRESETS) as Preset[]).map((preset) => [preset, PRESETS[preset][0]] as const);
+
+function May({ preset, onChange }: { preset: Preset; onChange(preset: Preset): void }) {
+	return (
+		<div className="connect-choice">
+			<span>能做什么</span>
+			<Segments label="能做什么" value={preset} options={CHOICES} onChange={onChange} />
+			<p className="connect-soft">{PRESETS[preset][1]}</p>
+		</div>
+	);
+}
+
+function Lasting({ lasts, onChange }: { lasts: Lasts; onChange(lasts: Lasts): void }) {
+	return (
+		<div className="connect-choice">
+			<span>有效时间</span>
+			<Segments label="有效时间" value={lasts} options={LASTS} onChange={onChange} />
+		</div>
+	);
+}
+
+function Confirming(props: { ref: Ref<HTMLInputElement>; password: string; onChange(password: string): void }) {
+	const { ref, password, onChange } = props;
+	return (
+		<>
+			<Password ref={ref} label="同步的密码" value={password} onChange={onChange} kind="current-password" last />
+			<p className="connect-soft">笔记是加密的，要用密码给它包一把钥匙。密码只在这台设备上用，不会发出去。</p>
+		</>
+	);
+}
+
 /** Something to take along, and a button for that. */
 function Copied({ label, text }: { label: string; text: string }) {
 	const [done, setDone] = useState(false);
@@ -114,6 +163,7 @@ function Copied({ label, text }: { label: string; text: string }) {
 function NewAgent({ anchor }: { anchor: Anchor }) {
 	const [name, setName] = useState("");
 	const [notebooks, setNotebooks] = useState<string[] | null>(null);
+	const [preset, setPreset] = useState<Preset>("ask");
 	const [lasts, setLasts] = useState<Lasts>("90");
 	const [password, setPassword] = useState("");
 	const [key, setKey] = useState("");
@@ -126,7 +176,7 @@ function NewAgent({ anchor }: { anchor: Anchor }) {
 		if (notebooks && !notebooks.length) return task.setProblem("至少选一个本子");
 		if (!password.trim()) return last.current?.focus();
 		void task.run(async () => {
-			setKey(await addAgent(name, notebooks, lasts === "always" ? null : Number(lasts), password));
+			setKey(await addAgent(name, notebooks, preset, daysOf(lasts), password));
 		});
 	};
 	if (key)
@@ -164,21 +214,9 @@ function NewAgent({ anchor }: { anchor: Anchor }) {
 					/>
 				</label>
 				<Notebooks chosen={notebooks} onChange={setNotebooks} />
-				<div className="connect-choice">
-					<span>有效时间</span>
-					<Segments label="有效时间" value={lasts} options={LASTS} onChange={setLasts} />
-				</div>
-				<Password
-					ref={last}
-					label="同步的密码"
-					value={password}
-					onChange={setPassword}
-					kind="current-password"
-					last
-				/>
-				<p className="connect-soft">
-					笔记是加密的，要用密码给它包一把钥匙。密码只在这台设备上用，不会发出去。
-				</p>
+				<May preset={preset} onChange={setPreset} />
+				<Lasting lasts={lasts} onChange={setLasts} />
+				<Confirming ref={last} password={password} onChange={setPassword} />
 				<Problem>{task.problem}</Problem>
 				<button type="submit" className="ui-done" disabled={task.busy}>
 					{task.busy ? "正在建立…" : "建立密钥"}
@@ -188,19 +226,145 @@ function NewAgent({ anchor }: { anchor: Anchor }) {
 	);
 }
 
+/* --------------------------------- signing in -------------------------------- */
+
+/** `CODE`: as many letters and digits as one has. */
+const CODE = 8;
+
+/** One that shows a code on a web page, instead of taking a key. */
+function SignIn({ anchor }: { anchor: Anchor }) {
+	const [code, setCode] = useState("");
+	const [asking, setAsking] = useState<Asking | null>(null);
+	const task = useTask();
+	const first = useRef<HTMLInputElement>(null);
+	useEffect(() => first.current?.focus(), []);
+	const look = () => {
+		if (plainCode(code).length !== CODE) return first.current?.focus();
+		void task.run(async () => setAsking(await whoAsks(code)));
+	};
+	if (asking)
+		return (
+			<Popover anchor={anchor} label="允许连接">
+				<LetIn code={code} asking={asking} />
+			</Popover>
+		);
+	return (
+		<Popover anchor={anchor} label="输入连接码">
+			<Step title="输入连接码" onSubmit={look}>
+				<p>在 claude.ai、ChatGPT 这类平台上添加连接器，地址填下面这个。它会打开一个网页，上面有连接码。</p>
+				<Copied label="地址" text={mcpAddress()} />
+				<label>
+					<span>连接码</span>
+					<input
+						{...NO_SITE}
+						ref={first}
+						className="agent-code"
+						value={code}
+						maxLength={16}
+						autoCapitalize="characters"
+						enterKeyHint="next"
+						placeholder="8 个字母和数字"
+						onChange={(e) => setCode(e.target.value)}
+					/>
+				</label>
+				<Problem>{task.problem}</Problem>
+				<button type="submit" className="ui-done" disabled={task.busy}>
+					{task.busy ? "正在看…" : "下一步"}
+				</button>
+			</Step>
+		</Popover>
+	);
+}
+
+/** What somebody else calls themselves says little, where they go says more. */
+function LetIn({ code, asking }: { code: string; asking: Asking }) {
+	const all = agentsNow();
+	// The same one as before, that has to sign in again: as it was.
+	const before =
+		all.state === "ready" && asking.host
+			? all.agents.find((agent) => agent.login?.host === asking.host && (isOut(agent) || isOver(agent)))
+			: undefined;
+	const [name, setName] = useState(before?.name ?? (asking.name || asking.back));
+	const [notebooks, setNotebooks] = useState(before ? notebooksOf(before) : null);
+	const [preset, setPreset] = useState<Preset>(before ? presetOf(before) : "ask");
+	const [lasts, setLasts] = useState<Lasts>("90");
+	const [password, setPassword] = useState("");
+	const task = useTask();
+	const named = useRef<HTMLInputElement>(null);
+	const last = useRef<HTMLInputElement>(null);
+	const allow = () => {
+		if (!name.trim()) return named.current?.focus();
+		if (notebooks && !notebooks.length) return task.setProblem("至少选一个本子");
+		if (!password.trim()) return last.current?.focus();
+		void task.run(async () => {
+			await letIn(code, name, notebooks, preset, daysOf(lasts), password);
+			closeOverlay(() => toast("好了，回到刚才的网页"));
+			// It is there once the platform has fetched what it needs.
+			for (const wait of [2500, 4000]) setTimeout(() => void loadAgents(), wait);
+		});
+	};
+	const refuse = () =>
+		void task.run(async () => {
+			await turnAway(code);
+			closeOverlay(() => toast("已拒绝"));
+		});
+	return (
+		<Step title="允许它连接？" onSubmit={allow}>
+			<p>
+				{asking.name ? `对方自称“${asking.name}”。` : ""}允许以后，
+				{asking.local ? (
+					<>
+						钥匙会交给<strong>打开那个网页的电脑上的程序</strong>。
+					</>
+				) : (
+					<>
+						钥匙会交给 <strong>{asking.back}</strong>。
+					</>
+				)}
+			</p>
+			<p>
+				<strong>只有你自己刚刚在连接时才允许。</strong>连接码是别人发给你的，就点“不是我”。
+			</p>
+			<label>
+				<span>名称</span>
+				<input
+					{...NO_SITE}
+					ref={named}
+					value={name}
+					maxLength={40}
+					enterKeyHint="next"
+					onChange={(e) => setName(e.target.value)}
+				/>
+			</label>
+			<Notebooks chosen={notebooks} onChange={setNotebooks} />
+			<May preset={preset} onChange={setPreset} />
+			<Lasting lasts={lasts} onChange={setLasts} />
+			<Confirming ref={last} password={password} onChange={setPassword} />
+			<Problem>{task.problem}</Problem>
+			<button type="submit" className="ui-done" disabled={task.busy}>
+				{task.busy ? "正在连接…" : "允许"}
+			</button>
+			<button type="button" className="ui-btn agent-no" disabled={task.busy} onClick={refuse}>
+				不是我
+			</button>
+		</Step>
+	);
+}
+
 /* ----------------------------------- pages ---------------------------------- */
 
 /** What it may see, in a few words. */
 function useSees() {
 	const { notebooks } = useLibrary();
 	return (agent: Agent) => {
-		if (isOver(agent)) return "已到期";
 		const chosen = notebooksOf(agent);
 		if (!chosen) return "全部本子";
 		const there = notebooks.filter((notebook) => chosen.includes(notebook.id));
 		return there.length === 1 ? there[0].name : there.length ? `${there.length} 个本子` : "什么也看不到";
 	};
 }
+/** Why it can do nothing any more. */
+const endOf = (agent: Agent) => (isOver(agent) ? "已到期" : isOut(agent) ? "要重新登录" : "");
 
 /** In the settings of the sync: without a server there is no such thing. */
 export function AgentsRow() {
@@ -212,7 +376,7 @@ export function AgentsRow() {
 					<Icon name="next" size={16} />
 				</button>
 			</div>
-			<p className="ui-hint">让 Claude 这类 AI 工具读你的笔记，只看你选的本子。</p>
+			<p className="ui-hint">让 Claude 这类 AI 工具读你的笔记，只看你选的本子；要改时先问你。</p>
 		</>
 	);
 }
@@ -256,7 +420,9 @@ export function Agents() {
 									onClick={() => push({ screen: "agent", agentId: agent.id })}
 								>
 									<span className="ui-row-label">{agent.name}</span>
-									<span className={`ui-row-value${isOver(agent) ? " ui-danger" : ""}`}>{sees(agent)}</span>
+									<span className={`ui-row-value${endOf(agent) ? " ui-danger" : ""}`}>
+										{endOf(agent) || sees(agent)}
+									</span>
 									<Icon name="next" size={16} />
 								</button>
 							))}
@@ -270,9 +436,21 @@ export function Agents() {
 						>
 							<span className="ui-row-label">新的 AI 工具…</span>
 						</button>
+						{all.signIn ? (
+							<button
+								type="button"
+								className="ui-row"
+								onClick={(e) => showOverlay(<SignIn anchor={from(e.currentTarget)} />)}
+							>
+								<span className="ui-row-label">输入连接码…</span>
+							</button>
+						) : null}
 					</div>
+					{all.signIn ? (
+						<p className="ui-hint">能填密钥的用“新的 AI 工具”；claude.ai、ChatGPT 这类要登录的用“输入连接码”。</p>
+					) : null}
 					<p className="ui-hint">
-						现在它们只能读，不能改。读过的内容会到 AI 的服务商那里，所以只选它用得着的本子；“最近删除”里的也看得到。
+						它们提出的修改在首页的“AI 的请求”里，也标在笔记里，你接受了才算数。读过的内容会到 AI 的服务商那里，所以只选它用得着的本子；“最近删除”里的也看得到。
 					</p>
 					<p className="ui-hint">
 						AI 工具在用的时候，服务器会在内存里临时打开笔记，10 分钟不用就抹掉。这期间，能控制服务器的人有办法看到全部笔记。一个
@@ -297,6 +475,25 @@ const DOES: Record<string, string> = {
 	compare_versions: "比较历史版本",
 	list_files: "看有哪些图片和附件",
 	get_file: "看图片或附件",
+	edit_note: "修改",
+	update_blocks: "修改",
+	append_to_note: "加内容",
+	replace_note: "重写",
+	create_note: "新建笔记",
+	add_file: "加图片或附件",
+	update_notes: "置顶或设只读",
+	move_notes: "移动",
+	trash_notes: "删除",
+	restore_notes: "恢复",
+	create_notebook: "新建本子",
+	rename_notebook: "给本子改名",
+	delete_notebook: "删除本子",
+	save_version: "保存一个版本",
+	restore_version: "恢复一个版本",
+	get_requests: "看请求有没有结果",
+	withdraw_request: "收回请求",
+	ask_user: "问你一句",
+	request_access: "想看或想改更多",
 };
 
 function Calls({ agent }: { agent: Agent }) {
@@ -341,26 +538,72 @@ function Calls({ agent }: { agent: Agent }) {
 	);
 }
 
-function ChooseNotebooks({ anchor, agent }: { anchor: Anchor; agent: Agent }) {
+/** What it may see, what it may do, or both. */
+function ChangeMay(props: { anchor: Anchor; agent: Agent; of?: "books" | "preset"; then?(): Promise<void> }) {
+	const { agent, of } = props;
 	const [chosen, setChosen] = useState(() => notebooksOf(agent));
+	const [preset, setPreset] = useState(presetOf(agent));
 	const task = useTask();
 	const save = () => {
 		if (chosen && !chosen.length) return task.setProblem("至少选一个本子");
 		void task.run(async () => {
-			await showNotebooks(agent, chosen);
+			await changeAgent(agent, chosen, preset);
+			await props.then?.();
 			closeOverlay(() => toast("已更改，它下一次请求就按新的来"));
 		});
 	};
 	return (
-		<Popover anchor={anchor} label="能看哪些本子">
+		<Popover anchor={props.anchor} label="更改权限">
 			<Step title={agent.name} onSubmit={save}>
-				<Notebooks chosen={chosen} onChange={setChosen} />
+				{of === "preset" ? null : <Notebooks chosen={chosen} onChange={setChosen} />}
+				{of === "books" ? null : <May preset={preset} onChange={setPreset} />}
 				<Problem>{task.problem}</Problem>
 				<button type="submit" className="ui-done" disabled={task.busy}>
 					{task.busy ? "正在更改…" : "更改"}
 				</button>
 			</Step>
 		</Popover>
+	);
+}
+
+/** Somebody asked for more: choose what it gets. `then`: tell it, after that is done. */
+export async function askMay(anchor: Anchor, agentId: string, then: () => Promise<void>) {
+	await loadAgents();
+	const all = agentsNow();
+	const agent = all.state === "ready" ? all.agents.find((each) => each.id === agentId) : undefined;
+	if (!agent) return void toast(all.state === "error" ? all.message : "这个 AI 工具已经不在了");
+	showOverlay(<ChangeMay anchor={anchor} agent={agent} then={then} />);
+}
+
+/** Notes it may change right away for a while. */
+function Direct({ agent }: { agent: Agent }) {
+	const { notes } = useLibrary();
+	const passes = directIn(agent);
+	if (!passes.length) return null;
+	return (
+		<>
+			<h2 className="ui-heading">暂时可以直接改</h2>
+			<div className="ui-card sync">
+				{passes.map(({ noteId, until }) => (
+					<button
+						key={noteId}
+						type="button"
+						className="ui-row"
+						onClick={() =>
+							void askAgain(agent, noteId).then(
+								() => toast("已收回，再改这篇会先问你"),
+								(error: Error) => toast(error.message),
+							)
+						}
+					>
+						<span className="ui-row-label">
+							收回：{notes.find((note) => note.id === noteId)?.title ?? "一篇已经没有的笔记"}
+						</span>
+						<span className="ui-row-value">到{longDate(until)}</span>
+					</button>
+				))}
+			</div>
+		</>
 	);
 }
 
@@ -385,7 +628,7 @@ export function AgentPage({ agentId }: { agentId: string }) {
 		showOverlay(
 			<Confirm
 				title={`删除“${agent.name}”？`}
-				text="它的密钥马上不能用了。笔记不受影响，它已经读过的收不回来。"
+				text={`它的${agent.login ? "登录" : "密钥"}马上不能用了。笔记不受影响，它已经读过的收不回来。`}
 				action="删除"
 				onAction={() =>
 					void removeAgent(agent).then(leave, (error: Error) => toast(error.message))
@@ -399,10 +642,19 @@ export function AgentPage({ agentId }: { agentId: string }) {
 				<button
 					type="button"
 					className="ui-row"
-					onClick={(e) => showOverlay(<ChooseNotebooks anchor={from(e.currentTarget)} agent={agent} />)}
+					onClick={(e) => showOverlay(<ChangeMay anchor={from(e.currentTarget)} agent={agent} of="books" />)}
 				>
 					<span className="ui-row-label">能看</span>
 					<span className="ui-row-value">{sees(agent)}</span>
+					<Icon name="next" size={16} />
+				</button>
+				<button
+					type="button"
+					className="ui-row"
+					onClick={(e) => showOverlay(<ChangeMay anchor={from(e.currentTarget)} agent={agent} of="preset" />)}
+				>
+					<span className="ui-row-label">能做</span>
+					<span className="ui-row-value">{PRESETS[presetOf(agent)]?.[0] ?? "自定义"}</span>
 					<Icon name="next" size={16} />
 				</button>
 				<div className="ui-row">
@@ -412,14 +664,17 @@ export function AgentPage({ agentId }: { agentId: string }) {
 					</span>
 				</div>
 				<div className="ui-row">
-					<span className="ui-row-label">密钥</span>
-					<span className="ui-row-value">{agent.prefix}…</span>
+					<span className="ui-row-label">{agent.login ? "登录" : "密钥"}</span>
+					<span className={`ui-row-value${isOut(agent) ? " ui-danger" : ""}`}>
+						{!agent.login ? `${agent.prefix}…` : isOut(agent) ? "要在平台那边重新连接" : agent.login.host || "连着"}
+					</span>
 				</div>
 				<div className="ui-row">
 					<span className="ui-row-label">最后使用</span>
 					<span className="ui-row-value">{agent.used ? longDate(agent.used * 1000) : "还没有用过"}</span>
 				</div>
 			</div>
+			<Direct agent={agent} />
 			<Calls agent={agent} />
 			<div className="ui-card sync ui-apart">
 				<button type="button" className="ui-row" onClick={remove}>

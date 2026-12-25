@@ -84,8 +84,8 @@ export async function keep(writing: Promise<void>, what: Written = {}) {
 /** The text of this note was written by something else than its page. */
 export const writtenElsewhere = createStore<{ noteId: string } | null>(null);
 let catchingUp = 0;
-onOtherTab(({ noteId, stickers, versions, shares, records }) => {
-	if (stickers || versions || shares || records || library.get().status !== "ready") return;
+onOtherTab(({ noteId, stickers, versions, shares, records, requests }) => {
+	if (stickers || versions || shares || records || requests || library.get().status !== "ready") return;
 	if (noteId) writtenElsewhere.set({ noteId });
 	catchUp();
 });
@@ -416,9 +416,12 @@ export const keepCopy = (id: string) => void changeNotes([id], () => ({ conflict
 export const moveNotes = (ids: string[], notebookId: string) =>
 	void changeNotes(ids, () => ({ notebookId: homeOf(notebookId) }));
 
-/** Into "recently deleted"; the message that says so can bring them back at once. */
+/** Into "recently deleted"; says whether that is kept. */
+export const trashNotes = (ids: string[]) => changeNotes(ids, () => ({ deletedAt: Date.now() }));
+
+/** The message that says so can bring them back at once. */
 export async function deleteNotes(ids: string[]) {
-	if (!(await changeNotes(ids, () => ({ deletedAt: Date.now() })))) return;
+	if (!(await trashNotes(ids))) return;
 	toast(ids.length > 1 ? `已删除 ${ids.length} 篇笔记` : "已删除笔记", {
 		label: "撤销",
 		run: () => restoreNotes(ids),

@@ -43,7 +43,8 @@ let last: Promise<unknown> = Promise.resolve();
 function write(noteId: string, change: (records: ReviewRecord[]) => ReviewRecord[], updatedAt = Date.now()) {
 	const done = last.then(async () => {
 		await loadRecords();
-		const records = change(await recordsIn(noteId))
+		// Each once: two devices may both write down what was done directly.
+		const records = [...new Map(change(await recordsIn(noteId)).map((record) => [record.id, record])).values()]
 			.sort((a, b) => a.at - b.at)
 			.slice(-MOST);
 		if (records.length) changedAt.set(noteId, updatedAt);
@@ -58,9 +59,15 @@ function write(noteId: string, change: (records: ReviewRecord[]) => ReviewRecord
 export const recordsOf = (noteId: string, page: Pick<ReviewRecords, "onOpen" | "onClose">): ReviewRecords => ({
 	...page,
 	list: () => last.then(() => recordsIn(noteId)),
-	add: (more) => write(noteId, (records) => [...records, ...more]),
-	remove: (ids) => write(noteId, (records) => records.filter(({ id }) => !ids.includes(id))),
+	add: (more) => addRecords(noteId, more),
+	remove: (ids) => removeRecords(noteId, ids),
 });
+
+/** From outside of its page. */
+export const addRecords = (noteId: string, more: ReviewRecord[]) => write(noteId, (records) => [...records, ...more]);
+
+export const removeRecords = (noteId: string, ids: string[]) =>
+	write(noteId, (records) => records.filter(({ id }) => !ids.includes(id)));
 
 /** With their notes, for good. */
 export async function forgetRecords(noteIds: string[]) {

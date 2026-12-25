@@ -1,15 +1,15 @@
-import type { Block, FolioAPI } from "@yumg/yueditor/react";
+import type { Block } from "@yumg/yueditor/react";
 import { todoPlugin } from "@yumg/yuetodo";
 import { endOf, isTodo } from "@yumg/yuetodo/tasks";
 // In this order, whichever page is read first: the editor's resets margins.
 import "@yumg/yueditor/style.css";
 import "@yumg/yuetodo/style.css";
 import { askToNotify } from "../app/notices";
-import { findAny, getLibrary, newId, readDocument, saveNote, writtenElsewhere } from "../data/library";
+import { getLibrary, newId, saveNote } from "../data/library";
 import { settings } from "../data/settings";
 import type { Note, Notebook, NoteDocument } from "../data/types";
 import { emptyDocument, summarize } from "./document";
-import { openNotes } from "./syncNotes";
+import { write } from "./write";
 
 /** Dates, importance, steps and finished to-dos: in every note's editor the same one. */
 export const todos = todoPlugin({ onRemind: () => void askToNotify() });
@@ -20,50 +20,11 @@ export type TaskChange = {
 	important?: true | undefined;
 };
 
-type Change = { document(blocks: Block[]): Block[] | null; editor(editor: FolioAPI): void };
-
-/** One after the other, for each note: two ticks in a row must not undo each other. */
-const turns = new Map<string, Promise<unknown>>();
-function inTurn<T>(noteId: string, run: () => Promise<T>): Promise<T> {
-	const turn = (turns.get(noteId) ?? Promise.resolve()).then(run);
-	const done = turn
-		.catch(() => {})
-		.then(() => {
-			if (turns.get(noteId) === done) turns.delete(noteId);
-		});
-	turns.set(noteId, done);
-	return turn;
-}
-
 /** What is undefined goes. */
 function merged(block: Block, props: TaskChange): Block {
 	const next = Object.entries({ ...block.props, ...props }).filter(([, value]) => value !== undefined);
 	return { ...block, props: Object.fromEntries(next) };
 }
-
-/** Change a note's text from outside of its page; whether that is done. */
-const write = (noteId: string, change: Change) =>
-	inTurn(noteId, async (): Promise<boolean> => {
-		for (;;) {
-			const open = openNotes.get(noteId);
-			const editor = open?.editor();
-			if (open && editor) {
-				change.editor(editor);
-				return open.save();
-			}
-			const note = findAny(noteId);
-			if (!note) return false;
-			const document = await readDocument(noteId);
-			// Meanwhile it was opened, or came in from another device: that is what counts.
-			if (openNotes.get(noteId)?.editor() || findAny(noteId) !== note) continue;
-			const next = document && change.document(document as Block[]);
-			if (!next) return false;
-			const kept = await saveNote(noteId, note.notebookId, next, summarize(next), true);
-			// Its page may be just reading it.
-			writtenElsewhere.set({ noteId });
-			return kept;
-		}
-	});
 
 export const changeTask = (noteId: string, taskId: string, props: TaskChange) =>
 	write(noteId, {
