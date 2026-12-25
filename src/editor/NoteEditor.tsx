@@ -11,6 +11,7 @@ import { emojiFont, useSettings } from "../data/settings";
 import "./board";
 import { noteImages } from "./images";
 import { MOUSE, PLUGINS, type View } from "./options";
+import { recordsOf } from "./records";
 import { comesFromGuest } from "./share";
 import { noteStickers } from "./stickers";
 import { todos } from "./todo";
@@ -38,6 +39,8 @@ export interface EditorHandle {
 	goTo(blockId: string): void;
 	/** Open the versions of the note, over it. */
 	history(): void;
+	/** The same for what was accepted and rejected in it. */
+	records(): void;
 	/** Save now what was just written; false when it could not be kept. */
 	flush(): Promise<boolean>;
 	/** For what changes the note from outside of its page: src/editor/todo.ts. */
@@ -74,7 +77,7 @@ export function NoteEditor(props: {
 	onStats(stats: TextStats): void;
 	/** Follows the note on the server; keep the object. */
 	sync?: SyncProvider;
-	/** The versions cover the note, and what closes them; null: not any more. */
+	/** The versions or records cover the note, and what closes them; null: not any more. */
 	onHistory(close: (() => void) | null): void;
 	/** Changes are shown in the text, and what going back does then; null: not any more. */
 	onReview(leave: (() => void) | null): void;
@@ -121,6 +124,18 @@ export function NoteEditor(props: {
 		}),
 		[noteId],
 	);
+	const { markOwn } = useSettings();
+	const records = useMemo(
+		() =>
+			GUEST
+				? undefined
+				: recordsOf(noteId, {
+						onOpen: (close) => latest.current.onHistory(close),
+						onClose: () => latest.current.onHistory(null),
+					}),
+		[noteId],
+	);
+	const review = useMemo(() => ({ own: markOwn, records }), [markOwn, records]);
 	const changed = useRef(false);
 	const onChange = ({ origin }: EditorChange) => {
 		if (origin !== "remote" || comesFromGuest()) here.current = true;
@@ -149,6 +164,7 @@ export function NoteEditor(props: {
 			selectAll: () => editor.current?.selectAll(),
 			goTo: (id) => editor.current?.scrollToBlock(id, "start"),
 			history: () => editor.current?.openHistory(),
+			records: () => void editor.current?.review.openRecords(),
 			flush,
 			api: () => editor.current,
 		}),
@@ -222,6 +238,7 @@ export function NoteEditor(props: {
 				toolbarPlacement={toolbar === "bottom" ? "bottom" : "top"}
 				statusbar={false}
 				versions={versions}
+				review={review}
 				sync={props.sync}
 				confirm={props.confirm}
 				dropImport={false}

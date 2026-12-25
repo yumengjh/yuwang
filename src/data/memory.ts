@@ -59,5 +59,8 @@ export function createMemoryRepository(): Repository {
 		},
 		loadStickers: async () => ({ packs: [], stickers: [] }),
 		writeStickers: async () => {},
+		loadRecordTimes: async () => [],
+		readRecords: async () => null,
+		writeRecords: async () => {},
 	};
 }

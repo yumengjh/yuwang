@@ -26,6 +26,7 @@ import { emptyDocument, summarize, toPlainText } from "../editor/document";
 import { type EditorHandle, NoteEditor } from "../editor/NoteEditor";
 import { isShared, useSharedHere, useShares, withShare } from "../editor/share";
 import { type OpenDocument, type OpenNote, openNotes, useRunningSync } from "../editor/sync";
+import { hasRecords, loadRecords } from "../editor/records";
 import { inboxOf } from "../editor/todo";
 import { MOUSE, VIEWS, type View } from "../editor/options";
 import { platform } from "../platform";
@@ -105,6 +106,8 @@ export function NoteScreen({ noteId, notebookId, fresh, at }: Props) {
 	useEffect(() => {
 		if (versions && platform.edgeSwipeBack && page.current) return followEdge(page.current, goBack, versionsPage);
 	}, [versions, page]);
+	// Its menu offers them when there are some.
+	useEffect(() => void loadRecords().catch(console.error), []);
 	/** Puts the changes in the text out of sight, while they are shown. */
 	const [review, setReview] = useState<(() => void) | null>(null);
 	useMode(review !== null, () => review?.());
@@ -378,6 +381,9 @@ export function NoteScreen({ noteId, notebookId, fresh, at }: Props) {
 								]
 							: []),
 						{ label: "版本历史", icon: "history", run: () => editor.current?.history() },
+						...(hasRecords(noteId)
+							? [{ label: "修改记录", icon: "list" as const, run: () => editor.current?.records() }]
+							: []),
 					],
 					[
 						...(syncServer ? [elsewhereItem] : []),

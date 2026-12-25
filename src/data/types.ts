@@ -120,7 +120,7 @@ export interface Repository {
 	putNote(note: Note, document: NoteDocument): Promise<void>;
 	/** Only what lists show. */
 	putNotes(notes: Note[]): Promise<void>;
-	/** For good, with their documents. Their versions go by `forgetVersions`. */
+	/** For good, with their documents. Their versions go by `forgetVersions`, their records by `forgetRecords`. */
 	deleteNotes(ids: string[]): Promise<void>;
 	/** Once nothing is being written any more, nor about to be. */
 	settled(): Promise<void>;
@@ -129,4 +129,10 @@ export interface Repository {
 	sync: SyncRecords;
 	loadStickers(): Promise<{ packs: StickerPack[]; stickers: Sticker[] }>;
 	writeStickers(change: StickerChange): Promise<void>;
+	/** The notes with records of what was accepted and rejected in them. */
+	loadRecordTimes(): Promise<{ id: string; updatedAt: number }[]>;
+	/** Only src/editor/records.ts knows what is in one. */
+	readRecords(noteId: string): Promise<unknown[] | null>;
+	/** All of a note; null: it has none any more. */
+	writeRecords(noteId: string, kept: { records: unknown[]; updatedAt: number } | null): Promise<void>;
 }

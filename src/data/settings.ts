@@ -17,6 +17,8 @@ export interface Settings {
 	/** With a mouse: how much is written, in the corner of a note. */
 	counter: boolean;
 	/** All but the paragraph being written fades. */
+	/** While changes are shown in a note, what is written there is marked as well. */
+	markOwn: boolean;
 	focusMode: boolean;
 	/** The line being written stays at the same height. */
 	typewriter: boolean;
@@ -72,6 +74,7 @@ const defaults: Settings = {
 	toolbar: "top",
 	inlineToolbar: true,
 	counter: true,
+	markOwn: true,
 	focusMode: false,
 	typewriter: false,
 	spacing: true,

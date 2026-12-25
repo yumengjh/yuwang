@@ -11,9 +11,9 @@ import type {
 
 /** From the app's first name, 鱼忘录. It stays: another name would be another, empty store. */
 const NAME = "yuwanglu";
-/** 2: stickers. 3: versions of notes, and what the sync remembers. */
-const VERSION = 3;
-const STORES = ["notebooks", "notes", "documents", "stickerPacks", "stickers"] as const;
+/** 2: stickers. 3: versions of notes, and what the sync remembers. 4: what was accepted and rejected in notes. */
+const VERSION = 4;
+const STORES = ["notebooks", "notes", "documents", "stickerPacks", "stickers", "records"] as const;
 /** The records of these have no id inside; the editor names them. */
 const VERSION_STORES = ["version:catalog", "version:versions", "version:nodes", "version:blocks"] as const;
 const NAMED_STORES = [...VERSION_STORES, "sync"] as const;
@@ -186,5 +186,20 @@ export const indexedDBRepository: Repository = {
 			for (const sticker of stickers) tx.objectStore("stickers").put(sticker);
 			for (const id of deletePacks) tx.objectStore("stickerPacks").delete(id);
 			for (const id of deleteStickers) tx.objectStore("stickers").delete(id);
+		}),
+	async loadRecordTimes() {
+		const tx = await transaction(["records"], "readonly");
+		const found = await done<{ id: string; updatedAt: number }[]>(tx.objectStore("records").getAll());
+		return found.map(({ id, updatedAt }) => ({ id, updatedAt }));
+	},
+	async readRecords(noteId) {
+		const tx = await transaction(["records"], "readonly");
+		const found = await done<{ records: unknown[] } | undefined>(tx.objectStore("records").get(noteId));
+		return found?.records ?? null;
+	},
+	writeRecords: (id, kept) =>
+		write(["records"], (tx) => {
+			if (kept) tx.objectStore("records").put({ id, ...kept });
+			else tx.objectStore("records").delete(id);
 		}),
 };

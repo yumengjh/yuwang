@@ -177,6 +177,12 @@ export function SettingsScreen() {
 				打字机滚动让正在写的一行停在同样的高度。
 				{TOUCH ? "下拉收起：按住键盘上方的工具栏往下拖，键盘就收起来。" : null}
 			</p>
+			<div className="ui-card ui-apart">
+				<Switch label="标出自己的修改" of="markOwn" />
+			</div>
+			<p className="ui-hint">
+				逐处恢复一个版本时，这时自己写的也标成红绿黄，可以加备注，一起接受或拒绝。平时写字不标。
+			</p>
 			{TOUCH ? null : (
 				<>
 					<div className="ui-card ui-apart">

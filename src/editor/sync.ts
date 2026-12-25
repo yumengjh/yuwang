@@ -18,6 +18,7 @@ import { alone } from "./alone";
 import { serverOf } from "./pairing";
 import { randomLetters } from "./secret";
 import { endShares, startShares } from "./share";
+import { createRecordSync, loadRecords } from "./records";
 import { createNoteSync, type OpenNote, openNotes } from "./syncNotes";
 import { createStickerSync } from "./syncStickers";
 import { nothingDue, startVersions, type VersionsRunning } from "./syncVersions";
@@ -54,6 +55,7 @@ const KEYS = "keys";
 const AT = "at";
 const NOTES_JOINED = "joined";
 const STICKERS_JOINED = "stickers-joined";
+const RECORDS_JOINED = "records-joined";
 
 /** Only one tab syncs: they share the notes, and what is remembered. */
 const LOCK = "yuwanglu:sync";
@@ -78,7 +80,7 @@ function explain(error: unknown): string {
 
 /* --------------------------------- running -------------------------------- */
 
-type Part = "notes" | "stickers" | "versions";
+type Part = "notes" | "stickers" | "versions" | "records";
 type PartState = "syncing" | "synced" | "offline" | "error";
 const WORST: PartState[] = ["error", "offline", "syncing", "synced"];
 const REMEMBER_AT_MS = 60_000;
@@ -150,6 +152,7 @@ async function begin({ syncServer, syncKey, syncStickers, syncConflicts }: Setti
 
 	let stickers: LibrarySync | null = null;
 	let versions: VersionsRunning | null = null;
+	let records: LibrarySync | null = null;
 	let stopped = false;
 	/** The notes first; those of a device that is new may take a while. */
 	const others = (async () => {
@@ -175,12 +178,22 @@ async function begin({ syncServer, syncKey, syncStickers, syncConflicts }: Setti
 			});
 			also.push(join(STICKERS_JOINED, stickers, joinPacks));
 		}
+		// All that are here have to be known: one that is missing counts as removed.
+		await loadRecords();
+		if (stopped) return;
+		records = createRecordSync({
+			...shared,
+			pullInterval: 60_000,
+			onStatus: (state, error) => report("records", state as PartState, error),
+		});
+		also.push(join(RECORDS_JOINED, records));
 		await Promise.allSettled(also);
 	})().catch(console.error);
 
 	onWritten(() => {
 		notes.changed();
 		stickers?.changed();
+		records?.changed();
 	});
 	linked.set(notes);
 	return {
@@ -188,7 +201,7 @@ async function begin({ syncServer, syncKey, syncStickers, syncConflicts }: Setti
 			// Pages of open notes link themselves first: then what is written there goes along.
 			await new Promise((resolve) => window.setTimeout(resolve));
 			await others;
-			await Promise.allSettled([notes.sync(), stickers?.sync(), versions?.sync()]);
+			await Promise.allSettled([notes.sync(), stickers?.sync(), versions?.sync(), records?.sync()]);
 		},
 		stop() {
 			stopped = true;
@@ -196,6 +209,7 @@ async function begin({ syncServer, syncKey, syncStickers, syncConflicts }: Setti
 			linked.set(null);
 			notes.destroy();
 			stickers?.destroy();
+			records?.destroy();
 			versions?.stop();
 		},
 	};

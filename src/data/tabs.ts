@@ -12,6 +12,8 @@ interface Written {
 	stickers?: boolean;
 	/** About versions: only src/editor/syncVersions.ts knows what it says. */
 	versions?: unknown;
+	/** Not notes, but what was accepted and rejected in them. */
+	records?: boolean;
 	/** Not notes, but which ones are open on another computer. */
 	shares?: boolean;
 }
