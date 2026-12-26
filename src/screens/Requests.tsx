@@ -25,6 +25,7 @@ import {
 	placesNow,
 	say,
 	titlesOf,
+	useAsksAbout,
 	useRequests,
 } from "../editor/requests";
 import { askMay } from "./Agents";
@@ -88,7 +89,7 @@ function deed(request: AgentRequest, titles: string[]) {
 /* ----------------------------------- cards ---------------------------------- */
 
 /** One thing to be agreed to or not, or a question; answered right here. */
-function Card({ request }: { request: AgentRequest }) {
+function Card({ request, inNote }: { request: AgentRequest; inNote?: boolean }) {
 	const { choices = [], many, by, why } = request;
 	const question = request.about === "question";
 	const [chosen, setChosen] = useState<string[]>([]);
@@ -125,7 +126,7 @@ function Card({ request }: { request: AgentRequest }) {
 		if (!chosen.length && !text.trim()) return task.setProblem(choices.length ? "选一个，或者写一句" : "写一句回答");
 		give({ choices: chosen.length ? chosen : undefined });
 	};
-	const about = request.item ? findAny(request.item) : undefined;
+	const about = request.item && !inNote ? findAny(request.item) : undefined;
 	const preview = request.do === "create" ? previewOf(request) : null;
 	return (
 		<form className="ui-card request" onSubmit={submit}>
@@ -195,6 +196,29 @@ function previewOf({ changes = [] }: AgentRequest) {
 	const summary = summarize(changes.flatMap(({ after }) => after ?? []) as NoteDocument);
 	return summary ? (summary.text || summary.title).slice(0, 400) : null;
 }
+
+/** The same cards, out of the button in the note they are about. */
+function Asks({ anchor, noteId }: { anchor: Anchor; noteId: string }) {
+	const asks = useAsksAbout(noteId);
+	const last = useRef(asks);
+	// The last one answered stays while the panel goes.
+	if (asks.length) last.current = asks;
+	const over = !asks.length;
+	useEffect(() => {
+		if (over) closeOverlay();
+	}, [over]);
+	return (
+		<Popover anchor={anchor} label="等你回答">
+			<div className="asks">
+				{last.current.map((request) => (
+					<Card key={request.id} request={request} inNote />
+				))}
+			</div>
+		</Popover>
+	);
+}
+
+export const showAsks = (anchor: Anchor, noteId: string) => showOverlay(<Asks anchor={anchor} noteId={noteId} />);
 
 /* ----------------------------------- page ----------------------------------- */
 

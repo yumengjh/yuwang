@@ -38,7 +38,7 @@ const Marked = ({ text, query }: { text: string; query?: string }) =>
 export function NoteList(props: Props) {
 	const { groups, view = "list", notebooks, chosen, query } = props;
 	const gallery = view === "gallery";
-	const { changes } = useRequests();
+	const { changes, others } = useRequests();
 	return groups.map((group) => (
 		<section key={group.label}>
 			{group.label ? <h2 className="ui-heading">{group.label}</h2> : null}
@@ -46,7 +46,13 @@ export function NoteList(props: Props) {
 				{group.notes.map((note) => {
 					const home = notebooks?.find((each) => each.id === note.notebookId);
 					const when = props.when?.(note) ?? shortDate(note.updatedAt);
-					const asked = countOf(changes.get(note.id) ?? []);
+					const count = countOf(changes.get(note.id) ?? []);
+					const asks = others.some(({ item, items }) => item === note.id || items?.includes(note.id));
+					const asked = count
+						? `AI 改了 ${count} 处，${asks ? "也在等你回答" : "等你看"}`
+						: asks
+							? "AI 在等你回答"
+							: "";
 					const place =
 						home || note.conflictOf || asked ? (
 							<span className="note-home">
@@ -57,7 +63,7 @@ export function NoteList(props: Props) {
 									</>
 								) : null}
 								{note.conflictOf ? <small>冲突副本</small> : null}
-								{asked ? <small>AI 改了 {asked} 处，等你看</small> : null}
+								{asked ? <small>{asked}</small> : null}
 							</span>
 						) : null;
 					const body = gallery ? (

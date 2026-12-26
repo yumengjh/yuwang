@@ -993,6 +993,24 @@ mark {
 	font-size: 14px;
 	text-align: start;
 }
+/* In the note it is about: out of a button that says somebody waits. */
+.note-asks {
+	color: var(--ui-accent);
+}
+.asks {
+	display: grid;
+	gap: 10px;
+	width: min(calc(100vw - 16px), 400px);
+	padding: 8px;
+}
+.asks > .request {
+	margin: 0;
+	background: none;
+}
+.asks > .request + .request {
+	border-top: 1px solid var(--ui-line);
+	border-radius: 0;
+}
 /* How a new note begins, as a piece of paper. */
 .request-preview {
 	max-height: 9.5em;

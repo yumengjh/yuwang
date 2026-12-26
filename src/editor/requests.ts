@@ -133,6 +133,15 @@ export function useRequests() {
 	};
 }
 
+const asksOf = (noteId: string) =>
+	waiting().filter(({ about, item, items }) => about !== "change" && (item === noteId || items?.includes(noteId)));
+
+/** What waits for an answer and has to do with this note, but is no change to its text. */
+export function useAsksAbout(noteId: string) {
+	store.use();
+	return asksOf(noteId);
+}
+
 /** How many places of a note wait to be decided on. */
 export const countOf = (requests: AgentRequest[]) =>
 	requests.reduce((sum, request) => sum + new Set(openChanges(request).map(({ group }) => group)).size, 0);

@@ -26,7 +26,7 @@ import { emptyDocument, summarize, toPlainText } from "../editor/document";
 import { type EditorHandle, NoteEditor } from "../editor/NoteEditor";
 import { isShared, useSharedHere, useShares, withShare } from "../editor/share";
 import { letDirect } from "../editor/agents";
-import { requestsAbout } from "../editor/requests";
+import { requestsAbout, useAsksAbout } from "../editor/requests";
 import { type OpenDocument, type OpenNote, openNotes, useRunningSync } from "../editor/sync";
 import { hasRecords, loadRecords } from "../editor/records";
 import { inboxOf } from "../editor/todo";
@@ -40,7 +40,7 @@ import { createOutline, hasOutline, OutlineIsland, showOutline, useHasOutline, u
 import { ask, askErase, askMoveNotes } from "./overlays";
 import { askElsewhere, COMPUTER } from "./Sharing";
 import { editReminder, reminderOf } from "./Reminders";
-import { askToSay, SPARK } from "./Requests";
+import { askToSay, showAsks, SPARK } from "./Requests";
 import { showReviewHelp } from "./ReviewHelp";
 import { showShortcuts } from "./Shortcuts";
 import { useToolsRoom } from "./toolsRoom";
@@ -159,6 +159,31 @@ export function NoteScreen({ noteId, notebookId, fresh, at, show }: Props) {
 	const outlineShown = outlined && outlineRoom && !outlineHidden && !other;
 	const goTo = (id: string) => editor.current?.goTo(id);
 	const empty = useRef(false);
+
+	// A question about it is no change in its text: without a word here it would
+	// only be found on the first page.
+	const asks = useAsksAbout(noteId);
+	const asksButton = useRef<HTMLButtonElement>(null);
+	const told = useRef(new Set<string>());
+	const notice = useRef<ReturnType<typeof toast> | null>(null);
+	const openAsks = () => {
+		notice.current?.close();
+		if (asksButton.current) showAsks(from(asksButton.current), noteId);
+	};
+	const asked = asks.length > 0 && !trashed && !gone && !versions;
+	useEffect(() => {
+		if (!asked || !moving) return;
+		const more = asks.filter(({ id }) => !told.current.has(id));
+		if (!more.length) return;
+		for (const { id } of more) told.current.add(id);
+		const { by, about } = more[more.length - 1];
+		notice.current = toast(about === "question" ? `${by}有话问你` : `${by}有事等你同意`, { label: "看看", run: openAsks });
+	});
+	// It leads to a button of this page, and goes with it.
+	useEffect(() => {
+		if (!asked) notice.current?.close();
+		return () => notice.current?.close();
+	}, [asked]);
 
 	const elsewhere = writtenElsewhere.use();
 	const seen = useRef(elsewhere);
@@ -529,6 +554,20 @@ export function NoteScreen({ noteId, notebookId, fresh, at, show }: Props) {
 								setWriting(!writing);
 							}}
 						/>
+					) : null}
+					{asked ? (
+						<button
+							ref={asksButton}
+							type="button"
+							className="ui-btn note-asks"
+							aria-label="AI 在等你回答"
+							title="AI 在等你回答"
+							// Text being written keeps its caret and keyboard.
+							onMouseDown={(e) => e.preventDefault()}
+							onClick={openAsks}
+						>
+							{SPARK}
+						</button>
 					) : null}
 					{shared && !trashed && !gone ? (
 						<IconButton
