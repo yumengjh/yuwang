@@ -142,9 +142,13 @@ export function useAsksAbout(noteId: string) {
 	return asksOf(noteId);
 }
 
+/** What is decided on as one. The versions of a block are one place, where one of them is chosen. */
+export const countPlaces = (changes: readonly ReviewChange[]) =>
+	new Set(changes.map((change) => (change.option === undefined ? `g ${change.group}` : `b ${blockIdOf(change)}`))).size;
+
 /** How many places of a note wait to be decided on. */
 export const countOf = (requests: AgentRequest[]) =>
-	requests.reduce((sum, request) => sum + new Set(openChanges(request).map(({ group }) => group)).size, 0);
+	requests.reduce((sum, request) => sum + countPlaces(openChanges(request)), 0);
 
 /** In all notes. */
 export const placesNow = () => [...changesByNote().values()].reduce((sum, each) => sum + countOf(each), 0);
@@ -220,6 +224,8 @@ function fitting(blocks: Block[], changes: ReviewChange[]) {
 	const now = new Map(blocks.map((block) => [block.id, block]));
 	const wrong = new Set<string>();
 	for (const change of changes) {
+		// Nobody chooses for the user.
+		if (change.option !== undefined) wrong.add(change.group);
 		const { state } = fitChange(change, now.get(blockIdOf(change)));
 		if (state === "conflict" || state === "gone") wrong.add(change.group);
 	}

@@ -475,6 +475,7 @@ const DOES: Record<string, string> = {
 	get_file: "看图片或附件",
 	edit_note: "修改",
 	update_blocks: "修改",
+	offer_versions: "给几个版本选",
 	append_to_note: "加内容",
 	list_todos: "看待办",
 	add_todos: "加待办",

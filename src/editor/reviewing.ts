@@ -1,5 +1,5 @@
 import type { FolioAPI, ReviewDecision } from "@yumg/yueditor/react";
-import { decided, loadRequests, onRequests, setsOf } from "./requests";
+import { countPlaces, decided, loadRequests, onRequests, setsOf } from "./requests";
 
 const keyOf = (request: string, change: string) => `${request}/${change}`;
 
@@ -43,7 +43,7 @@ export function followRequests(
 		if (begun && !open && more.length)
 			options.onCome(
 				more[more.length - 1].by,
-				more.reduce((sum, { changes }) => sum + new Set(changes.map(({ group }) => group)).size, 0),
+				more.reduce((sum, { changes }) => sum + countPlaces(changes), 0),
 			);
 	};
 
