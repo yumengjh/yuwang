@@ -165,11 +165,11 @@ async function walk(address, headers) {
 
 	const all = await make("什么都能看", { preset: "read" });
 	const some = await make("只看旅行", { preset: "read", where: { folders: ["b1"] } });
-	const ids = (answer) => answer.documents.map((note) => note.id);
+	const ids = (answer) => answer.notes.map((note) => note.id);
 
 	assert.deepEqual(ids(await ask(all, "list_notes")), ["n1", "n2"]);
 	assert.deepEqual(ids(await ask(all, "list_notes", { trashed: true })), ["n3"]);
-	assert.deepEqual((await ask(all, "list_notebooks")).folders.map((book) => book.title), ["旅行", "私人"]);
+	assert.deepEqual((await ask(all, "list_notebooks")).notebooks.map((book) => book.title), ["旅行", "私人"]);
 	const note = await ask(all, "read_note", { id: "n1" });
 	assert.equal(note.title, "去海边");
 	assert.deepEqual(note.blocks.map((block) => block.markdown), [
@@ -179,7 +179,7 @@ async function walk(address, headers) {
 		"![海](yueditor:file/pic)",
 	]);
 	const found = await ask(all, "search_notes", { query: "防晒" });
-	assert.equal(found.documents[0].blocks[0].id, "p");
+	assert.equal(found.notes[0].blocks[0].id, "p");
 	const file = await ask(all, "get_file", { id: "n1", block: "pic" });
 	assert.equal(`data:image/png;base64,${file.content[1].data}`, picture);
 	assert.equal((await ask(all, "list_versions", { id: "n1" })).versions[0].name, "出发前");
@@ -245,7 +245,7 @@ async function walk(address, headers) {
 	const dot = randomBytes(40_000).toString("base64");
 	assert.equal((await ask(hand, "edit_note", { id: "n1", why: "日期", edits: [{ old: "周末", new: "周六" }] })).status, "applied");
 	assert.equal((await ask(hand, "add_file", { id: "n1", name: "点", type: "image/png", base64: dot, after: "h", why: "图" })).status, "applied");
-	const made = await ask(hand, "create_note", { folder: "b1", markdown: "# 清单\n\n- [ ] 毛巾", why: "新的" });
+	const made = await ask(hand, "create_note", { notebook: "b1", markdown: "# 清单\n\n- [ ] 毛巾", why: "新的" });
 	await library.sync();
 	const [head, added, ...rest] = notes.get("n1").blocks;
 	assert.deepEqual(head, trip[0]);
@@ -331,7 +331,7 @@ async function walk(address, headers) {
 	{
 		const free = await make("放手的", { preset: "free" });
 		const todo = { text: "交报告", due: "2026-12-30", time: "09:30", important: true };
-		const added = await ask(free, "add_todos", { folder: "b1", why: "记下来", todos: [todo] });
+		const added = await ask(free, "add_todos", { notebook: "b1", why: "记下来", todos: [todo] });
 		assert.equal(added.status, "applied", added.error);
 		const { todos } = await ask(free, "list_todos", { view: "planned", today: "2026-12-26" });
 		assert.deepEqual(todos.map(({ id, title, text }) => [id, title, text]), [[added.id, "待办", "交报告"]]);

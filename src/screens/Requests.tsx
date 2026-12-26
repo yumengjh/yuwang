@@ -69,6 +69,8 @@ function deed(request: AgentRequest, titles: string[]) {
 			return `把${some(titles)}${flags.join("，")}`;
 		case "move":
 			return `把${some(titles)}移到 ${notebook}`;
+		case "move_to_new":
+			return `新建本子“${title}”，把${some(titles)}移进去`;
 		case "trash":
 			return `删除${some(titles)}`;
 		case "restore":

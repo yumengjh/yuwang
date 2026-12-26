@@ -48,7 +48,7 @@ export interface AgentRequest {
 	createdAt: number;
 	item?: string;
 	changes?: ReviewChange[];
-	/** `create`, `flags`, `move`, `trash`, `restore`, `create_folder`, `rename_folder`, `delete_folder`, `access`. */
+	/** `create`, `flags`, `move`, `move_to_new`, `trash`, `restore`, `create_folder`, `rename_folder`, `delete_folder`, `access`. */
 	do?: string;
 	items?: string[];
 	folder?: string;
@@ -309,6 +309,9 @@ async function carryOut(request: AgentRequest): Promise<Answer> {
 			break;
 		case "move":
 			moveNotes(notes, folder);
+			break;
+		case "move_to_new":
+			moveNotes(notes, addNotebook(title, NOTEBOOK_EMOJIS[0]).id);
 			break;
 		case "trash":
 			await sure(trashNotes(notes));

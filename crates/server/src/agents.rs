@@ -339,8 +339,7 @@ impl Keep for Synced {
 const NAMES: Names = Names {
     document: "note",
     documents: "notes",
-    folder: "notebook",
-    folders: "notebooks",
+    folder: Some(("notebook", "notebooks")),
     // As the app calls the one that it begins.
     todos: Some("待办"),
 };
