@@ -57,7 +57,10 @@ npm run desktop    # 电脑版，开发时用
 
 只想看看样子，`npm run dev` 就够了：笔记存在浏览器里，和手机上的是两份。改了网页代码以后，先 `npm run sync`，再在 Xcode 或 Android Studio 里运行。
 
-- **iOS** 最低 17。装到自己的 iPhone：在 `scripts/local.env` 里写上 `TEAM` 和 `DEVICE`（说明在 `scripts/ios-device.sh` 开头），然后运行这个脚本。免费的开发者账号签名 7 天后过期，要重新装一次；同时最多装 3 个这样的 app。覆盖安装不会丢笔记。
+- **iOS** 最低 17。装到自己的 iPhone：在 `scripts/local.env` 里写上 `TEAM` 和 `DEVICE`（说明在 `scripts/ios-device.sh` 开头），然后运行这个脚本。免费的开发者账号签名 7 天后过期，要重新装一次；同时最多装 3 个这样的 app。覆盖安装不会丢笔记。手机和 Mac 在同一个局域网、以前配对过，就不用插线。
+  - 报错 `iOS … is not installed`：Xcode 26 要有 iOS 模拟器的运行环境才肯编译，装真机也一样，有的清理工具会把它删掉。装回来：Xcode → Settings → Components，或 `xcodebuild -downloadPlatform iOS`，要占几个 GB。
+  - 不想装回来，而且 `ios/` 从上次构建以后没有改过：复制上次构建的 `App.app`，把里面的 `public` 和 `capacitor.config.json` 换成 `cap copy` 之后的，加大 app 和小组件的 `CFBundleVersion`，用原来的权限先签小组件再签 app，然后安装。2026-12-28 这样装过。签名的到期时间跟着旧的包，不会延长。
+  - 不想装回来，但 `ios/` 改过：代码仍然能编译，只有图标和故事板这两步要用模拟器环境。`xcodebuild -target App -sdk iphoneos`（不用 `-scheme`）加 `"EXCLUDED_SOURCE_FILE_NAMES=Assets.xcassets *.storyboard"`、`ASSETCATALOG_COMPILER_APPICON_NAME=` 能编译成功；缺的图标和故事板要从旧的包里补上再签名，这后半步还没有试过。
 - **Android** 最低 7.0（API 24），系统 WebView 实测过 95 版，更旧的没有测过。用 Java 21 构建：`scripts/android-build.sh`，安装包在 `android/app/build/outputs/apk/debug/`。
 - **热更新**：手机和电脑在同一个网络时，`LIVE_URL=http://电脑的地址:8900 npx cap copy` 再安装，app 就会打开开发服务器上的页面。这时的笔记和正式版不在一处，因为网址不同。改回来：`npx cap copy` 再安装。
 
