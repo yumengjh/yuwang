@@ -126,6 +126,7 @@ export function Sync() {
 					onChange={(next) => changeSettings({ syncModelKeys: next === "on" })}
 				/>
 			</div>
+			<p className="ui-hint">修改记录、AI 的请求和你的决定跟着笔记，总是同步。</p>
 			<p className="ui-hint">AI 助手：标记、对话、说明、记忆和技能。</p>
 			<p className="ui-hint">
 				模型的密钥：助手连接模型用的，和外接服务的令牌。要用的每台设备都要打开。加密后才上传；建了 AI 工具的话，它们在用的时候，能控制服务器的人有办法看到，建议给密钥设一个限额。

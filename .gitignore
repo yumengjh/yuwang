@@ -4,5 +4,6 @@ build
 .DS_Store
 *.log
 scripts/local.env
+scripts/deploy.env
 target
 desktop/gen

@@ -100,7 +100,7 @@ npx vite preview   # 在自己电脑上看构建的结果
 
 想让几台设备的笔记保持一样，可以自己运行一个小服务器：`crates/server`，用 Rust 写的，一个程序加一个 SQLite 文件，空闲时占不到 4 MB 内存（在 Mac 上测的）。不用它，app 的功能一样不少。
 
-笔记在设备上加密后才上传，没有密码，管服务器的人也打不开（建了 AI 工具时有例外，见 [docs/server.md](docs/server.md#ai-工具)）；忘了密码，服务器上的那份谁也找不回来，设备上的不受影响。构建、密钥、HTTPS 和备份见 [docs/server.md](docs/server.md)。
+笔记在设备上加密后才上传，没有密码，管服务器的人也打不开（建了 AI 工具时有例外，见 [docs/server.md](docs/server.md#ai-工具)）；忘了密码，服务器上的那份谁也找不回来，设备上的不受影响。构建、密钥、HTTPS 和备份见 [docs/server.md](docs/server.md)。装好以后，更新网页和服务器用 [`scripts/deploy.sh`](docs/server.md#用脚本更新)。
 
 ## 结构
 

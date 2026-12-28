@@ -361,7 +361,8 @@ export function NoteScreen({ noteId, notebookId, fresh, at, show }: Props) {
 	};
 	/** What is shown of changes that wait, and what became of them. */
 	const reviewMenu = (anchor: Anchor) => {
-		const review = editor.current?.api()?.review;
+		const api = editor.current?.api();
+		const review = api?.review;
 		const state = review?.getState();
 		showOverlay(
 			<Menu
@@ -374,6 +375,16 @@ export function NoteScreen({ noteId, notebookId, fresh, at, show }: Props) {
 							icon: "scribble",
 							disabled: !state?.count || other,
 							run: () => review?.setOpen(!state?.open),
+						},
+						// The tools have it too, but on a phone they are only there with the keyboard.
+						{
+							label: "撤销",
+							icon: "restore",
+							disabled: readOnly || !api?.store.state.canUndo,
+							run: () => {
+								api?.undo();
+								toast("已撤销", { label: "重做", run: () => api?.redo() });
+							},
 						},
 						{ label: "修改记录", icon: "list", disabled: !hasRecords(noteId), run: () => editor.current?.records() },
 						{ label: "编辑、对照、改后是什么", icon: "read", opens: true, run: showReviewHelp },
