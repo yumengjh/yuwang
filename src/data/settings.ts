@@ -40,10 +40,10 @@ export interface Settings {
 	codeSize: "small" | "medium" | "large";
 	/** Where pages stand side by side: easy to read, or all the width there is. */
 	textWidth: "standard" | "full";
-	/** There as well: an open note has the window to itself. */
-	listsHidden: boolean;
-	/** Where the outline has room beside the text, it is put away. */
-	outlineHidden: boolean;
+	/** Where there is room beside the text of a note, its headings and the other notes stay there. */
+	panelOpen: boolean;
+	/** Which of the two was chosen there last. */
+	panelTab: "outline" | "notes";
 	sort: "updated" | "created" | "title";
 	/** Headings such as "昨天" between the notes. */
 	groupByDate: boolean;
@@ -99,8 +99,8 @@ const defaults: Settings = {
 	textSize: "medium",
 	codeSize: "medium",
 	textWidth: "standard",
-	listsHidden: false,
-	outlineHidden: false,
+	panelOpen: false,
+	panelTab: "outline",
 	sort: "updated",
 	groupByDate: true,
 	view: "list",
@@ -162,8 +162,8 @@ const STAYS = new Set<keyof Settings>([
 	"syncAgent",
 	"syncModelKeys",
 	"syncConflicts",
-	"listsHidden",
-	"outlineHidden",
+	"panelOpen",
+	"panelTab",
 	"todoView",
 ]);
 const CHOICES: { [K in keyof Settings]?: readonly Settings[K][] } = {

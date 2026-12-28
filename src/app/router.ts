@@ -41,15 +41,16 @@ export const DEPTH: Record<Route["screen"], number> = {
 	deleted: 1,
 	requests: 1,
 	note: 2,
-	settings: 2,
-	stickers: 3,
-	reminders: 3,
-	chooseNote: 3,
-	sync: 3,
-	exportData: 3,
-	importData: 3,
-	agents: 4,
-	agent: 5,
+	// Over a note: going back leads to it.
+	settings: 3,
+	stickers: 4,
+	reminders: 4,
+	chooseNote: 4,
+	sync: 4,
+	exportData: 4,
+	importData: 4,
+	agents: 5,
+	agent: 6,
 };
 /** A note is the same one in whichever way it was opened. */
 export const sameRoute = (a: Route, b: Route) =>
@@ -133,13 +134,27 @@ export function push(route: Route) {
 	const depth = DEPTH[route.screen];
 	const below = beside ? stack.filter((each) => DEPTH[each.screen] < depth) : stack;
 	// Open already, beside the list it was chosen from.
-	const open = stack.find((each) => DEPTH[each.screen] === depth) ?? (columnCount() === 3 ? ALL_NOTES : null);
+	const open = stack.find((each) => DEPTH[each.screen] === depth) ?? (depth === 1 ? ALL_NOTES : null);
 	// Unless another page lies on it, such as the stickers on the settings: then it comes back.
 	const covered = depth > 1 && DEPTH[stack[stack.length - 1].screen] > depth;
 	if (beside && open && !covered && sameRoute(open, route)) return;
 	(document.activeElement as HTMLElement | null)?.blur();
 	enter([...below, route], below.length < stack.length);
 }
+
+/**
+ * Another note in place of this one, on a phone as well: the button of the page
+ * leads to the list still, and going back to the note before.
+ */
+export function swap(route: Route) {
+	const { stack } = place.get();
+	if (sameRoute(stack[stack.length - 1], route)) return;
+	(document.activeElement as HTMLElement | null)?.blur();
+	enter([...stack.filter((each) => DEPTH[each.screen] < DEPTH[route.screen]), route], true);
+}
+
+/** What is in front. */
+export const topScreen = () => place.get().stack.at(-1)?.screen;
 
 function enter(stack: Route[], jump: boolean) {
 	const at = add({ stack, ...(jump ? { jump } : {}) });
@@ -254,7 +269,7 @@ export function useCovered() {
 /** The list there is before one was chosen. */
 export const ALL_NOTES: Route = { screen: "notes", notebookId: null };
 
-/** What is open beside the lists, to be marked in them. On a phone nothing is. */
+/** What is open, to be marked in the lists beside or beneath it. On a phone nothing is. */
 export function useBeside(): { note?: string; list?: Route } {
 	const { stack } = usePlace();
 	const columns = useColumns();
@@ -262,7 +277,7 @@ export function useBeside(): { note?: string; list?: Route } {
 	const note = stack.find((each) => each.screen === "note");
 	return {
 		note: note?.noteId,
-		list: columns === 3 ? (stack.find((each) => DEPTH[each.screen] === 1) ?? ALL_NOTES) : undefined,
+		list: stack.find((each) => DEPTH[each.screen] === 1) ?? ALL_NOTES,
 	};
 }
 

@@ -116,15 +116,7 @@ export function App() {
 	return (
 		<Ui>
 			<AppShortcuts />
-			<Columns
-				render={render}
-				nothing={
-					<div className="empty whole">
-						<img src="/fish.svg" alt="" />
-						<p>选一篇笔记，或者写一篇新的</p>
-					</div>
-				}
-			/>
+			<Columns render={render} />
 		</Ui>
 	);
 }

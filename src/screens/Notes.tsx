@@ -1,5 +1,4 @@
 import { type Anchor, from, IconButton, Menu, type MenuItem, Screen, Segments, TextButton } from "@yumg/float-glass/react";
-import { useColumns } from "../app/columnCount";
 import { push, showOverlay, useBeside, usePage } from "../app/router";
 import { groupNotes, shortDate } from "../data/dates";
 import { deleteNotes, findNotebook, newId, updateNotebook, useLibrary } from "../data/library";
@@ -28,7 +27,6 @@ export function Notes({ notebookId }: { notebookId: string | null }) {
 	const settings = useSettings();
 	const { leave, onBack } = usePage();
 	const beside = useBeside();
-	const columns = useColumns();
 	const { sort, groupByDate, view, defaultNotebook } = settings;
 	const notebook = findNotebook(notebookId);
 	const inside = notebookId ? notes.filter((note) => note.notebookId === notebook?.id) : notes;
@@ -141,15 +139,10 @@ export function Notes({ notebookId }: { notebookId: string | null }) {
 					chosen ? choosing.done : <IconButton icon="more" label="更多" onClick={(button) => menu(from(button))} />
 				}
 			>
-				{inside.length ? null : columns > 1 ? (
-					// The fish is beside it already, where no note is open.
-					<div className="empty">
-						<p>这里还没有笔记</p>
-					</div>
-				) : (
+				{inside.length ? null : (
 					<div className="empty">
 						<img src="/fish.svg" alt="" />
-						<p>点按右下角，写第一篇</p>
+						<p>点右下角的笔，写第一篇</p>
 					</div>
 				)}
 				<NoteList

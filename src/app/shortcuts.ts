@@ -5,7 +5,8 @@ import { changeSettings, settings } from "../data/settings";
 import { withMod } from "../platform/keys";
 import { newNote } from "../screens/Home";
 import { showShortcuts } from "../screens/Shortcuts";
-import { closeOverlay, isCovered, push } from "./router";
+import { notePanel } from "../screens/NotePanel";
+import { ALL_NOTES, closeOverlay, isCovered, push, topScreen } from "./router";
 
 const dark = matchMedia("(prefers-color-scheme: dark)");
 
@@ -16,13 +17,18 @@ function switchTheme() {
 	toast(next === "dark" ? "深色" : "浅色");
 }
 
+/** The panel of the note that is in front. */
+const panel = () => (topScreen() === "note" ? notePanel.current : null);
+
 function searchNotes() {
+	const inNote = panel();
+	if (inNote) return inNote.search();
 	const field = () =>
-		[...document.querySelectorAll<HTMLInputElement>(".ui-search input")].filter((each) => each.offsetParent).at(-1);
+		[...document.querySelectorAll<HTMLInputElement>(".ui-search input")].filter((each) => !each.closest("[inert]")).at(-1);
 	const there = field();
 	if (there) return there.focus();
-	// The lists are put away.
-	changeSettings({ listsHidden: false });
+	// No list is in front.
+	push(ALL_NOTES);
 	requestAnimationFrame(() => field()?.focus());
 }
 
@@ -30,6 +36,7 @@ function searchNotes() {
 const KEYS: Record<string, () => void> = {
 	"KeyN alt": () => push(newNote(getLibrary().notebooks, settings.get().defaultNotebook)),
 	"KeyF shift": searchNotes,
+	Backslash: () => panel()?.toggle(),
 	"KeyL shift": switchTheme,
 	Comma: () => push({ screen: "settings" }),
 };

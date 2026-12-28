@@ -186,5 +186,5 @@ export function Home() {
 			</Screen>
 	);
 	// Beside a list of notes, searching and writing are there.
-	return columns === 3 ? page : <Searchable onWrite={write}>{page}</Searchable>;
+	return columns > 1 ? page : <Searchable onWrite={write}>{page}</Searchable>;
 }

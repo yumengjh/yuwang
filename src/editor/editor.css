@@ -37,19 +37,18 @@
 .note-editor .folio {
 	height: 100%;
 }
-/* As wide as its page; only where pages stand side by side. */
+/* As wide as its page; not on a phone. */
 .columns .note-editor[data-text-width="full"] .folio {
 	--page-w: 100%;
 }
-/* The outline at the right (base.css) keeps its room, also in a wide text. */
-[data-outline] > .note-editor[data-text-width="full"] .fo-stage {
-	margin-right: 236px;
+/* The panel at the left (base.css): the text stays in the middle where that
+   leaves 320px, for the panel and for what comes up beside a paragraph, and moves
+   over by what is missing. (page - 736px) / 2 + margin / 2 = 320px. */
+[data-panel] > .note-editor .fo-stage {
+	margin-left: clamp(0px, calc(1376px - 100%), 276px);
 }
-/* With a mouse, both begin in the same corner. */
-@media (pointer: fine) {
-	[data-outline] > .note-editor .folio[data-skin][data-toolbar] > .fo-find {
-		right: 256px;
-	}
+[data-panel] > .note-editor[data-text-width="full"] .fo-stage {
+	margin-left: 276px;
 }
 .note-editor .folio[data-skin] .fo-workspace {
 	font-size: var(--note-text);

@@ -17,8 +17,8 @@ let keys = 0;
 
 /**
  * Keep the pages still on the stack, add new ones, and let the others leave.
- * The first one does not move: a phone starts with it, and in a column it
- * takes the place of another.
+ * One that takes the place of another does not move, and neither does the first:
+ * only what lies deeper comes in from the side.
  */
 function merge(pages: Page[], stack: Route[], dragged: boolean): Page[] {
 	const staying = pages.filter((page) => !page.leaving);
@@ -28,7 +28,7 @@ function merge(pages: Page[], stack: Route[], dragged: boolean): Page[] {
 		...staying.slice(0, common),
 		...stack
 			.slice(common)
-			.map((route, i) => ({ key: keys++, route, leaving: false, entering: pages.length > 0 && common + i > 0 })),
+			.map((route, i) => ({ key: keys++, route, leaving: false, entering: pages.length > 0 && common + i >= staying.length })),
 	];
 	const gone = common === stack.length && !dragged ? staying.slice(Math.max(1, common)) : [];
 	return [...next, ...gone.map((page) => ({ ...page, leaving: true }))];
@@ -89,7 +89,8 @@ interface Dragged {
 }
 
 function topPage(root: HTMLElement): Dragged | null {
-	const top = root.querySelector<HTMLElement>('[data-place="top"]');
+	// Its own: the page under it may have pages in it as well.
+	const top = root.querySelector<HTMLElement>(':scope > [data-place="top"]');
 	const under = top?.previousElementSibling as HTMLElement | null;
 	return top && under && { top, under };
 }
