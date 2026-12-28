@@ -9,6 +9,7 @@ import {
 	type ImportMode,
 	type OwnPart,
 	type PartInfo,
+	type RecordSource,
 	readArchive,
 	TEXT,
 	VERSIONS,
@@ -78,19 +79,11 @@ export const whatIsIn = (id: string) => WHAT[id];
 export const TELLS = ["agent/memory", "agent/skills", "agent/options"];
 export const isAssistants = (id: string) => id.startsWith("agent/");
 
-const own: FolioPlugin = {
-	name: "yuwanglu",
-	data: [
-		{ id: RECORDS, title: "修改记录", records: [{ name: RECORDS }] },
-		{ id: STICKERS, title: "贴纸", records: [{ name: STICKERS }] },
-		{ id: REMINDERS, title: "提醒", records: [{ name: REMINDERS }] },
-	],
-};
 let known: { plugins: FolioPlugin[]; t: (key: string) => string } | null = null;
 /** Also with the assistant switched off: what it keeps is there all the same. */
 function names() {
 	if (known) return known;
-	const plugins = [own, createAgent({}) as unknown as FolioPlugin];
+	const plugins = [createAgent({}) as unknown as FolioPlugin];
 	const messages = { transfer: { text: "笔记" }, agent: { data: { options: "设置和外部工具" } } };
 	known = { plugins, t: createTranslator({ locale: "zh", messages, plugins }) };
 	return known;
@@ -125,11 +118,7 @@ function packOf(value: unknown): StickerPack[] {
 	return [{ id: id as string, name: name as string, order: Number(order) || 0, stickers: list(stickers).filter((each) => text(each)) as string[] }];
 }
 
-/* ------------------------------- the records ------------------------------ */
-
-type StoredRecord = Archive["records"][number];
-const isOwn = ({ name }: StoredRecord) => name.startsWith("yuwanglu/");
-const idOf = ({ name, doc, key }: StoredRecord) => JSON.stringify([name, doc, key]);
+/* ----------------------------- one by one ----------------------------- */
 
 function toBase64(bytes: ArrayBuffer) {
 	const all = new Uint8Array(bytes);
@@ -162,78 +151,69 @@ function reminderOf(value: unknown): Omit<Reminder, "id" | "createdAt"> | null {
 	};
 }
 
-/**
- * What the app keeps in places of its own, as if it were in the editor's storage.
- * `later`: when a sticker or a reminder was changed is not known, so of two
- * that differ the one here counts.
- */
-async function ownRecords(later = 0): Promise<StoredRecord[]> {
-	const found: StoredRecord[] = [];
-	for (const { id: doc } of await repository.loadRecordTimes())
-		for (const value of (await repository.readRecords(doc)) ?? []) {
-			const { id, at } = facts(value);
-			if (text(id)) found.push({ name: RECORDS, doc, key: id as string, at: time(at) ?? 0, value });
-		}
-	await loadStickers();
-	for (const { id: key, name, type, createdAt, bytes } of everySticker().stickers)
-		found.push({ name: STICKERS, doc: "", key, at: createdAt + later, value: { name, type, createdAt, data: toBase64(bytes) } });
-	for (const { id: key, createdAt, ...value } of reminders.get())
-		found.push({ name: REMINDERS, doc: "", key, at: createdAt + later, value: { ...value, createdAt } });
-	// As it is in a file: without what is undefined.
-	return JSON.parse(JSON.stringify(found));
-}
-
-async function takeOwn(records: readonly StoredRecord[], packs: StickerPack[]) {
-	const notes = new Map<string, StoredRecord[]>();
-	for (const record of records) if (record.name === RECORDS) notes.set(record.doc, [...(notes.get(record.doc) ?? []), record]);
-	for (const [noteId, all] of notes) {
-		const gone = all.filter(({ value }) => value === null).map(({ key }) => key);
-		const more = all.flatMap(({ key, value }) => (facts(value).change ? [{ ...facts(value), id: key }] : []));
-		if (gone.length) await sure(removeRecords(noteId, gone));
-		if (more.length) await sure(addRecords(noteId, more as Parameters<typeof addRecords>[1]));
-	}
-	const stickers = records.filter(({ name }) => name === STICKERS);
-	if (stickers.length)
-		await sure(
-			placeStickers(
-				stickers.flatMap(({ key, value }) => (value === null ? [] : (stickerOf(key, value) ?? []))),
-				packs,
-				stickers.filter(({ value }) => value === null).map(({ key }) => key),
-			),
-		);
-	for (const { name, key, value } of records) {
-		if (name !== REMINDERS) continue;
-		const next = value === null ? null : reminderOf(value);
-		if (next) saveReminder(next, { ...next, id: key, createdAt: time(facts(value).createdAt) ?? Date.now() });
-		else if (value === null) deleteReminder(key);
-	}
-}
-
-/** The editor's storage with the app's own things in it. `packs`: where stickers go. */
-function wholeStorage(packs: StickerPack[] = [], later = 0): typeof storage {
-	const records = async () => [...(await storage.records({ secrets: true })), ...(await ownRecords(later))];
-	return {
-		...storage,
-		records,
-		async merge(all) {
-			const mine = all.filter(isOwn);
-			const before = new Map((mine.length ? await ownRecords() : []).map((record) => [idOf(record), record.value]));
-			const places = [...everySticker().packs, ...packs];
-			try {
-				await takeOwn(mine, places);
-				await storage.merge(all.filter((record) => !isOwn(record)));
-			} catch (error) {
-				// All or nothing: the editor only knows that this failed.
-				await takeOwn(
-					mine.map((record) => ({ ...record, value: before.get(idOf(record)) ?? null })),
-					places,
-				).catch(console.error);
-				throw error;
+const records: RecordSource = {
+	name: RECORDS,
+	title: "修改记录",
+	async read() {
+		const found = [];
+		for (const { id: doc } of await repository.loadRecordTimes())
+			for (const value of (await repository.readRecords(doc)) ?? []) {
+				const { id, at } = facts(value);
+				if (text(id)) found.push({ doc, key: id as string, at: time(at), value });
 			}
-			return [...all];
+		return found;
+	},
+	async write(all) {
+		const notes = new Map<string, typeof all>();
+		for (const record of all) if (record.doc) notes.set(record.doc, [...(notes.get(record.doc) ?? []), record]);
+		for (const [noteId, some] of notes) {
+			const gone = some.filter(({ value }) => value === null).map(({ key }) => key);
+			const more = some.flatMap(({ key, value }) => (facts(value).change ? [{ ...facts(value), id: key }] : []));
+			if (gone.length) await sure(removeRecords(noteId, gone));
+			if (more.length) await sure(addRecords(noteId, more as Parameters<typeof addRecords>[1]));
+		}
+	},
+};
+/** `packs`: where those of a file go. Only when one was made is known, not when it was changed. */
+function stickersWith(packs: StickerPack[]): RecordSource {
+	/** As they were, for those that are put back. */
+	const before = new Map<string, StickerPack>();
+	return {
+		name: STICKERS,
+		title: "贴纸",
+		async read() {
+			await loadStickers();
+			const { stickers } = everySticker();
+			return stickers.map(({ id: key, name, type, createdAt, bytes }) => ({
+				key,
+				value: { name, type, createdAt, data: toBase64(bytes) },
+			}));
+		},
+		async write(all) {
+			await loadStickers();
+			for (const pack of everySticker().packs) if (!before.has(pack.id)) before.set(pack.id, pack);
+			await sure(
+				placeStickers(
+					all.flatMap(({ key, value }) => (value === null ? [] : (stickerOf(key, value) ?? []))),
+					[...before.values(), ...packs],
+					all.filter(({ value }) => value === null).map(({ key }) => key),
+				),
+			);
 		},
 	};
 }
+const alarms: RecordSource = {
+	name: REMINDERS,
+	title: "提醒",
+	read: async () => reminders.get().map(({ id: key, ...value }) => ({ key, value })),
+	async write(all) {
+		for (const { key, value } of all) {
+			const next = reminderOf(value);
+			if (next) saveReminder(next, { ...next, id: key, createdAt: time(facts(value).createdAt) ?? Date.now() });
+			else if (value === null) deleteReminder(key);
+		}
+	},
+};
 
 /* -------------------------------- the notes ------------------------------- */
 
@@ -286,24 +266,21 @@ const outgoing = () => {
 		remove: async () => {},
 		versions: versionsOf,
 	};
-	const all = wholeStorage();
-	const here: typeof storage = {
-		...all,
-		// Without what goes with notes in "recently deleted": those are not in the file.
-		records: async () => (await all.records()).filter(({ doc }) => !doc || alive(doc)),
-	};
-	return createTransfer({ storage: here, documents, own: [settingsPart, about, packs], ...names() });
+	return createTransfer({ storage, documents, own: [settingsPart, about, packs], records: [records, stickersWith([]), alarms], ...names() });
 };
+
+/** Without those in "recently deleted", and what goes with them. */
+const written = () => getLibrary().notes.map(({ id }) => id);
 
 /** What there is to export. */
 export async function listData(): Promise<PartInfo[]> {
-	const { parts } = await outgoing().list();
+	const { parts } = await outgoing().list({ documents: written() });
 	return parts.filter(({ id }) => id !== ABOUT_NOTES && id !== PACKS);
 }
 
 export async function packData(parts: string[], password?: string): Promise<File> {
 	const also = parts.flatMap((id) => HIDDEN.get(id) ?? []);
-	const blob = await outgoing().pack({ parts: [...parts, ...also], password: password || undefined });
+	const blob = await outgoing().pack({ documents: written(), parts: [...parts, ...also], password: password || undefined });
 	const now = new Date();
 	const two = (n: number) => String(n).padStart(2, "0");
 	const name = `鱼忘-${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}.json`;
@@ -378,7 +355,7 @@ export function openData(archive: Archive) {
 		remove: putBack,
 		versions: versionsOf,
 	};
-	const transfer = createTransfer({ storage: wholeStorage(packs, 1), documents, own: [settingsPart], ...names() });
+	const transfer = createTransfer({ storage, documents, own: [settingsPart], records: [records, stickersWith(packs), alarms], ...names() });
 
 	/** Nothing of a note that is not here, and does not come. */
 	const placesOf = (takesNotes: boolean) => {
