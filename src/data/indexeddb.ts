@@ -1,4 +1,5 @@
 import type {
+	KeptRecord,
 	Note,
 	Notebook,
 	NoteDocument,
@@ -11,13 +12,14 @@ import type {
 
 /** From the app's first name, 鱼忘录. It stays: another name would be another, empty store. */
 const NAME = "yuwanglu";
-/** 2: stickers. 3: versions of notes, and what the sync remembers. 4: what was accepted and rejected in notes. 5: what AI tools ask for. */
-const VERSION = 5;
+/** 2: stickers. 3: versions of notes, and what the sync remembers. 4: what was accepted and rejected in notes. 5: what AI tools ask for. 6: what plugins of the editor keep. */
+const VERSION = 6;
 const STORES = ["notebooks", "notes", "documents", "stickerPacks", "stickers", "records", "requests"] as const;
 /** The records of these have no id inside; the editor names them. */
 const VERSION_STORES = ["version:catalog", "version:versions", "version:nodes", "version:blocks"] as const;
 const NAMED_STORES = [...VERSION_STORES, "sync"] as const;
-type Store = (typeof STORES)[number] | (typeof NAMED_STORES)[number];
+const KEPT = "kept";
+type Store = (typeof STORES)[number] | (typeof NAMED_STORES)[number] | typeof KEPT;
 
 const done = <T>(request: IDBRequest<T>) =>
 	new Promise<T>((resolve, reject) => {
@@ -34,6 +36,11 @@ function open() {
 			const has = request.result.objectStoreNames;
 			for (const store of STORES) if (!has.contains(store)) request.result.createObjectStore(store, { keyPath: "id" });
 			for (const store of NAMED_STORES) if (!has.contains(store)) request.result.createObjectStore(store);
+			if (has.contains(KEPT)) return;
+			const kept = request.result.createObjectStore(KEPT, { keyPath: ["name", "doc", "key"] });
+			kept.createIndex("doc", "doc");
+			// Secrets have no `open`, and so are not in it.
+			kept.createIndex("times", ["open", "name", "doc", "key", "at"]);
 		};
 		request.onsuccess = () => {
 			// Phones close the database of an app that was in the background.
@@ -137,7 +144,78 @@ const sync: SyncRecords = {
 	clear: () => write(["sync"], (tx) => tx.objectStore("sync").clear()),
 };
 
+/* What plugins keep. */
+
+const keyOf = ({ name, doc, key }: Pick<KeptRecord, "name" | "doc" | "key">) => [name, doc, key];
+/** All that begin with these: an array comes after any text. */
+const from = (...parts: string[]) => IDBKeyRange.bound(parts, [...parts, []]);
+const stored = (record: KeptRecord) => (record.secret ? record : { ...record, open: 1 });
+function plain(found: KeptRecord & { open?: 1 }): KeptRecord {
+	const { open: _, ...record } = found;
+	return record;
+}
+function putKept(store: IDBObjectStore, record: KeptRecord) {
+	if (record.value === null) store.delete(keyOf(record));
+	else store.put(stored(record));
+}
+
+const kept: Pick<Repository, "readKept" | "loadKept" | "writeKept" | "receiveKept"> = {
+	async readKept({ name, doc, key }) {
+		const store = (await transaction([KEPT], "readonly")).objectStore(KEPT);
+		const range =
+			name === undefined ? undefined : doc === undefined ? from(name) : key === undefined ? from(name, doc) : [name, doc, key];
+		const asked = range === undefined && doc !== undefined ? store.index("doc").getAll(doc) : store.getAll(range);
+		return (await done<KeptRecord[]>(asked)).map(plain);
+	},
+	async loadKept(whole) {
+		const store = (await transaction([KEPT], "readonly")).objectStore(KEPT);
+		const times: Awaited<ReturnType<Repository["loadKept"]>>["times"] = [];
+		// From the index alone: conversations are long, and there may be many.
+		const walking = store.index("times").openKeyCursor();
+		const walked = new Promise<void>((resolve, reject) => {
+			walking.onerror = () => reject(walking.error);
+			walking.onsuccess = () => {
+				const cursor = walking.result;
+				if (!cursor) return resolve();
+				const [, name, doc, key, at] = cursor.key as [number, string, string, string, number];
+				times.push({ name, doc, key, at });
+				cursor.continue();
+			};
+		});
+		const [records, keys] = await Promise.all([done<KeptRecord[]>(store.getAll(from(whole))), done(store.getAllKeys()), walked]);
+		// Secrets are not in that index: those that are left. They are few, and small.
+		const open = new Set(times.map((each) => JSON.stringify(keyOf(each))));
+		for (const [name, doc, key] of keys as string[][]) {
+			if (open.has(JSON.stringify([name, doc, key]))) continue;
+			for (const { at, secret } of await kept.readKept({ name, doc, key })) if (secret) times.push({ name, doc, key, at, secret });
+		}
+		return { times, records: records.map(plain) };
+	},
+	writeKept: (records) =>
+		write([KEPT], (tx) => {
+			for (const record of records) putKept(tx.objectStore(KEPT), record);
+			// The page may be about to close: do not wait for the answers.
+			tx.commit?.();
+		}),
+	async receiveKept(changes) {
+		const stayed: KeptRecord[] = [];
+		await write([KEPT], (tx) => {
+			const store = tx.objectStore(KEPT);
+			for (const { record, was } of changes) {
+				const looking = store.get(keyOf(record));
+				looking.onsuccess = () => {
+					const here = looking.result as KeptRecord | undefined;
+					if (here?.at === was) putKept(store, record);
+					else stayed.push(here ? plain(here) : { ...record, value: null });
+				};
+			}
+		});
+		return stayed;
+	},
+};
+
 export const indexedDBRepository: Repository = {
+	...kept,
 	settled,
 	versions: { transaction: (...asked) => counted(() => versions.transaction(...asked)) },
 	sync,

@@ -68,7 +68,7 @@ function Choice<T extends string>(props: {
 const onOff = (on: boolean) => ({ value: on ? "on" : "off", options: [["on", "打开"], ["off", "关闭"]] }) as const;
 
 export function Sync() {
-	const { syncServer, syncMode, syncVersions, syncStickers, syncConflicts } = useSettings();
+	const { syncServer, syncMode, syncVersions, syncStickers, syncAgent, syncModelKeys, syncConflicts } = useSettings();
 	const { leave, onBack } = usePage();
 	const { words, wrong, possible, ask } = useSyncing();
 	// Stopped in another tab while this was open.
@@ -115,7 +115,21 @@ export function Sync() {
 					{...onOff(syncStickers)}
 					onChange={(next) => changeSettings({ syncStickers: next === "on" })}
 				/>
+				<Choice
+					label="AI 助手"
+					{...onOff(syncAgent)}
+					onChange={(next) => changeSettings({ syncAgent: next === "on" })}
+				/>
+				<Choice
+					label="模型的密钥"
+					{...onOff(syncModelKeys)}
+					onChange={(next) => changeSettings({ syncModelKeys: next === "on" })}
+				/>
 			</div>
+			<p className="ui-hint">AI 助手：标记、对话、说明、记忆和技能。</p>
+			<p className="ui-hint">
+				模型的密钥：助手连接模型用的，和外接服务的令牌。要用的每台设备都要打开。加密后才上传；建了 AI 工具的话，它们在用的时候，能控制服务器的人有办法看到，建议给密钥设一个限额。
+			</p>
 			<p className="ui-hint">关闭的不再同步，两边已有的都留着。设置里的选项不会同步，每台设备各选各的。</p>
 			<h2 className="ui-heading">两台设备改了同一段</h2>
 			<div className="ui-card">

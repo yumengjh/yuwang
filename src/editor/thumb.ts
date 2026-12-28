@@ -22,8 +22,16 @@ export function keyOf(picture: Picture) {
 	return `${text.length}.${hash}`;
 }
 
+/** One after the other: hundreds of photos may come at once, and each is large while it is read. */
+let last: Promise<unknown> = Promise.resolve();
+export function makeThumb(picture: Picture) {
+	const thumb = last.then(() => draw(picture));
+	last = thumb;
+	return thumb;
+}
+
 /** A small JPEG on white; nothing when the picture cannot be read. */
-export async function makeThumb(picture: Picture): Promise<string | undefined> {
+async function draw(picture: Picture): Promise<string | undefined> {
 	try {
 		const content = contentOf(picture);
 		if (!content) return;

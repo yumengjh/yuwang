@@ -26,11 +26,12 @@
 | 提醒 | 待办到时间、每天或每周定时、某篇笔记，由系统通知，app 关着也会响（iPhone 和 Android）；锁屏上默认不写待办的内容 |
 | 查找 | 搜索所有笔记的标题和正文，包括画板里的字；在一篇笔记里查找 |
 | 写 | 标题、待办、列表、表格、图片、附件、代码、画板；图片可以拖角或捏合调大小、裁剪、旋转、全屏翻看；目录，点一下跳到那一节；源码、对照、预览；字数；专注模式、打字机滚动 |
+| AI 助手 | 在笔记里说说、改改这一篇，或在字上做标记一起交给它；改动标成红绿黄，一处一处接受。用自己的模型密钥，不需要服务器；可以关掉 |
 | 找回和防误改 | 版本历史：自动留下以前的样子，可以对比、恢复；修改记录：接受和拒绝过的每一处，谁改的、为什么；只读：全部笔记或某一篇 |
 | 贴纸 | 把图片和 GIF 做成自己的贴纸：裁剪、抠图、压缩，分成几包；放进笔记后独占一行，或随意摆在文字上。iPhone 上可以自动抠出主体，在手机上完成，不联网 |
 | 小组件 | iPhone 的主屏幕和锁定屏幕上都能放，「写笔记」和「添加待办」两种，点一下直接开始写 |
-| 带走 | 复制全文、分享文字、导出 Markdown 和 HTML、导出画板；导入 Markdown、HTML 和文本 |
-| 同步 | 可选，端到端加密，要有自己的服务器，见 [docs/server.md](docs/server.md)。自动、手动或暂停，版本历史和贴纸可以不同步 |
+| 带走 | 复制全文、分享文字、复制为 Markdown、导出 Markdown 和 HTML、导出画板；导入 Markdown、HTML 和文本 |
+| 同步 | 可选，端到端加密，要有自己的服务器，见 [docs/server.md](docs/server.md)。自动、手动或暂停，版本历史、贴纸和 AI 助手的内容可以不同步；模型的密钥默认不同步，可以单独打开 |
 | AI 工具 | 让 Claude 这类支持 MCP 的工具读和改笔记、看和加待办、统计篇数和字数。能填密钥的用密钥，claude.ai、ChatGPT 这类在平台上登录、在 app 里点允许。每个有自己的能看的本子、能做什么（只读、先问我、放手）和有效期，看得到它最近做了什么。它要改的先标在笔记里，红绿黄看得出改了什么，一处一处接受或拒绝；也可以让它把一段提几个版本，在那一段上看着选；要删除、移动的先问你。要自己的服务器打开这个功能，默认关闭，见 [docs/server.md](docs/server.md#ai-工具) |
 | 在别的电脑上写 | 手机出一个配对码，公共电脑的浏览器里输入它，就能写这一篇，两边互相看得到；到期自动断开，那台电脑上不留内容。要先打开同步 |
 | 设置 | 主题、毛玻璃、表情样式（iPhone 上可选安卓或系统）、字体、字号、代码字号、中英文间距、排序、下拉收起键盘、工具栏在上面、下面或隐藏（用鼠标时）、浮动工具栏、字数统计、新笔记和待办存到哪里、打开时显示首页、全部笔记、某个本子或某一篇、正文宽度（电脑上）、默认只读 |
@@ -113,25 +114,29 @@ src/
     versions.ts    版本历史存在哪里，第一个版本，随笔记一起删除
     records.ts     修改记录存在哪里、怎样同步，随笔记一起删除
     requests.ts    AI 工具要做什么、怎么决定的：存、同步、照着去做；reviewing.ts 在打开的笔记里显示它们
+    assistant.ts   AI 助手（@yumg/yueagent）
+    storage.ts     编辑器的插件要存的东西放在哪里；syncKept.ts 是怎样同步
+    transfer.ts    导出和导入全部数据（@yumg/yueditor/transfer），把本子、贴纸、提醒这些接进去
     write.ts       不打开笔记也能改它的内容，给待办页和“接受全部”用
     sync.ts        和自己的服务器同步
     share.ts       在别的电脑上写：手机这边；guest.ts 是那台电脑，pairing.ts 是配对码和两边共用的
     editor.css     笔记怎样铺满页面：高度、字号、给顶部按钮留的空
   platform/    iOS、Android、电脑、浏览器的差别都在这里，页面代码不问自己在哪个系统上
   app/         页面栈和返回（用浏览器的历史记录）、转场、边缘滑动；宽屏上几页并排
-  screens/     首页、笔记列表、待办、笔记、最近删除、设置、选一篇笔记、我的贴纸、同步、AI 工具（Agents）、AI 的请求（Requests）、别的电脑上的那一页（Guest）；Searchable 是带搜索的页面，
+  screens/     首页、笔记列表、待办、笔记、最近删除、设置、选一篇笔记、我的贴纸、同步、导出和导入数据（Data）、AI 工具（Agents）、AI 的请求（Requests）、别的电脑上的那一页（Guest）；Searchable 是带搜索的页面，
                NoteList 画列表和画廊，choosing 是选择多篇
   styles/      base.css，只有这个 app 才有的样式：页面栈、笔记列表、待办、画廊、贴纸
 docs/          features.md 是功能清单，float-glass-ui.md 是界面规范，ui.md 是它在
                这个 app 里的用法，desktop.md 是电脑版的设计，
-               write-elsewhere.md 是在别的电脑上写的设计，yu-format.md 是备份文件的格式，server.md 是同步用的服务器，
-               mcp.md 是让 AI 工具读写笔记的设计
+               write-elsewhere.md 是在别的电脑上写的设计，yu-format.md 是另一种备份文件的设计（没有做），server.md 是同步用的服务器，
+               mcp.md 是让 AI 工具读写笔记的设计，sync.md 是插件的数据怎么存、怎么同步，
+               transfer.md 是导出和导入全部数据
 ios/  android/ 原生工程
 desktop/       电脑版的窗口，用 Rust 写，不在下面的工作区里：构建服务器时不会带上它
 Cargo.toml         Rust 的工作区，成员是 crates/ 下的每一个
 crates/server/     可选的同步服务器：密钥、用户、在别的电脑上写、AI 工具，和监听。同步本身在 vendor/yueditor-server
 assets/icon.svg    图标的原图，scripts/icons.sh 生成所有尺寸（需要 macOS）
-vendor/            编辑器、画板、待办、外观和表情字体的安装包，yueditor-server 和 yueditor-mcp 的源码，见下
+vendor/            编辑器和它的插件（画板、待办、剪贴板、助手）、外观和表情字体的安装包，yueditor-server 和 yueditor-mcp 的源码，见下
 ```
 
 以后如果用 Rust 写给手机或网页用的性能模块，也放在 `crates/`：计算写在 `crates/core`，不碰系统接口；`crates/wasm` 和 `crates/mobile` 只是很薄的一层，分别给网页和两个原生工程调用。现在还没有这样的模块，所以也没有这几个目录。
@@ -165,9 +170,10 @@ Android 上旧的系统 WebView（低于 105）不支持编辑器的部分样式
 - 贴纸在 `stickerPacks` 和 `stickers`，用到时才读。贴纸包里记着顺序，贴纸里是图片的字节和类型。笔记里的贴纸是另外一份，在文档里。
 - 历史版本在四张 `version:` 开头的表里，所有笔记共用，相同的内容只存一份。永久删除笔记时一起删除（`forgetVersions`）。
 - 修改记录在 `records`，一篇笔记一行，最多 500 条；同步时一篇是一份文档，一条是一块，两台设备的合起来都在。永久删除笔记时一起删除（`forgetRecords`）。
-- 数据库版本 2 加了贴纸的两张表，版本 3 加了历史版本的四张和同步的一张，版本 4 加了修改记录的一张。升级只新建缺少的表，原来的笔记不动。以后再加表也这样做。
+- 编辑器的插件要存的（助手的标记、对话、记忆）在 `kept`，一条一行，app 不看里面写了什么。永久删除笔记时一起删除（`forgetKept`）。见 [docs/sync.md](docs/sync.md)。
+- 数据库版本 2 加了贴纸的两张表，版本 3 加了历史版本的四张和同步的一张，版本 4 加了修改记录的一张，版本 5 加了 AI 的请求，版本 6 加了插件的 `kept`。升级只新建缺少的表，原来的笔记不动。以后再加表也这样做。
 - 浏览器里可能开着几个标签页，每次写完都用 `data/tabs.ts` 告诉别的，否则旧的那一份会盖掉新的。
-- **以后的全部导出和换手机**：还没有做，用自己的 `.yu` 文件，设计在 [docs/yu-format.md](docs/yu-format.md)。内容都能从 `Repository` 读出来（`load`、`readDocument`、`loadStickers`），编号固定，图片存字节，不存临时地址；加新的数据时也要这样，并放进这个接口。不在里面的只有设置（`localStorage`）。
+- **全部导出和换手机**：设置 → 数据，用编辑器的 `@yumg/yueditor/transfer`，见 [docs/transfer.md](docs/transfer.md)。加新的数据时，要么存进 `kept`（自动就有），要么在 `editor/transfer.ts` 里接上，不然备份会漏。编号要固定，图片存字节，不存临时地址。
 - 缩略图取第一张图片或画板，没有时取第一张贴纸，长边 360px 的 JPEG。别的网站上的图片如果不允许读取，就没有缩略图。
 
 ## 界面
@@ -178,13 +184,15 @@ Android 上旧的系统 WebView（低于 105）不支持编辑器的部分样式
 
 ## 更新编辑器和外观
 
-键盘工具栏等功能还没有发布到 npm（0.2.2 没有），画板、待办和浮岛也还没有发布，所以先用 `vendor/` 里的安装包。要更新，在编辑器仓库构建好 `packages/folio`、`packages/board`、`packages/todo` 和 `packages/float-glass` 之后：
+键盘工具栏等功能还没有发布到 npm（0.2.2 没有），各个插件和浮岛也还没有发布，所以先用 `vendor/` 里的安装包。要更新，在编辑器仓库依次构建好 `packages/` 下的 `float-glass`、`folio`、`board`、`todo`、`clipboard`、`agent` 之后：
 
 ```sh
 scripts/update-editor.sh /path/to/editor-start
 ```
 
 脚本也会更新 `vendor/yueditor-server` 和 `vendor/yueditor-mcp`，它们是编辑器仓库里 `packages/server-rs` 和 `packages/mcp-rs` 的副本：不要直接改这里，下次更新会被盖掉。改过服务器这部分，用 `scripts/try-mcp.mjs` 走一遍：它自己起一个服务器，同步编的笔记，再像 AI 工具那样去读、提出修改、直接改，看设备收到的对不对。app 里的同步和服务器要一起更新。
+
+没有装的有两个。`packages/document`（文档排版和 Word）是有意不要的，连同它的字体 `packages/fonts`。`packages/loading` 在正文还没读到时占位置，这里的正文就在本机，打开就有，用不上。
 
 等 npm 上有 0.3.0 以后，把 `package.json` 里的 `file:vendor/…` 换成版本号，删掉 `vendor/` 里的安装包。`vendor/yueditor-server` 和 `vendor/yueditor-mcp` 要留着，服务器还在用。
 

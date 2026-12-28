@@ -11,6 +11,7 @@ import type { Notebook } from "../data/types";
 import { inboxOf } from "../editor/todo";
 import { platform } from "../platform";
 import { MOD } from "../platform/keys";
+import { DataRows } from "./Data";
 import { startingNotebook, startNoteOf, startRoute } from "./Home";
 import { SortSegments } from "./Notes";
 import { pickNotebook } from "./overlays";
@@ -180,12 +181,20 @@ export function SettingsScreen() {
 			<div className="ui-card ui-apart">
 				<Switch label="标出自己的修改" of="markOwn" />
 				<Switch label="显示全部备注" of="allNotes" />
+				<Switch label="显示全部连线" of="allLines" />
 				<Switch label="打开笔记就标出 AI 的修改" of="showRequests" />
 			</div>
 			<p className="ui-hint">
 				逐处恢复一个版本时，这时自己写的也标成红绿黄，可以加备注，一起接受或拒绝。平时写字不标。
 				正文右边放得下时，每处改动的备注都显示在它旁边；关掉就只显示正在看的那一处。手机上放不下，总是只显示一处。
+				全部连线：从做了标记的字，到旁边每一张卡片都画一条线；关掉就只画点开的那一张。
 				有 AI 工具提了修改时，打开那篇就能看到红绿黄；关掉就只在页边留彩条，点底部的“对照”再看。
+			</p>
+			<div className="ui-card ui-apart">
+				<Switch label="AI 助手" of="assistant" />
+			</div>
+			<p className="ui-hint">
+				在字上做标记，或者在笔记右上角打开对话，让 AI 说说、改改这一篇。要先在它的设置里填模型的密钥。关掉后按钮都收起，标记和对话还留着。
 			</p>
 			{TOUCH ? null : (
 				<>
@@ -275,6 +284,8 @@ export function SettingsScreen() {
 			<p className="ui-hint">写笔记时，在表情面板的“贴纸”里使用。</p>
 			<h2 className="ui-heading">同步</h2>
 			<SyncRow />
+			<h2 className="ui-heading">数据</h2>
+			<DataRows />
 			<h2 className="ui-heading">关于</h2>
 			<div className="ui-card">
 				<Row label="内容">

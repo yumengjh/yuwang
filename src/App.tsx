@@ -9,6 +9,7 @@ import { loadRequests } from "./editor/requests";
 import { startSync } from "./editor/sync";
 import { platform } from "./platform";
 import { ChooseNote } from "./screens/ChooseNote";
+import { ExportData, ImportData } from "./screens/Data";
 import { Deleted } from "./screens/Deleted";
 import { Home, newNote, startRoute } from "./screens/Home";
 import { NoteScreen } from "./screens/Note";
@@ -46,6 +47,10 @@ function render(route: Route) {
 			return <ChooseNote {...route} />;
 		case "sync":
 			return <Sync />;
+		case "exportData":
+			return <ExportData />;
+		case "importData":
+			return <ImportData />;
 		case "agents":
 			return <Agents />;
 		case "agent":

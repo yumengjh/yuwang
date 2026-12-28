@@ -9,12 +9,14 @@ import type { NoteDocument } from "../data/types";
 import { GUEST } from "../data/guest";
 import { emojiFont, useSettings } from "../data/settings";
 import "./board";
+import { createAssistant } from "./assistant";
 import { noteImages } from "./images";
 import { MOUSE, PLUGINS, type View } from "./options";
 import { recordsOf } from "./records";
 import { followRequests } from "./reviewing";
 import { comesFromGuest } from "./share";
 import { noteStickers } from "./stickers";
+import { keepsAgain, storage } from "./storage";
 import { todos } from "./todo";
 import { versionChangesOf, versionsDue } from "./syncVersions";
 import { keepFirst, versionStoreOf } from "./versions";
@@ -22,7 +24,39 @@ import { keepFirst, versionStoreOf } from "./versions";
 const SAVE_MS = 400;
 const ignore = () => {};
 const PLACEHOLDERS = { placeholder: { h1: "标题", paragraph: MOUSE ? "写点什么，输入 / 插入内容…" : "写点什么…" } };
+/** The assistant says that a key is only on this device: not so where those are synced. */
+const SYNCED_KEYS = {
+	...PLACEHOLDERS,
+	agent: {
+		chat: {
+			privacy: "正文和你说的话会从这台设备直接发给 {{service}}。密钥会加密同步到你的其他设备，建议在那边给它设一个限额。",
+			paintPrivacy: "画面的描述，和要改的那张图，会从这台设备直接发给 {{service}}。密钥会加密同步到你的其他设备。",
+		},
+	},
+};
 const TOOLS: FolioOptions["toolbar"] = ["undo", "redo", "|", ...floatGlass.defaults.toolbar];
+
+/** Which look a panel has is only told on the editor itself, and it changes with the window. */
+function followSheet(api: FolioAPI, tell: (close: (() => void) | null) => void) {
+	const { root } = api;
+	if (!root) return () => {};
+	let open = false;
+	const look = () => {
+		const now = root.dataset.side === "sheet" && api.getSide() !== null;
+		if (now === open) return;
+		open = now;
+		// While one writes, the keyboard has the bottom, and the panel would wait unseen behind it.
+		const { activeElement: active } = document;
+		if (now && !MOUSE && active instanceof HTMLElement && active.closest(".fo-workspace")) active.blur();
+		tell(now ? () => api.closeSide() : null);
+	};
+	const watching = new MutationObserver(look);
+	watching.observe(root, { attributeFilter: ["data-side"] });
+	return () => {
+		watching.disconnect();
+		if (open) tell(null);
+	};
+}
 
 /** What the app asks of an open note. */
 export interface EditorHandle {
@@ -42,8 +76,6 @@ export interface EditorHandle {
 	history(): void;
 	/** The same for what was accepted and rejected in it. */
 	records(): void;
-	/** Changes wait to be decided on, shown or not. */
-	reviewing(): boolean;
 	/** Save now what was just written; false when it could not be kept. */
 	flush(): Promise<boolean>;
 	/** For what changes the note from outside of its page: src/editor/todo.ts. */
@@ -86,6 +118,10 @@ export function NoteEditor(props: {
 	onHistory(close: (() => void) | null): void;
 	/** Changes are shown in the text, and what going back does then; null: not any more. */
 	onReview(leave: (() => void) | null): void;
+	/** A panel came up from below, beside the text there is no room: what closes it; null: not any more. */
+	onSheet(close: (() => void) | null): void;
+	/** How much of the right a panel takes, in px. */
+	onSide(width: number): void;
 	/** Before a version is restored or deleted. */
 	confirm(message: string): Promise<boolean>;
 }) {
@@ -129,7 +165,7 @@ export function NoteEditor(props: {
 		}),
 		[noteId],
 	);
-	const { markOwn, allNotes, showRequests } = useSettings();
+	const { markOwn, allNotes, allLines, showRequests, assistant, syncServer, syncModelKeys } = useSettings();
 	const records = useMemo(
 		() =>
 			GUEST
@@ -144,6 +180,13 @@ export function NoteEditor(props: {
 		() => ({ own: markOwn, cards: allNotes ? ("all" as const) : ("current" as const), records }),
 		[markOwn, allNotes, records],
 	);
+	// This note's own: it says which note its marks and conversations go with.
+	const lines = useRef(allLines);
+	lines.current = allLines;
+	const helper = useMemo(() => (GUEST || !assistant ? null : createAssistant(noteId, lines.current)), [assistant, noteId]);
+	useEffect(() => helper?.setLines(allLines ? "all" : "current"), [helper, allLines]);
+	const plugins = useMemo(() => (helper ? [...PLUGINS, helper] : PLUGINS), [helper]);
+	useEffect(() => keepsAgain(noteId), [noteId]);
 	const changed = useRef(false);
 	const onChange = ({ origin }: EditorChange) => {
 		if (origin !== "remote" || comesFromGuest()) here.current = true;
@@ -173,7 +216,6 @@ export function NoteEditor(props: {
 			goTo: (id) => editor.current?.scrollToBlock(id, "start"),
 			history: () => editor.current?.openHistory(),
 			records: () => void editor.current?.review.openRecords(),
-			reviewing: () => Boolean(editor.current?.review.getState()?.count),
 			flush,
 			api: () => editor.current,
 		}),
@@ -231,14 +273,15 @@ export function NoteEditor(props: {
 			<FolioEditor
 				immediate
 				locale="zh"
-				messages={PLACEHOLDERS}
+				messages={syncServer && syncModelKeys ? SYNCED_KEYS : PLACEHOLDERS}
 				defaultBlocks={props.document as Block[]}
 				theme={theme}
 				skin={floatGlass}
 				emojiFont={emojiFont(emoji)}
 				stickers={GUEST ? undefined : noteStickers}
 				images={noteImages}
-				plugins={PLUGINS}
+				plugins={plugins}
+				storage={storage}
 				onThemeChange={ignore}
 				settings={settings}
 				readOnly={props.readOnly}
@@ -249,6 +292,7 @@ export function NoteEditor(props: {
 				versions={versions}
 				review={review}
 				sync={props.sync}
+				onSide={props.onSide}
 				confirm={props.confirm}
 				dropImport={false}
 				mode={props.view}
@@ -267,6 +311,7 @@ export function NoteEditor(props: {
 					const offs = [
 						api.subscribeOutline((outline) => latest.current.onOutline(outline)),
 						api.subscribeStats((stats) => latest.current.onStats(stats)),
+						followSheet(api, (close) => latest.current.onSheet(close)),
 						api.review.subscribe(() =>
 							latest.current.onReview(api.review.getState()?.open ? leaveReview : null),
 						),

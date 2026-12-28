@@ -21,6 +21,9 @@ export type Route =
 	/** Which note new to-dos go into, or the app opens with. */
 	| { screen: "chooseNote"; use: "todos" | "start" }
 	| { screen: "sync" }
+	/** All there is, into a file and back. */
+	| { screen: "exportData" }
+	| { screen: "importData" }
 	/** What AI tools ask for. */
 	| { screen: "requests" }
 	/** AI tools that may read the notes, or change them. */
@@ -43,6 +46,8 @@ export const DEPTH: Record<Route["screen"], number> = {
 	reminders: 3,
 	chooseNote: 3,
 	sync: 3,
+	exportData: 3,
+	importData: 3,
 	agents: 4,
 	agent: 5,
 };

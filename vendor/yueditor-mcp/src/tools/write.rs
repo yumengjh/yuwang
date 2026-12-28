@@ -22,7 +22,9 @@ pub fn tools(names: Names) -> Vec<(Action, Tool<Reader>)> {
     };
     // Its words have to be there as they were read: it does without the `rev`.
     let edits = changing("edit_{document}", &["id"]);
+    let words = changing("replace_words", &["id"]);
     let updates = changing("update_blocks", &["id", "rev"]);
+    let looks = changing("format_blocks", &["id", "rev"]);
     let offers = changing("offer_versions", &["id", "rev"]).and("`get_requests` says which one was `accepted`.");
     let replaces = changing("replace_{document}", &["id", "rev"]);
     let (appends, adds) = (adding("append_to_{document}"), adding("add_file"));
@@ -44,12 +46,28 @@ pub fn tools(names: Names) -> Vec<(Action, Tool<Reader>)> {
             tool(
                 names,
                 Action::BlocksEdit,
+                "replace_words",
+                "Replace words everywhere",
+                &words.about,
+                words.schema,
+                replace_words,
+            ),
+        ),
+        writing(
+            false,
+            tool(
+                names,
+                Action::BlocksEdit,
                 "update_blocks",
                 "Change blocks",
                 &updates.about,
                 updates.schema,
                 update,
             ),
+        ),
+        writing(
+            false,
+            tool(names, Action::BlocksEdit, "format_blocks", "Change how blocks look", &looks.about, looks.schema, format),
         ),
         writing(
             false,
@@ -118,8 +136,23 @@ pub fn tools(names: Names) -> Vec<(Action, Tool<Reader>)> {
     ]
 }
 
+/// So many changes are named; of a rule for a whole document there may be thousands.
+const NAMED: usize = 60;
+
 pub(super) fn answer(outcome: Outcome) -> Answer {
-    Answer::data(match outcome {
+    let mut said = said(outcome);
+    if let Some(changes) = said["changes"].as_array_mut() {
+        let more = changes.len().saturating_sub(NAMED);
+        if more > 0 {
+            changes.truncate(NAMED);
+            said["more"] = more.into();
+        }
+    }
+    Answer::data(said)
+}
+
+fn said(outcome: Outcome) -> Json {
+    match outcome {
         Outcome::Applied { rev, changes } => json!({ "status": "applied", "rev": rev, "changes": changes }),
         Outcome::Pending { request, changes, because } => {
             let mut said = json!({
@@ -133,7 +166,7 @@ pub(super) fn answer(outcome: Outcome) -> Answer {
             }
             said
         }
-    })
+    }
 }
 
 pub(super) fn deed(deed: Deed, more: Json) -> Answer {
@@ -180,6 +213,28 @@ fn edit(view: &View<'_>, args: &Args) -> Told<Answer> {
     Ok(answer(view.change(&doc, &wish(args, Action::BlocksEdit, edits))?))
 }
 
+fn replace_words(view: &View<'_>, args: &Args) -> Told<Answer> {
+    let doc = the(view, args)?;
+    let mut rule = args.clone();
+    rule.retain(|name, _| !["id", "rev", "request_id", "why", "preview"].contains(&name.as_str()));
+    let rule = Json::Object(rule);
+    if flag(args, "preview") != Some(true) {
+        let edit = json!({ "do": "words", "rule": rule });
+        return Ok(answer(view.change(&doc, &wish(args, Action::BlocksEdit, vec![Edit::new(edit)]))?));
+    }
+    let content = view.content(&doc, None)?;
+    let mut found = view.script().words(&content.blocks, &rule).map_err(|error| super::read::told(&error))??;
+    let times = found["times"].take();
+    let words = rule["words"].as_array().into_iter().flatten().enumerate();
+    let words = words.map(|(at, word)| json!({ "from": word["from"], "times": times[at] })).collect::<Vec<_>>();
+    if let Some(found) = found.as_object_mut() {
+        found.remove("times");
+        found.insert("id".into(), doc.id().into());
+        found.insert("words".into(), words.into());
+    }
+    Ok(Answer::data(found))
+}
+
 /// `start` or a block, for the script.
 fn after(args: &Args) -> Told<Json> {
     match text(args, "after") {
@@ -205,6 +260,17 @@ fn update(view: &View<'_>, args: &Args) -> Told<Answer> {
         })
     })?;
     // Only new blocks at the end change nothing that is there.
+    Ok(answer(view.change(&doc, &wish(args, Action::BlocksEdit, edits))?))
+}
+
+/// How blocks look: the script knows what each of them has.
+fn format(view: &View<'_>, args: &Args) -> Told<Answer> {
+    let doc = the(view, args)?;
+    let edits = edits(args, &|edit| {
+        let mut look = edit.clone();
+        look.retain(|name, _| !["blocks", "why", "together"].contains(&name.as_str()));
+        Ok(json!({ "do": "look", "look": edit.get("blocks"), "as": look }))
+    })?;
     Ok(answer(view.change(&doc, &wish(args, Action::BlocksEdit, edits))?))
 }
 

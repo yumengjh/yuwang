@@ -1,7 +1,7 @@
 import { type FolioOptions, prepareStickers } from "@yumg/yueditor/react";
 import { coverScreen, push } from "../app/router";
 import { settings } from "../data/settings";
-import { addStickers, stickerPacks } from "../data/stickers";
+import { addStickers, renameSticker, stickerPacks } from "../data/stickers";
 import { platform } from "../platform";
 
 type StickerOptions = NonNullable<FolioOptions["stickers"]>;
@@ -31,6 +31,8 @@ export const noteStickers: StickerOptions = {
 	add: async (files, packId) => {
 		await addStickers(files, packId);
 	},
+	// The assistant names those that have none, once it has looked at them.
+	rename: async (id, name) => renameSticker(id, name),
 	manage: () => push({ screen: "stickers" }),
 };
 

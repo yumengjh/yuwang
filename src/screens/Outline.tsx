@@ -15,16 +15,16 @@ export const hasOutline = (outline: OutlineStore) => outline.get().headings.leng
 export const useHasOutline = (outline: OutlineStore) =>
 	useSyncExternalStore(outline.subscribe, () => hasOutline(outline));
 
-/** Whether the page is wide enough for the outline to stay beside the text. */
-export function useOutlineRoom(page: RefObject<HTMLElement | null>) {
+/** Whether the page is wide enough for the outline to stay beside the text, without what a panel takes of it. */
+export function useOutlineRoom(page: RefObject<HTMLElement | null>, taken: number) {
 	const [room, setRoom] = useState(false);
 	useEffect(() => {
 		const el = page.current;
 		if (!el) return;
-		const observer = new ResizeObserver(() => setRoom(el.clientWidth >= ROOM));
+		const observer = new ResizeObserver(() => setRoom(el.clientWidth - taken >= ROOM));
 		observer.observe(el);
 		return () => observer.disconnect();
-	}, [page]);
+	}, [page, taken]);
 	return room;
 }
 

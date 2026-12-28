@@ -21,6 +21,8 @@ import { randomLetters } from "./secret";
 import { endShares, startShares } from "./share";
 import { createRecordSync, loadRecords } from "./records";
 import { createRequestSync, forgetRequests, loadRequests, tidyRequests } from "./requests";
+import { loadKept } from "./storage";
+import { createKeptSyncs } from "./syncKept";
 import { createNoteSync, type OpenNote, openNotes } from "./syncNotes";
 import { createStickerSync } from "./syncStickers";
 import { nothingDue, startVersions, type VersionsRunning } from "./syncVersions";
@@ -82,7 +84,7 @@ export function explain(error: unknown): string {
 
 /* --------------------------------- running -------------------------------- */
 
-type Part = "notes" | "stickers" | "versions" | "records" | "requests";
+type Part = "notes" | "stickers" | "versions" | "records" | "requests" | "kept" | "agent" | "keys";
 type PartState = "syncing" | "synced" | "offline" | "error";
 const WORST: PartState[] = ["error", "offline", "syncing", "synced"];
 const REMEMBER_AT_MS = 60_000;
@@ -123,7 +125,7 @@ interface Running {
 	stop(): void;
 }
 
-async function begin({ syncServer, syncKey, syncStickers, syncConflicts }: Settings): Promise<Running | null> {
+async function begin({ syncServer, syncKey, syncStickers, syncAgent, syncModelKeys, syncConflicts }: Settings): Promise<Running | null> {
 	const keys = (await repository.sync.get(KEYS)) as VaultKeys | undefined;
 	if (!keys) {
 		status.set({ state: "error", message: "这台设备上没有密码了，请断开后重新连接" });
@@ -156,6 +158,7 @@ async function begin({ syncServer, syncKey, syncStickers, syncConflicts }: Setti
 	let versions: VersionsRunning | null = null;
 	let records: LibrarySync | null = null;
 	let requests: LibrarySync | null = null;
+	let kept: ReturnType<typeof createKeptSyncs> | null = null;
 	let stopped = false;
 	const listening = new AbortController();
 	/** The notes first; those of a device that is new may take a while. */
@@ -203,10 +206,22 @@ async function begin({ syncServer, syncKey, syncStickers, syncConflicts }: Setti
 			},
 		});
 		also.push(requests.sync());
+		if (syncAgent || syncModelKeys) {
+			await loadKept();
+			if (stopped) return;
+			kept = createKeptSyncs(
+				{ ...shared, pullInterval: 30_000 },
+				(part, state, error) => report(part, state as PartState, error),
+				{ agent: syncAgent, keys: syncModelKeys },
+			);
+			also.push(...kept.all.map((each) => each.sync()));
+		}
 		await Promise.allSettled(also);
 		if (stopped) return;
 		void followNews(listening.signal, () => {
 			void requests?.sync().catch(() => {});
+			// They may have remembered something.
+			void kept?.agent?.sync().catch(() => {});
 			void notes.sync().catch(() => {});
 		});
 	})().catch(console.error);
@@ -216,6 +231,7 @@ async function begin({ syncServer, syncKey, syncStickers, syncConflicts }: Setti
 		stickers?.changed();
 		records?.changed();
 		requests?.changed();
+		for (const each of kept?.all ?? []) each.changed();
 	});
 	linked.set(notes);
 	return {
@@ -223,7 +239,14 @@ async function begin({ syncServer, syncKey, syncStickers, syncConflicts }: Setti
 			// Pages of open notes link themselves first: then what is written there goes along.
 			await new Promise((resolve) => window.setTimeout(resolve));
 			await others;
-			await Promise.allSettled([notes.sync(), stickers?.sync(), versions?.sync(), records?.sync(), requests?.sync()]);
+			await Promise.allSettled([
+				notes.sync(),
+				stickers?.sync(),
+				versions?.sync(),
+				records?.sync(),
+				requests?.sync(),
+				...(kept?.all ?? []).map((each) => each.sync()),
+			]);
 		},
 		stop() {
 			stopped = true;
@@ -234,6 +257,7 @@ async function begin({ syncServer, syncKey, syncStickers, syncConflicts }: Setti
 			stickers?.destroy();
 			records?.destroy();
 			requests?.destroy();
+			for (const each of kept?.all ?? []) each.destroy();
 			versions?.stop();
 		},
 	};
@@ -246,8 +270,8 @@ const ended = (signal: AbortSignal) =>
 	});
 
 /** All that makes it another sync than before. */
-const chosen = ({ syncServer, syncKey, syncMode, syncStickers, syncVersions, syncConflicts }: Settings) =>
-	JSON.stringify([syncServer, syncKey, syncMode, syncStickers, syncVersions, syncConflicts]);
+const chosen = ({ syncServer, syncKey, syncMode, syncStickers, syncVersions, syncAgent, syncModelKeys, syncConflicts }: Settings) =>
+	JSON.stringify([syncServer, syncKey, syncMode, syncStickers, syncVersions, syncAgent, syncModelKeys, syncConflicts]);
 
 /** What runs in this tab, or waits to. `ask`: do it now. */
 let current: { as: string; stop: AbortController; ask(): Promise<void> } | null = null;

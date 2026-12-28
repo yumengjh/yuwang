@@ -24,6 +24,22 @@ const base64 = (file: Blob) =>
 		reader.onerror = () => reject(reader.error);
 		reader.readAsDataURL(file);
 	});
+/**
+ * A web view has no downloads: what the editor and its plugins offer to
+ * download goes to the system's sheet.
+ */
+function shareDownloads() {
+	const click = HTMLAnchorElement.prototype.click;
+	HTMLAnchorElement.prototype.click = function (this: HTMLAnchorElement) {
+		const { href, download } = this;
+		if (!download || !/^(blob|data):/.test(href)) return click.call(this);
+		void fetch(href)
+			.then((found) => found.blob())
+			.then((blob) => shareFile(new File([blob], download, { type: blob.type })))
+			.catch(console.error);
+	};
+}
+
 const shareFile = async (file: File) => ShareFile.share({ name: file.name, type: file.type, data: await base64(file) });
 const shareText = (text: string) => ShareFile.shareText({ text });
 
@@ -91,5 +107,7 @@ const android: Platform = {
 		});
 	},
 };
+
+if (name === "ios" || name === "android") shareDownloads();
 
 export const platform = { ios, android, web, desktop }[name];

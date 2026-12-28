@@ -8,6 +8,18 @@
 	--note-text: 17px;
 	/* What the page's own buttons cover. */
 	--ui-room-top: calc(72px + var(--ui-safe-top));
+	/* The first row of a panel beside the text is in line with them. */
+	--ui-side-top: calc(11px + var(--ui-safe-top));
+}
+/* The assistant's button is beside those of the page, and as large as they are. */
+.note-editor .folio[data-skin][data-layout]:not([data-layout="compact"]) > .fo-corner {
+	height: 44px;
+	padding: 0;
+	border-radius: 22px;
+}
+/* Such a panel is as high as the page: its buttons make way. */
+.note-editor ~ .ui-layer > .ui-top-right {
+	right: calc(12px + var(--note-side, 0px));
 }
 .note-editor[data-text-size="small"] {
 	--note-text: 16px;

@@ -95,8 +95,8 @@ function Notebooks(props: { chosen: string[] | null; onChange(chosen: string[] |
 
 const PRESETS: Record<Preset, [name: string, what: string]> = {
 	read: ["只读", "只能看，不能改。"],
-	ask: ["先问我", "改你写的内容，先标在笔记里等你接受；新建笔记、加待办、改它自己新建的，不用问。"],
-	free: ["放手", "直接改，记在“修改记录”里，随时能变回去。整篇重写、删除、会去掉很多内容、你刚写过或标了只读的，仍然先问。"],
+	ask: ["先问我", "改你写的内容，先标在笔记里等你接受；新建笔记、加待办、改它自己新建的，不用问。它看得到 AI 助手的说明、记忆和技能，要记住什么先问你。"],
+	free: ["放手", "直接改，记在“修改记录”里，随时能变回去。整篇重写、删除、会去掉很多内容、你刚写过或标了只读的，仍然先问。它看得到 AI 助手的说明、记忆和技能，也会自己记。"],
 };
 const CHOICES = (Object.keys(PRESETS) as Preset[]).map((preset) => [preset, PRESETS[preset][0]] as const);
 

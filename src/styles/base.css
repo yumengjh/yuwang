@@ -156,7 +156,7 @@ body {
 	position: absolute;
 	z-index: 3;
 	top: calc(72px + var(--ui-safe-top));
-	right: 12px;
+	right: calc(12px + var(--note-side, 0px));
 	width: 232px;
 	max-height: calc(100% - 100px - var(--ui-safe-top));
 	border-radius: 22px;
@@ -244,7 +244,7 @@ body {
 .counter {
 	position: absolute;
 	z-index: 3;
-	right: 14px;
+	right: calc(14px + var(--note-side, 0px));
 	bottom: 14px;
 	height: 30px;
 	padding: 0 12px;
@@ -881,6 +881,32 @@ mark {
 /* A step of the panel in place of another. */
 .connect > :not(.connect-title) {
 	animation: ui-fade 0.18s;
+}
+/* What an export or import is about, with a word on what is in it. */
+.data-part .ui-row-label {
+	white-space: normal;
+}
+.data-part small {
+	display: block;
+	margin-top: 2px;
+	color: var(--ui-soft);
+	font-size: 13px;
+	line-height: 1.4;
+}
+.data-part small.ui-danger {
+	color: var(--ui-danger);
+}
+.ui-row-value.ui-danger {
+	color: var(--ui-danger);
+}
+.data-check {
+	flex: none;
+	width: 22px;
+	height: 22px;
+	color: var(--ui-accent);
+}
+.data-said {
+	display: block;
 }
 /* To be read, and written down. */
 .password {

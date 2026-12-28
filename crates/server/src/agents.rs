@@ -20,7 +20,7 @@ use yueditor_mcp::host::{Agent, Call, Host, Info, Kind};
 use yueditor_mcp::http::{Options, Sessions};
 use yueditor_mcp::library::Item;
 use yueditor_mcp::oauth::OAuth;
-use yueditor_mcp::policy::Grant;
+use yueditor_mcp::policy::{Grant, OwnAction};
 use yueditor_mcp::script::{self, Script};
 use yueditor_mcp::tools::{self, Names, INSTRUCTIONS, WRITING};
 use yueditor_mcp::view::{Reader, Source};
@@ -230,7 +230,7 @@ impl Host for Notes {
                 place: format!("{user}/"),
                 wrapped: row.get(3)?,
                 // One that cannot be read allows nothing.
-                grant: Grant::parse_with(&may, tools::TODOS).unwrap_or_default(),
+                grant: Grant::parse_with(&may, OWN).unwrap_or_default(),
             })
         };
         let db = self.0.db();
@@ -342,7 +342,11 @@ const NAMES: Names = Names {
     folder: Some(("notebook", "notebooks")),
     // As the app calls the one that it begins.
     todos: Some("待办"),
+    stickers: true,
 };
+
+/// What a key can be allowed beside the actions of the editor's own tools.
+pub const OWN: &[OwnAction] = &[tools::TODOS[0], tools::STICKERS[0]];
 
 /// To be mounted at `/mcp`, and what the keys opened.
 pub fn endpoint(
@@ -416,7 +420,7 @@ fn name_of(name: &str) -> Result<&str> {
 /// Only what can be read again is stored.
 fn may_of(may: &Value) -> Result<String> {
     let may = may.to_string();
-    Grant::parse_with(&may, tools::TODOS).map_err(|error| Error::bad_request(format!("may: {error}")))?;
+    Grant::parse_with(&may, OWN).map_err(|error| Error::bad_request(format!("may: {error}")))?;
     Ok(may)
 }
 
@@ -468,7 +472,9 @@ impl Desk {
                         "login": it.login.map(|login| json!({ "host": login.host, "over": login.over })),
                     })
                 });
-                Ok(json!({ "agents": said.collect::<Vec<_>>(), "signIn": self.oauth.is_some() }))
+                // `context`: keys can be allowed what the assistant knows, and the stickers. A server from
+                // before refuses such rules, so the app looks for this first.
+                Ok(json!({ "agents": said.collect::<Vec<_>>(), "signIn": self.oauth.is_some(), "context": true }))
             }
             (true, "", "") => {
                 let New { name, hash, prefix, wrapped, may } = read(body)?;

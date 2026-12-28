@@ -231,6 +231,42 @@ export async function receiveSticker(about: Omit<Sticker, "bytes">, bytes?: Arra
 	return write({ stickers: [record(next)] });
 }
 
+/**
+ * From a file: each into the pack that has it there, or one of that name here.
+ * `gone` leave, and so do packs with nothing else in them.
+ */
+export async function placeStickers(stickers: Sticker[], places: StickerPack[], gone: string[]) {
+	await loadStickers();
+	const leaving = new Set(gone);
+	const emptied: string[] = [];
+	let next = packs().flatMap((pack) => {
+		const ids = pack.ids.filter((id) => !leaving.has(id));
+		if (ids.length === pack.ids.length) return [pack];
+		if (!ids.length) emptied.push(pack.id);
+		return ids.length ? [shown({ ...pack, ids })] : [];
+	});
+	for (const sticker of stickers) {
+		const { id } = sticker;
+		here.set(id, show(sticker));
+		if (next.some((pack) => pack.ids.includes(id))) {
+			next = next.map((pack) => (pack.ids.includes(id) ? shown(pack) : pack));
+			continue;
+		}
+		const place = places.find((pack) => pack.stickers.includes(id));
+		let pack = next.find((each) => each.id === place?.id) ?? next.find((each) => each.name === (place?.name ?? FIRST_NAME));
+		if (!pack) {
+			pack = { ...newPack(place?.name ?? FIRST_NAME), ...(place && { id: place.id }) };
+			next.push(pack);
+		}
+		const { id: packId } = pack;
+		next = next.map((each) => (each.id === packId ? shown({ ...each, ids: [...each.ids, id] }) : each));
+	}
+	const deletePacks = emptied.filter((id) => !next.some((pack) => pack.id === id));
+	const kept = await change(next, { stickers, deletePacks, deleteStickers: gone });
+	forget(gone);
+	return kept;
+}
+
 /** Packs and stickers that were removed on another device. */
 export function removeStickersHere(ids: string[]) {
 	const gone = new Set(ids);

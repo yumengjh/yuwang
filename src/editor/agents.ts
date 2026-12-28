@@ -59,8 +59,8 @@ export type Agents =
 	/** This server does not offer it. */
 	| { state: "off" }
 	| { state: "error"; message: string }
-	/** `signIn`: also those that cannot be given a key. */
-	| { state: "ready"; agents: Agent[]; signIn?: boolean };
+	/** `signIn`: also those that cannot be given a key. `context`: it knows the rules of `ABOUT_ME`. */
+	| { state: "ready"; agents: Agent[]; signIn?: boolean; context?: boolean };
 
 const store = createStore<Agents>({ state: "loading" });
 export const useAgents = store.use;
@@ -102,7 +102,7 @@ export async function loadAgents() {
 	if (seenAt !== syncServer + syncKey) store.set({ state: "loading" });
 	seenAt = syncServer + syncKey;
 	try {
-		store.set({ state: "ready", ...(await ask<{ agents: Agent[]; signIn?: boolean }>()) });
+		store.set({ state: "ready", ...(await ask<{ agents: Agent[]; signIn?: boolean; context?: boolean }>()) });
 	} catch (error) {
 		if ((error as { status?: number }).status === 404) return store.set({ state: "off" });
 		// What was seen before is better than nothing.
@@ -127,8 +127,28 @@ const LENGTH = 42;
 const SHOWN = MARK.length + 6;
 const DAY_MS = 86_400_000;
 
+/**
+ * What is not in any note: what the assistant knows, and the stickers. No preset
+ * includes it, so that a key from before does not see it one day. As in
+ * `Preset::context_rule` of vendor/yueditor-mcp/src/policy.rs.
+ */
+const ABOUT_ME: Record<Preset, Record<string, string> | null> = {
+	read: null,
+	ask: { "context.read": "auto", "memory.write": "ask", "context.write": "review", "stickers.use": "auto" },
+	free: { "context.read": "auto", "memory.write": "auto", "context.write": "review", "stickers.use": "auto" },
+};
+const isAboutMe = (rule: Rule) => !rule.in && !rule.until && "context.read" in rule.set;
+const aboutMe = (preset: Preset): Rule[] => {
+	const now = store.get();
+	// A server from before refuses all of a key that has them.
+	const set = now.state === "ready" && now.context ? ABOUT_ME[preset] : null;
+	return set ? [{ set }] : [];
+};
+const ruled = (rules: Rule[]) => (rules.length ? { rules } : {});
+
 const mayOf = (preset: Preset, notebooks: string[] | null, days: number | null): Grant => ({
 	preset,
+	...ruled(aboutMe(preset)),
 	...within(notebooks),
 	...(days && { expires: new Date(Date.now() + days * DAY_MS).toISOString() }),
 });
@@ -218,8 +238,10 @@ async function save({ id }: Agent, may: Grant) {
 }
 
 export function changeAgent(agent: Agent, notebooks: string[] | null, preset: Preset) {
-	const { where: _, ...rest } = agent.may;
-	return save(agent, { ...rest, ...within(notebooks), preset });
+	const { where: _, rules = [], ...rest } = agent.may;
+	// Another choice is made anew, and says what it includes; else a key keeps what it had.
+	const next = preset === agent.may.preset ? rules : [...rules.filter((rule) => !isAboutMe(rule)), ...aboutMe(preset)];
+	return save(agent, { ...rest, ...ruled(next), ...within(notebooks), preset });
 }
 
 /* ------------------------------ for a while ------------------------------- */
@@ -257,7 +279,7 @@ export async function letDirect(agentId: string, noteId: string) {
 export function askAgain(agent: Agent, noteId: string) {
 	const { rules: _, ...rest } = agent.may;
 	const rules = otherRules(agent, noteId);
-	return save(agent, { ...rest, ...(rules.length ? { rules } : {}) });
+	return save(agent, { ...rest, ...ruled(rules) });
 }
 
 export async function removeAgent({ id }: Agent) {

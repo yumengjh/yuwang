@@ -16,14 +16,18 @@ export interface Settings {
 	inlineToolbar: boolean;
 	/** With a mouse: how much is written, in the corner of a note. */
 	counter: boolean;
-	/** All but the paragraph being written fades. */
 	/** While changes are shown in a note, what is written there is marked as well. */
 	markOwn: boolean;
 	/** A note opens with what an AI tool asks for marked in the text, or only at its side. */
 	showRequests: boolean;
 	/** What is said about each change is beside it, where there is room; else only about the current one. */
 	allNotes: boolean;
+	/** Lines from the words to what is said about them: to all of it, or only to the current one. */
+	allLines: boolean;
+	/** All but the paragraph being written fades. */
 	focusMode: boolean;
+	/** The assistant in notes: marks, and the conversation beside the text. */
+	assistant: boolean;
 	/** The line being written stays at the same height. */
 	typewriter: boolean;
 	/** A little air between Chinese and Latin letters or digits; the text itself has none. */
@@ -56,6 +60,10 @@ export interface Settings {
 	/** Besides the notes. */
 	syncStickers: boolean;
 	syncVersions: boolean;
+	/** Marks, conversations, and what the assistant remembers. */
+	syncAgent: boolean;
+	/** The keys of its models, and of the services it uses. Apart from the others: whoever has them can spend money. */
+	syncModelKeys: boolean;
 	/** A paragraph changed on two devices: both stay in the note, or what was here becomes a note of its own. */
 	syncConflicts: "merge" | "copy";
 	/** What the app opens with: the notebooks, all notes, those of `startNotebook`, or the note `startNote`. */
@@ -80,8 +88,10 @@ const defaults: Settings = {
 	counter: true,
 	markOwn: true,
 	allNotes: true,
+	allLines: false,
 	showRequests: true,
 	focusMode: false,
+	assistant: true,
 	typewriter: false,
 	spacing: true,
 	font: "sans",
@@ -101,6 +111,8 @@ const defaults: Settings = {
 	syncMode: "auto",
 	syncStickers: true,
 	syncVersions: true,
+	syncAgent: true,
+	syncModelKeys: false,
 	syncConflicts: "merge",
 	startPage: "home",
 	startNotebook: null,
@@ -136,4 +148,48 @@ export function changeSettings(part: Partial<Settings>) {
 	} catch {
 		// Private mode or a full disk: the choice holds until the app closes.
 	}
+}
+
+/* Into a file and back. */
+
+/** Of this device: where it is synced to, and how its windows stand. */
+const STAYS = new Set<keyof Settings>([
+	"syncServer",
+	"syncKey",
+	"syncMode",
+	"syncStickers",
+	"syncVersions",
+	"syncAgent",
+	"syncModelKeys",
+	"syncConflicts",
+	"listsHidden",
+	"outlineHidden",
+	"todoView",
+]);
+const CHOICES: { [K in keyof Settings]?: readonly Settings[K][] } = {
+	theme: ["auto", "light", "dark"],
+	toolbar: ["top", "bottom", "none"],
+	font: ["sans", "serif"],
+	emoji: ["android", "system"],
+	textSize: ["small", "medium", "large"],
+	codeSize: ["small", "medium", "large"],
+	textWidth: ["standard", "full"],
+	sort: ["updated", "created", "title"],
+	view: ["list", "gallery"],
+	startPage: ["home", "notes", "notebook", "note"],
+};
+const movable = (Object.keys(defaults) as (keyof Settings)[]).filter((name) => !STAYS.has(name));
+
+export const portableSettings = () => Object.fromEntries(movable.map((name) => [name, settings.get()[name]]));
+/** Only what there is, and as what it is: it may come from anybody. */
+export function takeSettings(found: unknown) {
+	if (!found || typeof found !== "object") return;
+	const all = found as Record<string, unknown>;
+	const fits = (name: keyof Settings) => {
+		const next = all[name];
+		if (typeof defaults[name] === "boolean") return typeof next === "boolean";
+		const choices = CHOICES[name] as readonly unknown[] | undefined;
+		return choices ? choices.includes(next) : next === null || typeof next === "string";
+	};
+	changeSettings(Object.fromEntries(movable.filter(fits).map((name) => [name, all[name]])));
 }

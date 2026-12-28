@@ -2,6 +2,7 @@ import { toast } from "@yumg/float-glass/react";
 import { summarize } from "../editor/document";
 import { keyOf, makeThumb, type Picture } from "../editor/thumb";
 import { forgetRecords } from "../editor/records";
+import { forgetKept } from "../editor/storage";
 import { forgetVersions } from "../editor/versions";
 import { daysLeft } from "./dates";
 import { repository } from "./repository";
@@ -60,6 +61,8 @@ let written = () => {};
 export const onWritten = (listener: () => void) => {
 	written = listener;
 };
+/** Something that is no note was changed in another tab. */
+export const onRemoteChange = () => written();
 
 /** Writes on their way to the store. */
 let writes = 0;
@@ -84,8 +87,8 @@ export async function keep(writing: Promise<void>, what: Written = {}) {
 /** The text of this note was written by something else than its page. */
 export const writtenElsewhere = createStore<{ noteId: string } | null>(null);
 let catchingUp = 0;
-onOtherTab(({ noteId, stickers, versions, shares, records, requests }) => {
-	if (stickers || versions || shares || records || requests || library.get().status !== "ready") return;
+onOtherTab(({ noteId, stickers, versions, shares, records, requests, kept }) => {
+	if (stickers || versions || shares || records || requests || kept || library.get().status !== "ready") return;
 	if (noteId) writtenElsewhere.set({ noteId });
 	catchUp();
 });
@@ -338,6 +341,23 @@ export function receiveNotebook(notebook: Notebook) {
 	return keep(repository.putNotebook(notebook));
 }
 
+/**
+ * Those of a file that are not here. One of the same name takes the notes of
+ * both. Tells which ones were added.
+ */
+export async function takeNotebooks(notebooks: Notebook[]) {
+	const into = new Map<string, string>();
+	const added: string[] = [];
+	for (const notebook of notebooks) {
+		if (findNotebook(notebook.id)) continue;
+		const same = library.get().notebooks.find((each) => each.name === notebook.name);
+		if (same) into.set(notebook.id, same.id);
+		else if (await receiveNotebook(notebook)) added.push(notebook.id);
+	}
+	rememberJoined(into);
+	return added;
+}
+
 /** Removed on another device; notes that still are in a notebook are seen to by `tidy`. */
 export async function removeHere(ids: string[]) {
 	const gone = new Set(ids);
@@ -433,10 +453,11 @@ export function restoreNotes(ids: string[]) {
 	void changeNotes(ids, (note) => ({ deletedAt: undefined, notebookId: homeOf(note.notebookId) }));
 }
 
-/** The versions and records first: should the app end in between, the note is still there to delete. */
+/** The versions, the records and what plugins keep first: should the app end in between, the note is still there to delete. */
 async function erase(ids: string[]) {
 	await forgetVersions(ids);
 	await forgetRecords(ids);
+	await forgetKept(ids);
 	await repository.deleteNotes(ids);
 }
 

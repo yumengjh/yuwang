@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { type CSSProperties, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { type Anchor, BottomBar, from, IconButton, Islands, Menu, type MenuItem, Segments, TextButton, toast } from "@yumg/float-glass/react";
 import { alone, useColumns, useRoomForTwo } from "../app/columnCount";
 import { closeOverlay, goBack, isCovered, isOpen, push, showOverlay, useMode, usePage } from "../app/router";
@@ -29,6 +29,7 @@ import { letDirect } from "../editor/agents";
 import { requestsAbout, useAsksAbout } from "../editor/requests";
 import { type OpenDocument, type OpenNote, openNotes, useRunningSync } from "../editor/sync";
 import { hasRecords, loadRecords } from "../editor/records";
+import { forgetKept } from "../editor/storage";
 import { inboxOf } from "../editor/todo";
 import { MOUSE, VIEWS, type View } from "../editor/options";
 import { platform } from "../platform";
@@ -48,6 +49,9 @@ import { useToolsRoom } from "./toolsRoom";
 const VIEW_NAMES: Record<View, string> = { wysiwyg: "编辑", split: "对照", source: "源码", preview: "预览" };
 /** Without the two beside each other, which need the room. */
 const NARROW_VIEWS = VIEWS.filter((view) => view !== "split");
+
+/** Narrower, a note has no cards beside its text. */
+const ROOM_FOR_CARDS = 1000;
 
 /** Copying has to begin right in the press; the menu goes after that. */
 const copied = (copying: Promise<void>) => {
@@ -85,7 +89,8 @@ interface Props {
 
 export function NoteScreen({ noteId, notebookId, fresh, at, show }: Props) {
 	const { notebooks, notes, deleted } = useLibrary();
-	const { readOnly: byDefault, listsHidden, outlineHidden, focusMode, counter, syncServer, todoNote } = useSettings();
+	const { readOnly: byDefault, listsHidden, outlineHidden, focusMode, counter, syncServer, todoNote, markOwn, allNotes, allLines, assistant } =
+		useSettings();
 	const reminder = reminderOf(useReminders(), noteId);
 	const { leave, onBack } = usePage();
 	const page = useToolsRoom();
@@ -117,6 +122,11 @@ export function NoteScreen({ noteId, notebookId, fresh, at, show }: Props) {
 	/** Puts the changes in the text out of sight, while they are shown. */
 	const [review, setReview] = useState<(() => void) | null>(null);
 	useMode(review !== null, () => review?.());
+	/** Closes the panel that came up from below: the conversation. */
+	const [sheet, setSheet] = useState<(() => void) | null>(null);
+	useMode(sheet !== null, () => sheet?.());
+	/** Beside the text it takes some of the page: the buttons over it make way. */
+	const [side, setSide] = useState(0);
 	// Setting up the editor takes a moment, in which the page could not start to
 	// move: let it start first.
 	const [moving, setMoving] = useState(false);
@@ -130,7 +140,7 @@ export function NoteScreen({ noteId, notebookId, fresh, at, show }: Props) {
 	const columns = useColumns();
 	const [outline] = useState(createOutline);
 	const outlined = useHasOutline(outline);
-	const outlineRoom = useOutlineRoom(page) && columns > 1;
+	const outlineRoom = useOutlineRoom(page, side) && columns > 1;
 	const [stats] = useState(createStats);
 	// How it is shown is for now: opened again, a note is there to be written.
 	const [view, setView] = useState<View>("wysiwyg");
@@ -251,7 +261,10 @@ export function NoteScreen({ noteId, notebookId, fresh, at, show }: Props) {
 	useEffect(
 		() => () => {
 			window.setTimeout(() => {
-				if (empty.current && !removed.current && !isOpen(noteId) && !isShared(noteId)) void eraseNotes([noteId]);
+				if (removed.current || isOpen(noteId) || isShared(noteId)) return;
+				if (empty.current) void eraseNotes([noteId]);
+				// Talked about, but never written: without the note nobody would find that again.
+				else if (!findAny(noteId)) void forgetKept([noteId]).catch(console.error);
 			});
 		},
 		[noteId],
@@ -319,7 +332,41 @@ export function NoteScreen({ noteId, notebookId, fresh, at, show }: Props) {
 						{ label: "Markdown 文件", icon: "file", run: file("md") },
 						{ label: "网页（HTML）", icon: "file", run: file("html") },
 					],
-					[{ label: "复制 Markdown", icon: "copy", opens: true, run: () => copied(copy(editor.current?.markdown() ?? "")) }],
+				]}
+			/>,
+		);
+	};
+	/** What is shown of changes that wait, and what became of them. */
+	const reviewMenu = (anchor: Anchor) => {
+		const review = editor.current?.api()?.review;
+		const state = review?.getState();
+		showOverlay(
+			<Menu
+				anchor={anchor}
+				label="审阅"
+				groups={[
+					[
+						{
+							label: state?.open ? "收起改动" : "显示改动",
+							icon: "scribble",
+							disabled: !state?.count || other,
+							run: () => review?.setOpen(!state?.open),
+						},
+						{ label: "修改记录", icon: "list", disabled: !hasRecords(noteId), run: () => editor.current?.records() },
+						{ label: "编辑、对照、改后是什么", icon: "read", opens: true, run: showReviewHelp },
+					],
+					[
+						{ label: "标出自己的修改", checked: markOwn, run: () => changeSettings({ markOwn: !markOwn }) },
+						// Beside the text there is only room for them on a wide window.
+						...(window.innerWidth >= ROOM_FOR_CARDS
+							? [
+									{ label: "显示全部备注", checked: allNotes, run: () => changeSettings({ allNotes: !allNotes }) },
+									...(assistant
+										? [{ label: "显示全部连线", checked: allLines, run: () => changeSettings({ allLines: !allLines }) }]
+										: []),
+								]
+							: []),
+					],
 				]}
 			/>,
 		);
@@ -433,16 +480,18 @@ export function NoteScreen({ noteId, notebookId, fresh, at, show }: Props) {
 								]
 							: []),
 						{ label: "版本历史", icon: "history", run: () => editor.current?.history() },
-						...(hasRecords(noteId)
-							? [{ label: "修改记录", icon: "list" as const, run: () => editor.current?.records() }]
-							: []),
-						// Only while the switch for them is there.
-						...(editor.current?.reviewing() ? [{ label: "编辑、对照、改后是什么", icon: "read" as const, opens: true, run: showReviewHelp }] : []),
+						{ label: "审阅…", icon: "scribble", opens: true, run: () => reviewMenu(anchor) },
 					],
 					agentItems(anchor),
 					[
 						...(syncServer ? [elsewhereItem] : []),
 						{ label: "复制全文", icon: "copy", opens: true, run: copyAll },
+						{
+							label: "复制为 Markdown",
+							icon: "copy",
+							opens: true,
+							run: () => copied(copy(editor.current?.markdown() ?? "")),
+						},
 						{ label: "分享文字", icon: "share", run: () => void share(platform.shareText(toPlainText(written()))) },
 						{ label: "导出…", icon: "file", opens: true, run: () => exportMenu(anchor) },
 					],
@@ -494,7 +543,12 @@ export function NoteScreen({ noteId, notebookId, fresh, at, show }: Props) {
 	};
 
 	return (
-		<div className="ui-screen" ref={page} data-outline={outlineShown || undefined}>
+		<div
+			className="ui-screen"
+			ref={page}
+			data-outline={outlineShown || undefined}
+			style={side ? ({ "--note-side": `${side}px` } as CSSProperties) : undefined}
+		>
 			{gone ? (
 				<div className="empty whole">
 					<p>这篇笔记已经删除</p>
@@ -523,6 +577,8 @@ export function NoteScreen({ noteId, notebookId, fresh, at, show }: Props) {
 					sync={provider}
 					onHistory={(close) => setHistory(() => close)}
 					onReview={(leave) => setReview(() => leave)}
+					onSheet={(close) => setSheet(() => close)}
+					onSide={setSide}
 					confirm={ask}
 				/>
 			) : null}

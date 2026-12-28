@@ -77,6 +77,26 @@ export interface SyncRecords {
 	clear(): Promise<void>;
 }
 
+/**
+ * What the editor's plugins keep: marks, conversations, what the assistant
+ * remembers. Each says whose it is and of which note; what is in one is the
+ * plugin's business. See docs/sync.md.
+ */
+export interface KeptRecord {
+	/** The plugin's and what it is, "agent/marks". */
+	name: string;
+	/** The note it goes with; "" for all of them. */
+	doc: string;
+	key: string;
+	/** When it was changed. */
+	at: number;
+	/** Null: it was removed, or is to be. */
+	value: unknown;
+	/** A key or a password: it stays on this device, unless one wants those synced. */
+	secret?: true;
+}
+export type KeptId = Pick<KeptRecord, "name" | "doc" | "key">;
+
 export interface Sticker {
 	id: string;
 	name: string;
@@ -120,7 +140,7 @@ export interface Repository {
 	putNote(note: Note, document: NoteDocument): Promise<void>;
 	/** Only what lists show. */
 	putNotes(notes: Note[]): Promise<void>;
-	/** For good, with their documents. Their versions go by `forgetVersions`, their records by `forgetRecords`. */
+	/** For good, with their documents. Their versions go by `forgetVersions`, their records by `forgetRecords`, what plugins keep by `forgetKept`. */
 	deleteNotes(ids: string[]): Promise<void>;
 	/** Once nothing is being written any more, nor about to be. */
 	settled(): Promise<void>;
@@ -137,5 +157,17 @@ export interface Repository {
 	writeRecords(noteId: string, kept: { records: unknown[]; updatedAt: number } | null): Promise<void>;
 	/** What AI tools ask for. Only src/editor/requests.ts knows what is in one. */
 	loadRequests(): Promise<{ id: string }[]>;
+	/** All that match what is asked for; `key` only with both of the others. */
+	readKept(query: Partial<KeptId>): Promise<KeptRecord[]>;
+	/** Which ones there are, without what is in them; `records` are those of the name `whole`, with it. */
+	loadKept(whole: string): Promise<{ times: (KeptId & Pick<KeptRecord, "at" | "secret">)[]; records: KeptRecord[] }>;
+	/** All or none. */
+	writeKept(records: readonly KeptRecord[]): Promise<void>;
+	/**
+	 * The same for what comes from elsewhere. `was`: when it was changed last, as
+	 * far as is known; undefined: it is not here. One that was written meanwhile
+	 * stays, and is returned as it is, with null for one that is gone.
+	 */
+	receiveKept(changes: readonly { record: KeptRecord; was: number | undefined }[]): Promise<KeptRecord[]>;
 	writeRequests(put: { id: string }[], gone: string[]): Promise<void>;
 }

@@ -4,7 +4,7 @@
 
 **现在能用的是第 1 到 5 步**：AI 工具能读、提出修改、问你、在允许时直接改；用密钥，或在 claude.ai 这类平台上登录。怎么打开见 [server.md](server.md#ai-工具)，app 里怎么用见 [features.md](features.md#ai-工具)。app 开着时，新请求来了立刻知道。待办可以列出、添加、改、删除，能统计篇数和字数。贴纸的工具还没有。写着「试过」的是实际跑过的，见[试过的](#试过的)。
 
-外面的 agent 从这里连进来。**在笔记里直接和 AI 说话**是另一个功能，做成编辑器的插件包，在编辑器里写好了，还没有接进这个 app：见编辑器仓库的 `docs/design/2026-12-26-agent.md`。它提出的修改和这里的“申请”是同一种格式，走同一套审阅和修改记录；接进来时存进同一个地方。那边的标记和对话也走自动同步，另用一个名字（`createLibrarySync({ name: "agent" })`）；密钥只留在本机。
+外面的 agent 从这里连进来。**在笔记里直接和 AI 说话**是另一个功能，用编辑器的插件包（`@yumg/yueagent`），已经接进 app，见 [`features.md`](features.md) 的「AI 助手」和编辑器仓库的 `docs/design/2026-12-26-agent.md`。两边共用一份说明、记忆和技能；它的标记、对话和模型的密钥怎么同步，见 [`sync.md`](sync.md)。模型的密钥即使同步了，这里的工具也读不到。
 
 ## 三个关键决定
 
@@ -290,7 +290,7 @@ agent ──HTTPS + 令牌──▶ yuwang-server
 
 - 每决定一处，记一条：时间、谁提的、备注、原来的块、改成的块、接受还是拒绝。直接改的（不用申请的）也记，写着「直接改的」。还没有的：谁决定的。留的话只给 agent，不在记录里。
 - **看一段**：选中这一段 → 菜单里「修改记录」，从新到旧，每条是同样的红绿对照。靠块的编号找，换了位置也找得到。
-- **看整篇**：笔记的“⋯” → 修改记录，可以按人筛选，也看得到拒绝了的。
+- **看整篇**：笔记的“⋯” → 审阅… → 修改记录，可以按人筛选，也看得到拒绝了的。
 - 从一条记录可以把这一段变回当时的样子，走普通的编辑，能撤销。
 - 单独存一张表，一篇一份，加密后同步；两台设备各记了几条，合起来都在。**跟着笔记一直留着**，一篇最多 500 条，超了先丢最旧的；笔记永久删除时一起删。很大的图片只记有过，不留内容，这样的不能变回去。
 - agent 要有 `history.read` 才能读，而且只看得到能读的笔记。
@@ -339,7 +339,9 @@ app 在前面、又有 AI 工具时，一直有一个请求等在 `GET /api/agen
 ```
 
 - **这是设计时的写法，实际的名字跟着包走**：`notebooks`、`notes` 写成 `folders`、`items`，种类里的 `notes.`、`notebooks.` 也是。名称单独存，不在这份 JSON 里。待办只多一种 `todos.add`；勾选、改、删除就是改正文，用 `blocks.edit`，不另外分，放行 1 小时时也就一起放行。
-- app 现在只会写 `{"preset":"read"}`，加上 `where.folders`（只选几个本子时）和 `expires`（有期限时）。其余的服务器认得，app 里还没有地方设。
+- app 写的是 `preset`，加上 `where.folders`（只选几个本子时）、`expires`（有期限时）、单篇放行 1 小时的一条规则，和下面这一条。其余的服务器认得，app 里还没有地方设。
+- **说明、记忆、技能和贴纸要单独写明**：`context.read`、`memory.write`、`context.write`、`stickers.use` 在三个预设里都是 `no`，写 `"*"` 也不打开，所以升级以后旧的密钥不会突然看到它们。「先问我」新建时写 `auto`、`ask`、`review`、`auto`，「放手」把 `memory.write` 换成 `auto`，「只读」不写。换一档时跟着换（`src/editor/agents.ts` 的 `ABOUT_ME`）。
+- **旧的服务器不认得这几个名字，会拒绝整把密钥**。新的服务器在列表里回答 `context: true`，app 看到了才写。
 - `where`：看得到哪些本子，或哪几篇。范围外的一律当作不存在。
 - `preset` 是上面表里的一列，`rules` 在它上面改。值是 `auto`（直接）、`review`（申请）、`ask`（问询）、`no`（不行）。
 - 对得上几条时：**写着单篇的比本子优先，本子比全部优先；同一级里取更严的**。`no` 不论写在哪一级都优先。
@@ -408,22 +410,23 @@ yuwang-server agent log 工作助手
 
 ## 工具
 
-一共 37 个，都是包里通用的；只读的密钥列出 14 个。其中列出、新建、改名、删除本子和移动笔记这 5 个，是因为这里说明了自己有本子才有的（`crates/server/src/agents.rs` 的 `NAMES`）：编辑器本身没有文件夹，包里默认不给。待办的 4 个也是这样打开的。每个给什么、有什么限制见[包的说明](../vendor/yueditor-mcp/README.md#工具)。`tools/list` 只列这把密钥用得上的，顺序固定。
+一共 52 个，都是包里通用的；只读的密钥列出 14 个。其中列出、新建、改名、删除本子和移动笔记这 5 个，是因为这里说明了自己有本子才有的（`crates/server/src/agents.rs` 的 `NAMES`）：编辑器本身没有文件夹，包里默认不给。待办的 4 个和贴纸的 4 个也是这样打开的。每个给什么、有什么限制见[包的说明](../vendor/yueditor-mcp/README.md#工具)。`tools/list` 只列这把密钥用得上的，顺序固定。
 
 | 要做的事 | 查 | 加 | 改 | 去掉、拿回来 |
 | --- | --- | --- | --- | --- |
 | 笔记 | `list_notes`（带开头 60 个字）、`search_notes`、`read_note`、`read_notes`（一次 30 篇）、`get_outline`、`export_note` | `create_note` | `update_notes`（置顶、只读）、`move_notes` | `trash_notes`、`restore_notes` |
-| 正文 | 同上 | `append_to_note`、`update_blocks` 的 `insert` | `edit_note`、`update_blocks`、`offer_versions`、`replace_note` | `update_blocks` 的 `delete` |
+| 正文 | 同上 | `append_to_note`、`update_blocks` 的 `insert` | `edit_note`、`replace_words`、`update_blocks`、`format_blocks`、`offer_versions`、`replace_note` | `update_blocks` 的 `delete` |
 | 本子 | `list_notebooks` | `create_notebook`、`move_notes` 的 `new_notebook` | `rename_notebook` | `delete_notebook` |
 | 待办 | `list_todos` | `add_todos` | `update_todos` | `delete_todos` |
-| 图片、附件 | `list_files`、`get_file` | `add_file` | 当成块来移动 | 当成块来删 |
+| 图片、附件 | `list_files`、`get_file` | `add_file` | `crop_picture`，当成块来移动 | 当成块来删 |
 | 历史版本 | `list_versions`、`compare_versions`，读的工具都能带 `version` | `save_version` | — | `restore_version` |
 | 统计 | `count_notes` | | | |
+| 贴纸 | `list_stickers`、`look_at_stickers` | `add_sticker` | `name_stickers` | 当成块来删 |
+| 助手知道的 | `get_context`、`search_memory`、`use_skill`、`read_skill_file` | `remember`、`save_skill` | `edit_instructions` | `forget` |
 | 和人来往 | `get_status`、`get_requests` | `ask_user`、`request_access` | 再提一次就代替旧的 | `withdraw_request` |
 
 - **统计由服务器数**（`count_notes`）：几篇、多少字、每种块、待办做完几条、某个词出现几次，可以按笔记、本子、日、月、年分。模型自己数会数错，还得先读完全部。字数和编辑器底部的一样：一个汉字算一个，标点不算（`words`）；`characters` 算标点，不算空格。
 - **有意不给的**：永久删除、删除历史版本、改版本的名字。前两种做了就找不回来，只由人在 app 里做；没有理由让 agent 改版本的名字。
-- **还没有的**：贴纸（加、换、列出），见[还没有验证的和还没有的](#还没有验证的和还没有的)。
 - **新建本子再移进去是一步**（`move_notes` 的 `new_notebook`），人只同意一次，设备先建再移。分成两步时，新本子要等人同意才有编号，移动就卡在那里：试的时候 agent 两次都停在这。已经先建了的，等待的回答里写明怎么换成一步。
 - **和编辑器里的 AI 助手是同一套**：作用在一篇笔记里的，两边名字、说明、参数都一样，定义只在编辑器仓库写一份；这里多出来的是跨笔记、本子、权限和申请。
 - **加附件**（`add_file`）：文字内容（SVG、CSV）用 `text`，别的用 `base64`，两样给一样，最大约 700 KB。
@@ -628,7 +631,6 @@ yuwang-server agent log 工作助手
 
 还没有做的：
 
-- **贴纸**：AI 不能加，也不能改。
 - **AI 往笔记里加大的附件**：先搁置。`add_file` 要把整个文件写成 base64 放进参数，只能加约 700 KB 以内的；更大的，回答里写明还不支持、正在做，人可以在 app 里自己加。
 - **AI 看附件**是另一件事：图片到 5 MB 都能看，文字文件能看。**PDF 先不读**，编辑器还没有嵌入 PDF 的功能，有了再一起做；现在回答里写明还读不了，并要它告诉你、不要猜里面写了什么。
 

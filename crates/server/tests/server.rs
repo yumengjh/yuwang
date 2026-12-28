@@ -509,7 +509,10 @@ fn ai_tools_belong_to_a_user() {
     let (ann, bob) = (server.key("ann"), server.key("bob"));
     let read = r#"{"preset":"read"}"#;
     assert_eq!(server.agents("GET", "", None, "").0, 401);
-    assert_eq!(server.agents("GET", "", Some(&ann), ""), (200, r#"{"agents":[],"signIn":false}"#.into()));
+    assert_eq!(
+        server.agents("GET", "", Some(&ann), ""),
+        (200, r#"{"agents":[],"context":true,"signIn":false}"#.into())
+    );
 
     // What could not be used later is not taken.
     for (body, what) in [
@@ -532,7 +535,7 @@ fn ai_tools_belong_to_a_user() {
     assert!(!list.contains(&sha(AGENT)) && !list.contains("AAAA"), "{list}");
 
     // Somebody else neither sees nor changes it, and is told as of one that is not there.
-    assert_eq!(server.agents("GET", "", Some(&bob), "").1, r#"{"agents":[],"signIn":false}"#);
+    assert_eq!(server.agents("GET", "", Some(&bob), "").1, r#"{"agents":[],"context":true,"signIn":false}"#);
     for route in [format!("/{id}"), format!("/{id}/remove"), "/none".into()] {
         assert_eq!(server.agents("POST", &route, Some(&bob), "{}").0, 404, "{route}");
     }
@@ -546,6 +549,14 @@ fn ai_tools_belong_to_a_user() {
 
     let (status, headers, tools) = server.mcp(Some(AGENT), "", "tools/list", "{}");
     assert_eq!(status, 200, "{tools}");
+    // What the assistant knows and the stickers are only for a key that says so: none from before does.
+    assert!(!tools.contains("get_context") && !tools.contains("list_stickers"), "{tools}");
+    let may = r#"{"may":{"preset":"ask","rules":[{"set":{"context.read":"auto","memory.write":"ask","context.write":"review","stickers.use":"auto"}}]}}"#;
+    assert_eq!(server.agents("POST", &format!("/{id}"), Some(&ann), may).0, 200);
+    let tools = server.mcp(Some(AGENT), "", "tools/list", "{}").2;
+    assert!(tools.contains("get_context") && tools.contains("list_stickers"), "{tools}");
+    let back = format!(r#"{{"may":{read}}}"#);
+    assert_eq!(server.agents("POST", &format!("/{id}"), Some(&ann), &back).0, 200);
     assert!(tools.contains("search_notes") && !headers.contains("access-control"), "{headers} {tools}");
     // A web page may not.
     assert_eq!(server.mcp(Some(AGENT), "Origin: https://example.com\r\n", "tools/list", "{}").0, 403);
