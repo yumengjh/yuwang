@@ -5,7 +5,7 @@ import { push, type Route, showOverlay, usePage } from "../app/router";
 import { emojiOf } from "../data/emoji";
 import { findNotebook, useLibrary } from "../data/library";
 import { useReminders } from "../data/reminders";
-import { CODE_SIZES, changeSettings, type Settings, useSettings } from "../data/settings";
+import { CODE_SIZES, changeSettings, FONT_NAMES, FONTS, loadFont, type Settings, useSettings } from "../data/settings";
 import { loadStickers, useStickers } from "../data/stickers";
 import type { Notebook } from "../data/types";
 import { inboxOf } from "../editor/todo";
@@ -84,6 +84,21 @@ function Stepper(props: {
 	);
 }
 
+const pickFont = (anchor: Anchor, current: Settings["font"]) =>
+	showOverlay(
+		<Menu
+			anchor={anchor}
+			label="字体"
+			groups={[
+				FONTS.map(([name, label]) => ({
+					label,
+					checked: name === current,
+					run: () => changeSettings({ font: name }),
+				})),
+			]}
+		/>,
+	);
+
 const pickStart = (anchor: Anchor, current: Route, notebooks: Notebook[]) => {
 	const list = current.screen === "notes" ? current.notebookId : undefined;
 	showOverlay(
@@ -124,10 +139,14 @@ export function SettingsScreen() {
 	const { onBack } = usePage();
 	const settings = useSettings();
 	const columns = useColumns();
-	const { theme, toolbar, font, textSize, codeSize, textWidth, emoji, defaultNotebook, todoNote, syncServer, syncStickers } =
+	const { theme, toolbar, font, paragraphIndent, textSize, codeSize, textWidth, emoji, defaultNotebook, todoNote, syncServer, syncStickers } =
 		settings;
 	const stickers = useStickers()?.reduce((n, pack) => n + pack.stickers.length, 0);
 	useEffect(() => void loadStickers().catch(console.error), []);
+	// For the sample below.
+	useEffect(() => {
+		if (font !== "sans") loadFont().catch(console.error);
+	}, [font]);
 	const rings = activeReminders(useReminders());
 	const home = startingNotebook(notebooks, defaultNotebook);
 	const first = startRoute(notes, settings);
@@ -158,14 +177,11 @@ export function SettingsScreen() {
 			<p className="ui-hint">关闭后，浮在内容上的按钮和菜单用实色，不再透出后面的内容。</p>
 			<h2 className="ui-heading">正文</h2>
 			<div className="ui-card">
-				<Row label="字体">
-					<Segments
-						label="字体"
-						value={font}
-						options={[["sans", "系统"], ["serif", "宋体"]] as const}
-						onChange={(next) => changeSettings({ font: next })}
-					/>
-				</Row>
+				<button type="button" className="ui-row" onClick={(e) => pickFont(from(e.currentTarget), font)}>
+					<span className="ui-row-label">字体</span>
+					<span className="ui-row-value">{FONT_NAMES.get(font)}</span>
+					<Icon name="next" size={16} />
+				</button>
 				<Row label="字号">
 					<Segments
 						label="字号"
@@ -191,6 +207,14 @@ export function SettingsScreen() {
 						/>
 					</Row>
 				) : null}
+				<Row label="段落缩进">
+					<Segments
+						label="段落缩进"
+						value={paragraphIndent}
+						options={[["first", "首行"], ["all", "整段"]] as const}
+						onChange={(next) => changeSettings({ paragraphIndent: next })}
+					/>
+				</Row>
 				{SPACES ? <Switch label="中英文间距" of="spacing" /> : null}
 				<div className="ui-row">
 					<span className="sample" data-font={font} data-text-size={textSize}>
@@ -199,16 +223,21 @@ export function SettingsScreen() {
 					</span>
 				</div>
 			</div>
+			<p className="ui-hint">一篇笔记可以有自己的字体：打开它，右上角“⋯”→ 字体。</p>
 			<h2 className="ui-heading">写作</h2>
 			<div className="ui-card">
 				{FADES ? <Switch label="专注模式" of="focusMode" /> : null}
 				<Switch label="打字机滚动" of="typewriter" />
 				{TOUCH ? <Switch label="下拉收起键盘" of="pullDown" /> : null}
+				{TOUCH ? <Switch label="收起键盘后留下常用工具" of="restingTools" /> : null}
 			</div>
 			<p className="ui-hint">
 				{FADES ? "专注模式只突出正在写的一段，其余变淡。" : null}
 				打字机滚动让正在写的一行停在同样的高度。
-				{TOUCH ? "下拉收起：按住键盘上方的工具栏往下拖，键盘就收起来。" : null}
+				{TOUCH ? "下拉收起：按住键盘上方的工具栏往下拖，键盘就收起来。常用工具：标记、待办、图片、撤销，不用先点进正文。" : null}
+			</p>
+			<p className="ui-hint">
+				从 AI 对话里复制回答时，用它的网页版，点回答下面的“复制”：标题、列表、表格、代码都能保留。从手机 app 里复制的，常常只剩文字。
 			</p>
 			<div className="ui-card ui-apart">
 				<Switch label="标出自己的修改" of="markOwn" />

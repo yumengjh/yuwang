@@ -937,8 +937,18 @@ mark {
 	color: var(--ui-soft);
 	font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 }
+/* As the editor has them (its render.css): what the device has goes first. */
 .sample[data-font="serif"] {
-	font-family: "Songti SC", "Noto Serif CJK SC", serif;
+	font-family: "Iowan Old Style", Georgia, "Songti SC", "Noto Serif CJK SC", "Yue Song", serif;
+}
+.sample[data-font="fangsong"] {
+	font-family: "Iowan Old Style", Georgia, FangSong, STFangsong, "Yue FangSong", serif;
+}
+.sample[data-font="kai"] {
+	font-family: "Iowan Old Style", Georgia, KaiTi, "Kaiti SC", STKaiti, "Yue Kai", serif;
+}
+.sample[data-font="mono"] {
+	font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 }
 .empty {
 	display: grid;

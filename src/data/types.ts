@@ -38,6 +38,8 @@ export interface Note {
 	thumb?: string;
 	thumbOf?: string;
 	pinned?: boolean;
+	/** The font of its text. Missing: as the setting says. */
+	font?: string;
 	/** Opens to read, or to write. Missing: as the setting says. */
 	readOnly?: boolean;
 	/** What this device had of that note when another one had changed the same. */

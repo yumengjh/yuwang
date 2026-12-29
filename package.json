@@ -27,6 +27,7 @@
     "@yumg/yueagent": "file:vendor/yumg-yueagent.tgz",
     "@yumg/yueboard": "file:vendor/yumg-yueboard.tgz",
     "@yumg/yueclipboard": "file:vendor/yumg-yueclipboard.tgz",
+    "@yumg/yuedoc-fonts": "file:vendor/yumg-yuedoc-fonts.tgz",
     "@yumg/yueditor": "file:vendor/yumg-yueditor.tgz",
     "@yumg/yueditor-emoji": "file:vendor/yumg-yueditor-emoji.tgz",
     "@yumg/yuetodo": "file:vendor/yumg-yuetodo.tgz",

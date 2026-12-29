@@ -27,7 +27,7 @@ import {
 } from "../data/library";
 import { deleteReminder, type Reminder, reminders, saveReminder } from "../data/reminders";
 import { repository } from "../data/repository";
-import { portableSettings, settings, takeSettings } from "../data/settings";
+import { FONT_NAMES, portableSettings, settings, takeSettings } from "../data/settings";
 import { everySticker, loadStickers, placeStickers } from "../data/stickers";
 import type { Note, Notebook, NoteDocument, Sticker, StickerPack } from "../data/types";
 import { platform } from "../platform";
@@ -241,9 +241,9 @@ const outgoing = () => {
 			notebooks: getLibrary().notebooks,
 			notes: Object.fromEntries(
 				getLibrary().notes.map(
-					({ id, notebookId, createdAt, updatedAt, pinned, readOnly, hideDone, noTodos, inbox, conflictOf }) => [
+					({ id, notebookId, createdAt, updatedAt, pinned, readOnly, font, hideDone, noTodos, inbox, conflictOf }) => [
 						id,
-						{ notebookId, createdAt, updatedAt, pinned, readOnly, hideDone, noTodos, inbox, conflictOf } satisfies SyncedNote,
+						{ notebookId, createdAt, updatedAt, pinned, readOnly, font, hideDone, noTodos, inbox, conflictOf } satisfies SyncedNote,
 					],
 				),
 			),
@@ -316,6 +316,7 @@ export function openData(archive: Archive) {
 			updatedAt: time(said.updatedAt) ?? createdAt,
 			pinned: flag(said.pinned),
 			readOnly: typeof said.readOnly === "boolean" ? said.readOnly : undefined,
+			font: FONT_NAMES.has(text(said.font) ?? "") ? text(said.font) : undefined,
 			hideDone: flag(said.hideDone),
 			noTodos: flag(said.noTodos),
 			inbox: flag(said.inbox),

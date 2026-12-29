@@ -1,5 +1,5 @@
 #!/bin/bash
-# Take the editor, its plugins, the look and the emoji font from a checkout of their repository,
+# Take the editor, its plugins, the look and the fonts from a checkout of their repository,
 # until the versions this app needs are on npm: scripts/update-editor.sh /path/to/editor-start
 # The sync core of the server and the MCP server come along as source.
 # Afterwards run `npm install` (this unpacks them as well, so that is optional).
@@ -11,7 +11,7 @@ for part in folio:react.js board:block.js todo:tasks.js clipboard:index.js agent
 	[ -f "$source/$folder/dist/$entry" ] || { echo "build it first: $source/$folder/dist is missing"; exit 1; }
 done
 for part in folio:yueditor board:yueboard todo:yuetodo clipboard:yueclipboard agent:yueagent \
-	float-glass:float-glass emoji:yueditor-emoji; do
+	float-glass:float-glass emoji:yueditor-emoji fonts:yuedoc-fonts; do
 	IFS=: read -r folder name <<< "$part"
 	packed=$(npm pack "$source/$folder" --pack-destination vendor --ignore-scripts --silent | tail -1)
 	mv "vendor/$packed" "vendor/yumg-$name.tgz"

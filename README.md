@@ -34,7 +34,7 @@
 | 同步 | 可选，端到端加密，要有自己的服务器，见 [docs/server.md](docs/server.md)。自动、手动或暂停，版本历史、贴纸和 AI 助手的内容可以不同步；模型的密钥默认不同步，可以单独打开 |
 | AI 工具 | 让 Claude 这类支持 MCP 的工具读和改笔记、看和加待办、统计篇数和字数。能填密钥的用密钥，claude.ai、ChatGPT 这类在平台上登录、在 app 里点允许。每个有自己的能看的本子、能做什么（只读、先问我、放手）和有效期，看得到它最近做了什么。它要改的先标在笔记里，红绿黄看得出改了什么，一处一处接受或拒绝；也可以让它把一段提几个版本，在那一段上看着选；要删除、移动的先问你。要自己的服务器打开这个功能，默认关闭，见 [docs/server.md](docs/server.md#ai-工具) |
 | 在别的电脑上写 | 手机出一个配对码，公共电脑的浏览器里输入它，就能写这一篇，两边互相看得到；到期自动断开，那台电脑上不留内容。要先打开同步 |
-| 设置 | 主题、毛玻璃、表情样式（iPhone 上可选安卓或系统）、字体、字号、代码字号、中英文间距、排序、下拉收起键盘、工具栏在上面、下面或隐藏（用鼠标时）、浮动工具栏、字数统计、新笔记和待办存到哪里、打开时显示首页、全部笔记、某个本子或某一篇、正文宽度（电脑上）、默认只读 |
+| 设置 | 主题、毛玻璃、表情样式（iPhone 上可选安卓或系统）、字体（五种，每篇也可以有自己的）、字号、代码字号、段落缩进、中英文间距、排序、下拉收起键盘、收起键盘后留下常用工具、工具栏在上面、下面或隐藏（用鼠标时）、浮动工具栏、字数统计、新笔记和待办存到哪里、打开时显示首页、全部笔记、某个本子或某一篇、正文宽度（电脑上）、默认只读 |
 | 返回 | 左上角的圆形按钮；iOS 从左边缘滑动；Android 用系统的返回键或手势，在首页按返回会退到后台 |
 
 每个功能在哪里点、有什么限制，以及和备忘录相比还差什么，见 [docs/features.md](docs/features.md)。
@@ -141,7 +141,7 @@ desktop/       电脑版的窗口，用 Rust 写，不在下面的工作区里�
 Cargo.toml         Rust 的工作区，成员是 crates/ 下的每一个
 crates/server/     可选的同步服务器：密钥、用户、在别的电脑上写、AI 工具，和监听。同步本身在 vendor/yueditor-server
 assets/icon.svg    图标的原图，scripts/icons.sh 生成所有尺寸（需要 macOS）
-vendor/            编辑器和它的插件（画板、待办、剪贴板、助手）、外观和表情字体的安装包，yueditor-server 和 yueditor-mcp 的源码，见下
+vendor/            编辑器和它的插件（画板、待办、剪贴板、助手）、外观、表情字体和正文字体的安装包，yueditor-server 和 yueditor-mcp 的源码，见下
 ```
 
 以后如果用 Rust 写给手机或网页用的性能模块，也放在 `crates/`：计算写在 `crates/core`，不碰系统接口；`crates/wasm` 和 `crates/mobile` 只是很薄的一层，分别给网页和两个原生工程调用。现在还没有这样的模块，所以也没有这几个目录。
@@ -197,7 +197,7 @@ scripts/update-editor.sh /path/to/editor-start
 
 脚本也会更新 `vendor/yueditor-server` 和 `vendor/yueditor-mcp`，它们是编辑器仓库里 `packages/server-rs` 和 `packages/mcp-rs` 的副本：不要直接改这里，下次更新会被盖掉。改过服务器这部分，用 `scripts/try-mcp.mjs` 走一遍：它自己起一个服务器，同步编的笔记，再像 AI 工具那样去读、提出修改、直接改，看设备收到的对不对。app 里的同步和服务器要一起更新。
 
-没有装的有两个。`packages/document`（文档排版和 Word）是有意不要的，连同它的字体 `packages/fonts`。`packages/loading` 在正文还没读到时占位置，这里的正文就在本机，打开就有，用不上。
+没有装的有两个。`packages/document`（文档排版和 Word）是有意不要的；它的字体 `packages/fonts` 从 2026-12-29 起装了，给[正文的字体](docs/features.md#字体从哪里来)用。这个包没有构建这一步，很少变。`packages/loading` 在正文还没读到时占位置，这里的正文就在本机，打开就有，用不上。
 
 等 npm 上有 0.3.0 以后，把 `package.json` 里的 `file:vendor/…` 换成版本号，删掉 `vendor/` 里的安装包。`vendor/yueditor-server` 和 `vendor/yueditor-mcp` 要留着，服务器还在用。
 
@@ -205,6 +205,7 @@ scripts/update-editor.sh /path/to/editor-start
 
 - 以前叫“鱼忘录”。包名 `cn.yumg.yuwanglu`、数据库名和设置的键名没有跟着改：改了，手机会当成另一个 app，原来的笔记就看不到了。
 - 安卓样式的表情是 [Noto Color Emoji](https://github.com/googlefonts/noto-emoji)，按 SIL Open Font License 1.1 授权，许可证在 `vendor/yumg-yueditor-emoji.tgz` 里。
+- 正文的宋体、仿宋、楷体是[思源宋体](https://github.com/adobe-fonts/source-han-serif)、[朱雀仿宋](https://github.com/TrionesType/zhuque)、[霞鹜文楷](https://github.com/lxgw/LxgwWenKai)，同样按 SIL Open Font License 1.1 授权，许可证在 `vendor/yumg-yuedoc-fonts.tgz` 里。
 - 编辑器、画板和浮岛来自 [editor-start](https://github.com/yumengjh/editor-start)，MIT 许可证。
 - 和 Apple 没有关系；“备忘录”只用来说明它像什么。
 

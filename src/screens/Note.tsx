@@ -16,12 +16,13 @@ import {
 	pinNotes,
 	readDocument,
 	saveNote,
+	setFont,
 	setReadOnly,
 	useLibrary,
 	writtenElsewhere,
 } from "../data/library";
 import { useReminders, whenWords } from "../data/reminders";
-import { changeSettings, useSettings } from "../data/settings";
+import { changeSettings, FONT_NAMES, FONTS, useSettings } from "../data/settings";
 import type { Note, NoteDocument } from "../data/types";
 import { emptyDocument, summarize, toPlainText } from "../editor/document";
 import { type EditorHandle, NoteEditor } from "../editor/NoteEditor";
@@ -50,6 +51,23 @@ import { useToolsRoom } from "./toolsRoom";
 const VIEW_NAMES: Record<View, string> = { wysiwyg: "编辑", split: "对照", source: "源码", preview: "预览" };
 /** Without the two beside each other, which need the room. */
 const NARROW_VIEWS = VIEWS.filter((view) => view !== "split");
+
+/** A large and a small letter: the font. */
+const LETTERS = (
+	<svg
+		width={24}
+		height={24}
+		viewBox="0 0 24 24"
+		fill="none"
+		stroke="currentColor"
+		strokeWidth={1.7}
+		strokeLinecap="round"
+		strokeLinejoin="round"
+		aria-hidden="true"
+	>
+		<path d="M3 18 8 6l5 12M4.7 14h6.6M20.5 11.5V18M20.5 14.75a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
+	</svg>
+);
 
 /** Narrower, a note has no cards beside its text. */
 const ROOM_FOR_CARDS = 1000;
@@ -90,7 +108,7 @@ interface Props {
 
 export function NoteScreen({ noteId, notebookId, fresh, at, show }: Props) {
 	const { notebooks, notes, deleted } = useLibrary();
-	const { readOnly: byDefault, panelOpen, focusMode, counter, syncServer, todoNote, markOwn, allNotes, allLines, assistant } =
+	const { readOnly: byDefault, font: usualFont, panelOpen, focusMode, counter, syncServer, todoNote, markOwn, allNotes, allLines, assistant } =
 		useSettings();
 	const reminder = reminderOf(useReminders(), noteId);
 	const { leave, onBack } = usePage();
@@ -359,6 +377,27 @@ export function NoteScreen({ noteId, notebookId, fresh, at, show }: Props) {
 			/>,
 		);
 	};
+	const fontMenu = (anchor: Anchor) =>
+		showOverlay(
+			<Menu
+				anchor={anchor}
+				label="字体"
+				groups={[
+					[
+						{
+							label: `跟随设置（${FONT_NAMES.get(usualFont)}）`,
+							checked: !note?.font,
+							run: () => setFont(noteId),
+						},
+					],
+					FONTS.map(([name, label]) => ({
+						label,
+						checked: note?.font === name,
+						run: () => setFont(noteId, name),
+					})),
+				]}
+			/>,
+		);
 	/** What is shown of changes that wait, and what became of them. */
 	const reviewMenu = (anchor: Anchor) => {
 		const api = editor.current?.api();
@@ -510,8 +549,15 @@ export function NoteScreen({ noteId, notebookId, fresh, at, show }: Props) {
 											]),
 								]
 							: []),
+						{
+							label: note.font ? `字体：${FONT_NAMES.get(note.font) ?? "系统"}` : "字体…",
+							icon: LETTERS,
+							opens: true,
+							run: () => fontMenu(anchor),
+						},
 						{ label: "版本历史", icon: "history", run: () => editor.current?.history() },
 						{ label: "审阅…", icon: "scribble", opens: true, run: () => reviewMenu(anchor) },
+						...(assistant ? [{ label: "全部标记", icon: "list" as const, disabled: other, run: () => editor.current?.marks() }] : []),
 					],
 					agentItems(anchor),
 					[
@@ -598,6 +644,7 @@ export function NoteScreen({ noteId, notebookId, fresh, at, show }: Props) {
 					at={at}
 					show={trashed ? undefined : show}
 					hideDone={note?.hideDone}
+					font={note?.font}
 					readOnly={readOnly}
 					onSave={save}
 					onOutline={outline.set}

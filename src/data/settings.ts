@@ -2,6 +2,17 @@ import { platform } from "../platform";
 import { GUEST } from "./guest";
 import { createStore } from "./store";
 
+/** The editor's, by the names it has for them. */
+export const FONTS = [
+	["sans", "系统"],
+	["serif", "宋体"],
+	["fangsong", "仿宋"],
+	["kai", "楷体"],
+	["mono", "等宽"],
+] as const;
+export type Font = (typeof FONTS)[number][0];
+export const FONT_NAMES = new Map<string, string>(FONTS);
+
 export interface Settings {
 	theme: "auto" | "light" | "dark";
 	/** Notifications say what the to-do is, also on the lock screen. */
@@ -34,7 +45,12 @@ export interface Settings {
 	typewriter: boolean;
 	/** A little air between Chinese and Latin letters or digits; the text itself has none. */
 	spacing: boolean;
-	font: "sans" | "serif";
+	/** Of the text; a note can have its own, see `Note.font`. */
+	font: Font;
+	/** What Tab does to a paragraph: its first line moves in, or all of it. */
+	paragraphIndent: "first" | "all";
+	/** With a finger: a few tools stay at the bottom while there is no keyboard. */
+	restingTools: boolean;
 	/** Android's emoji on every phone, or the phone's own. */
 	emoji: "android" | "system";
 	textSize: "small" | "medium" | "large";
@@ -100,6 +116,8 @@ const defaults: Settings = {
 	typewriter: false,
 	spacing: true,
 	font: "sans",
+	paragraphIndent: "first",
+	restingTools: true,
 	emoji: "android",
 	textSize: "medium",
 	codeSize: 13,
@@ -141,6 +159,9 @@ function read(): Settings {
 	}
 }
 
+/** The files of 宋体, 仿宋 and 楷体 for phones, which have few of them; what a device has goes first. */
+export const loadFont = () => import("@yumg/yuedoc-fonts/style.css");
+
 /** The font for emoji, or none where the phone's own are wanted. */
 export const emojiFont = (emoji: Settings["emoji"]) =>
 	emoji === "android" && !platform.androidEmoji ? "Folio Emoji" : undefined;
@@ -180,7 +201,8 @@ const STAYS = new Set<keyof Settings>([
 const CHOICES: { [K in keyof Settings]?: readonly Settings[K][] } = {
 	theme: ["auto", "light", "dark"],
 	toolbar: ["top", "bottom", "none"],
-	font: ["sans", "serif"],
+	font: FONTS.map(([name]) => name),
+	paragraphIndent: ["first", "all"],
 	emoji: ["android", "system"],
 	textSize: ["small", "medium", "large"],
 	codeSize: CODE_SIZES,

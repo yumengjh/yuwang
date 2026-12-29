@@ -7,7 +7,7 @@ import "@yumg/yueditor/style.css";
 import { type CSSProperties, type Ref, useEffect, useImperativeHandle, useMemo, useRef } from "react";
 import type { NoteDocument } from "../data/types";
 import { GUEST } from "../data/guest";
-import { emojiFont, settings as kept, useSettings } from "../data/settings";
+import { emojiFont, loadFont, settings as kept, useSettings } from "../data/settings";
 import "./board";
 import { createAssistant } from "./assistant";
 import { noteImages } from "./images";
@@ -76,6 +76,8 @@ export interface EditorHandle {
 	history(): void;
 	/** The same for what was accepted and rejected in it. */
 	records(): void;
+	/** All marks of the note in a list, or not any more. */
+	marks(): void;
 	/** Save now what was just written; false when it could not be kept. */
 	flush(): Promise<boolean>;
 	/** For what changes the note from outside of its page: src/editor/todo.ts. */
@@ -101,6 +103,8 @@ export function NoteEditor(props: {
 	show?: "review" | "records";
 	/** Finished to-dos are put away. */
 	hideDone?: boolean;
+	/** Its own font, else that of the settings. */
+	font?: string;
 	/** `here`: something was written here, not only on another device. */
 	onSave(document: NoteDocument, here: boolean): Promise<boolean>;
 	/** The headings, and which one is in view: at first, and whenever that changes. */
@@ -125,7 +129,7 @@ export function NoteEditor(props: {
 	/** Before a version is restored or deleted. */
 	confirm(message: string): Promise<boolean>;
 }) {
-	const { theme, font, textSize, codeSize, textWidth, pullDown, toolbar, inlineToolbar, focusMode, typewriter, spacing, emoji } =
+	const { theme, font: usualFont, paragraphIndent, restingTools, textSize, codeSize, textWidth, pullDown, toolbar, inlineToolbar, focusMode, typewriter, spacing, emoji } =
 		useSettings();
 	const editor = useRef<FolioAPI | null>(null);
 	const onSave = useRef(props.onSave);
@@ -184,6 +188,8 @@ export function NoteEditor(props: {
 	const lines = useRef(allLines);
 	lines.current = allLines;
 	const helper = useMemo(() => (GUEST || !assistant ? null : createAssistant(noteId, lines.current)), [assistant, noteId]);
+	const marking = useRef(helper);
+	marking.current = helper;
 	useEffect(() => helper?.setLines(allLines ? "all" : "current"), [helper, allLines]);
 	const plugins = useMemo(() => (helper ? [...PLUGINS, helper] : PLUGINS), [helper]);
 	useEffect(() => keepsAgain(noteId), [noteId]);
@@ -216,6 +222,9 @@ export function NoteEditor(props: {
 			goTo: (id) => editor.current?.scrollToBlock(id, "start"),
 			history: () => editor.current?.openHistory(),
 			records: () => void editor.current?.review.openRecords(),
+			marks: () => {
+				if (editor.current) marking.current?.toggleMarks(editor.current);
+			},
 			flush,
 			api: () => editor.current,
 		}),
@@ -226,9 +235,11 @@ export function NoteEditor(props: {
 	const unwatch = useRef<(() => void) | null>(null);
 	useEffect(() => () => unwatch.current?.(), []);
 
+	const font = props.font ?? usualFont;
 	const settings = useMemo(
 		() => ({
 			font,
+			paragraphIndent,
 			outline: false,
 			width: "narrow" as const,
 			toolbar: MOUSE && toolbar !== "none",
@@ -237,7 +248,7 @@ export function NoteEditor(props: {
 			typewriter,
 			spacing,
 		}),
-		[font, toolbar, inlineToolbar, focusMode, typewriter, spacing],
+		[font, paragraphIndent, toolbar, inlineToolbar, focusMode, typewriter, spacing],
 	);
 	// The editor takes them as it opens, and later only like this.
 	useEffect(() => editor.current?.setSettings(settings), [settings]);
@@ -278,6 +289,7 @@ export function NoteEditor(props: {
 				theme={theme}
 				skin={floatGlass}
 				emojiFont={emojiFont(emoji)}
+				loadFont={loadFont}
 				stickers={GUEST ? undefined : noteStickers}
 				images={noteImages}
 				plugins={plugins}
@@ -301,6 +313,7 @@ export function NoteEditor(props: {
 				onSave={() => void flush().then((kept) => kept && toast("已保存"))}
 				touchZoom={false}
 				keyboardPullDown={pullDown}
+				restingToolbar={restingTools}
 				onChange={onChange}
 				onReady={(api) => {
 					editor.current = api;

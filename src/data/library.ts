@@ -305,7 +305,7 @@ export function saveNote(
 /** What devices tell each other about a note. All the rest is made from its text. */
 export type SyncedNote = Pick<
 	Note,
-	"notebookId" | "createdAt" | "updatedAt" | "pinned" | "readOnly" | "hideDone" | "noTodos" | "inbox" | "conflictOf" | "deletedAt"
+	"notebookId" | "createdAt" | "updatedAt" | "pinned" | "readOnly" | "font" | "hideDone" | "noTodos" | "inbox" | "conflictOf" | "deletedAt"
 >;
 
 /** Add or replace a note; its text only if that changed too. */
@@ -423,6 +423,9 @@ export const isReadOnly = (note: Note, byDefault: boolean) => note.readOnly ?? b
 /** A choice that is the same as the setting is none: the note goes on following it. */
 export const setReadOnly = (id: string, readOnly: boolean) =>
 	void changeNotes([id], () => ({ readOnly: readOnly === settings.get().readOnly ? undefined : readOnly }));
+
+/** The font of a note; none: the one of the setting, also when that changes. */
+export const setFont = (id: string, font?: string) => void changeNotes([id], () => ({ font }));
 
 /** Put the finished to-dos of a note away, or show them. */
 export const hideDone = (id: string, hide: boolean) => void changeNotes([id], () => ({ hideDone: hide || undefined }));
