@@ -11,7 +11,7 @@
 
 ## 服务器能看到什么
 
-**笔记在设备上加密以后才上传**，服务器上的数据和备份里都没有能读的内容。文字、图片、附件、标题、本子的名字、贴纸、版本的名字和备注，助手的标记、对话和记忆，管服务器的人也看不到。助手用的模型密钥默认不上传；在 app 里打开「模型的密钥」以后，也是加密后才上传。
+**笔记在设备上加密以后才上传**，服务器上的数据和备份里都没有能读的内容。文字、图片、附件、标题、本子的名字、贴纸、版本的名字和备注，助手的标记、对话和记忆，管服务器的人也看不到。助手用的模型密钥默认不上传；在 app 里打开「密钥」以后，也是加密后才上传。
 
 建了 [AI 工具](#ai-工具)以后有一个例外：它们在用的时候，服务器会在内存里临时打开笔记，和助手的说明、记忆；打开了「模型的密钥」同步的话，也有办法打开密钥。一个也没有建时，服务器从头到尾打不开。
 
@@ -21,6 +21,7 @@
 - 每一段和每个文件大约多大、什么时候改的，各段的先后顺序；
 - 哪些地方用到同一个文件；
 - 有哪些 AI 工具，叫什么、能看哪几个本子（只有编号，没有本子的名字）、能做什么，什么时候用了什么、哪一篇（也是编号）；它们提了几份请求，看不到内容；
+- [公开的笔记](#公开的笔记)：那一份不加密，标题、文字和图片都看得到，也看得到是哪一篇的编号；
 - 哪一篇正在[别的电脑上写](features.md#在别的电脑上写)，到什么时候。看不到配对码。
 
 文件放在 S3 时，存储的服务商能看到用户名，以及每个文件的大小和时间。
@@ -61,6 +62,7 @@ cargo zigbuild --release -p yuwang-server --target aarch64-unknown-linux-musl   
 | `YUWANG_FILES` | 数据文件旁边，扩展名换成 `.files`，例如 `yuwang.files` | 存图片和附件的目录，没有就新建，见「图片和附件」 |
 | `YUWANG_S3_…` | 没有 | 把图片和附件放到 S3，见「放到 S3」 |
 | `YUWANG_MCP` | `0` | 设成 `1`，允许 AI 工具连接，见「AI 工具」 |
+| `YUWANG_PAGES` | `0` | 设成 `1`，允许把笔记公开成网页，见「公开的笔记」 |
 | `YUWANG_PUBLIC_URL` | 没有 | 对外的地址，例如 `https://notes.example.com`。设了才能让 claude.ai 这类平台登录，见「在平台上登录」 |
 | `YUWANG_OAUTH_REGISTER` | `0` | 设成 `1`，也让没有自己网址的程序登录 |
 | `YUWANG_PROXIES` | `0` | 前面有几层反向代理，只有允许 AI 工具时有用。按上面的配置是 `1`。写少了，看到的是代理的地址；写多了，别人可以伪造地址 |
@@ -221,6 +223,20 @@ YUWANG_PUBLIC_URL=https://notes.example.com
 - 命令行工具（Claude Code、Codex 这类）直接用密钥更简单。只会动态登记的旧程序，设 `YUWANG_OAUTH_REGISTER=1` 才能登录；谁都能自称任何名字，所以默认不开。
 - 改了 `YUWANG_PUBLIC_URL`，以前的登录全部要重来。
 
+## 公开的笔记
+
+用户可以把一篇笔记[变成网页](features.md#公开一篇笔记)，地址是 `https://notes.example.com/p/…/`，谁有地址谁能看。**默认不打开**：它让没有密钥的人也能从这台服务器读到东西，内容由用户决定。
+
+1. 启动时设 `YUWANG_PAGES=1`。
+2. 反向代理多转一个路径 `/p/`，见下面的配置。
+
+- 公开的那一份**不加密**，管服务器的人看得到。网页在数据文件的 `yuwang_pages` 表里，图片和附件在数据文件旁边、扩展名换成 `.pages` 的目录里，例如 `yuwang.pages`。放在 S3 的只有加密的那些，公开的总在硬盘上。
+- 上限：网页 8 MB，一个文件 100 MB（反向代理的 `client_max_body_size` 也要够大），一篇 1000 个文件，每个用户 500 篇。
+- 网页不能运行脚本，也读不到同一个域名上 app 的数据，见 [public-notes.md](public-notes.md#安全)。**反向代理不要去掉或改写 `Content-Security-Policy`**。
+- 删掉用户的全部密钥，他公开的马上看不到，一天内真正删除。
+- 又关掉（去掉 `YUWANG_PAGES`）时全部看不到，数据留着，再打开又有。
+- 备份时把 `yuwang.pages` 和 `yuwang.files` 一样带上。
+
 ## 域名和 HTTPS
 
 **必须用 https**，程序自己不处理证书，交给反向代理：
@@ -251,6 +267,9 @@ server {
 		proxy_pass http://127.0.0.1:8787;    # 后面不要加斜杠，否则地址会被改写
 		client_max_body_size 64m;            # 默认只有 1m，大的图片和附件会传不上来
 	}
+	location /p/ {                       # 只有允许公开笔记时才要
+		proxy_pass http://127.0.0.1:8787;
+	}
 	location ~ ^/(mcp$|oauth/|\.well-known/oauth-) {   # 只有允许 AI 工具时才要
 		proxy_pass http://127.0.0.1:8787;
 		proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
@@ -266,6 +285,9 @@ server {
 notes.example.com {
 	encode gzip
 	handle /api/* {
+		reverse_proxy 127.0.0.1:8787
+	}
+	handle /p/* {
 		reverse_proxy 127.0.0.1:8787
 	}
 	@ai path /mcp /oauth/* /.well-known/oauth-*
@@ -404,6 +426,7 @@ sudo -u yuwang rsync -a --exclude .parts /var/lib/yuwang/yuwang.files/ /var/lib/
 ```
 
 - 需要装 `sqlite3` 和 `rsync`。文件传好以后不再改变，所以第二次开始只复制新的。
+- 允许公开笔记的话，`yuwang.pages` 也同样 `rsync` 一次。
 - 不要加 `--delete`：较早的数据库备份可能还用到后来清理掉的文件。
 - 备份完要复制到另一台机器上，和服务器放在一起，硬盘坏了就都没了。
 - 笔记在备份里也是加密的，但里面有密钥的摘要，也要收好。

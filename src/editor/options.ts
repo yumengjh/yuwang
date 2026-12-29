@@ -1,12 +1,13 @@
 import type { FolioOptions } from "@yumg/yueditor/react";
 import { clipboardPlugin } from "@yumg/yueclipboard";
+import { hosting } from "./hosting";
 import { timetable } from "./timetable";
 import { todos } from "./todo";
 
 /** With a mouse there is no keyboard to put the tools above, and room for more. */
 export const MOUSE = matchMedia("(pointer: fine)").matches;
 /** What every note has. One list for good: the editor would set the plugins up anew for another. */
-export const PLUGINS = [todos, timetable, clipboardPlugin()];
+export const PLUGINS = [todos, timetable, hosting, clipboardPlugin()];
 
 /** What a note can be seen as, in the order of ⌘⇧1–4. */
 export type View = "wysiwyg" | "split" | "source" | "preview";

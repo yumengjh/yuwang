@@ -20,6 +20,8 @@ export type Route =
 	| { screen: "settings" }
 	/** The user's own stickers. */
 	| { screen: "stickers" }
+	/** Where the pictures of notes are kept. */
+	| { screen: "pictures" }
 	/** Which note new to-dos go into, or the app opens with. */
 	| { screen: "chooseNote"; use: "todos" | "start" }
 	| { screen: "sync" }
@@ -47,6 +49,7 @@ export const DEPTH: Record<Route["screen"], number> = {
 	// Over a note: going back leads to it.
 	settings: 3,
 	stickers: 4,
+	pictures: 4,
 	reminders: 4,
 	chooseNote: 4,
 	sync: 4,
@@ -139,7 +142,8 @@ export function push(route: Route) {
 	// Open already, beside the list it was chosen from.
 	const open = stack.find((each) => DEPTH[each.screen] === depth) ?? (depth === 1 ? ALL_NOTES : null);
 	// Unless another page lies on it, such as the stickers on the settings: then it comes back.
-	const covered = depth > 1 && DEPTH[stack[stack.length - 1].screen] > depth;
+	// A list has the note beside it; what is deeper than that lies on both.
+	const covered = DEPTH[stack[stack.length - 1].screen] > Math.max(depth, DEPTH.note);
 	if (beside && open && !covered && sameRoute(open, route)) return;
 	(document.activeElement as HTMLElement | null)?.blur();
 	enter([...below, route], below.length < stack.length);
@@ -328,4 +332,10 @@ export function closeOverlay(then?: () => void) {
 	}
 	afterClose = then ?? null;
 	history.back();
+}
+
+/** After what is closing already has left the history: going on sooner, one would be taken back. */
+export function whenClosed(then: () => void) {
+	if (place.get().overlay) afterClose = then;
+	else then();
 }

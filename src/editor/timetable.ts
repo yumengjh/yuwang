@@ -18,7 +18,7 @@ export const covering = {
 	},
 };
 
-/** The timetable among the blocks of a note: in every note's editor the same one. */
+/** The timetable among the blocks of a note; it finds the assistant there itself. */
 export const timetable = timetablePlugin(covering);
 
 /** From a timetable's own page into the note it is in. */

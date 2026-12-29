@@ -5,6 +5,7 @@ mod agents;
 mod keys;
 mod logins;
 mod news;
+mod pages;
 mod server;
 mod shares;
 
@@ -34,7 +35,9 @@ YUWANG_MCP=1 lets AI tools connect at /mcp, with keys that the app makes;
 YUWANG_PROXIES (0): how many proxies stand in front of the server.
 YUWANG_PUBLIC_URL=https://notes.example.com lets those sign in that cannot be
 given a key (claude.ai, ChatGPT); YUWANG_OAUTH_REGISTER=1 also programs that
-have no address of their own.";
+have no address of their own.
+YUWANG_PAGES=1 lets the app make notes public, at /p; kept beside the data,
+in yuwang.pages.";
 
 fn setting(name: &str, default: &str) -> String {
     std::env::var(name).ok().filter(|value| !value.is_empty()).unwrap_or_else(|| default.into())
@@ -101,7 +104,8 @@ fn run() -> Result<(), Box<dyn Error>> {
             let listen = setting("YUWANG_LISTEN", "127.0.0.1:8787");
             let public = Some(setting("YUWANG_PUBLIC_URL", "")).filter(|url| !url.is_empty());
             let register = yes("YUWANG_OAUTH_REGISTER")?;
-            server::run(Settings { listen, data, files, s3: s3()?, mcp: mcp()?, public, register })?;
+            let pages = yes("YUWANG_PAGES")?.then(|| Path::new(&data).with_extension("pages"));
+            server::run(Settings { listen, data, files, s3: s3()?, mcp: mcp()?, public, register, pages })?;
         }
         ["key", "add", user] => {
             let key = Keys::open(&data)?.add(user)?;

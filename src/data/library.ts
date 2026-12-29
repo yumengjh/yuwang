@@ -2,6 +2,7 @@ import { toast } from "@yumg/float-glass/react";
 import { summarize } from "../editor/document";
 import { keyOf, makeThumb, type Picture } from "../editor/thumb";
 import { forgetRecords } from "../editor/records";
+import { takeBackErased } from "../editor/pages";
 import { forgetKept } from "../editor/storage";
 import { forgetVersions } from "../editor/versions";
 import { daysLeft } from "./dates";
@@ -469,6 +470,10 @@ async function erase(ids: string[]) {
 	await forgetRecords(ids);
 	await forgetKept(ids);
 	await repository.deleteNotes(ids);
+	// Without waiting: the server may be out of reach, and the note is gone here.
+	void takeBackErased(ids).then((left) => {
+		if (left) toast("删掉的笔记还公开着：没连上服务器。请到设置 → 同步 → 公开的笔记里撤回");
+	});
 }
 
 /** For good. */

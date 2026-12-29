@@ -336,6 +336,14 @@ export function SettingsScreen() {
 					<p className="ui-hint">每天、每周或只一次，到时间由系统通知。只在这台设备上，不同步。</p>
 				</>
 			) : null}
+			<h2 className="ui-heading">图片</h2>
+			<div className="ui-card">
+				<button type="button" className="ui-row" onClick={() => push({ screen: "pictures" })}>
+					<span className="ui-row-label">图片存放</span>
+					<Icon name="next" size={16} />
+				</button>
+			</div>
+			<p className="ui-hint">默认和文字一起存在笔记里。也可以传到自己的 GitHub 仓库或 S3，笔记里只留地址。</p>
 			<h2 className="ui-heading">贴纸</h2>
 			<div className="ui-card">
 				<button type="button" className="ui-row" onClick={() => push({ screen: "stickers" })}>

@@ -23,6 +23,7 @@ use crate::agents::{self, Agents, Desk};
 use crate::keys::Keys;
 use crate::logins;
 use crate::news;
+use crate::pages::{self, Pages};
 use crate::shares::{self, Member, Role, Shares};
 
 const DAY: Duration = Duration::from_secs(24 * 60 * 60);
@@ -39,6 +40,8 @@ pub struct Settings {
     pub mcp: Option<usize>,
     /// How the server is reached from outside, for AI tools that sign in.
     pub public: Option<String>,
+    /// Where notes are that anybody may read. `None`: there is no such thing.
+    pub pages: Option<PathBuf>,
     /// Whether any of them may register, see `yueditor_mcp::oauth`.
     pub register: bool,
 }
@@ -129,7 +132,7 @@ impl HttpHost for Users {
 async fn cors(request: Request, next: Next) -> Response {
     let mut response = if request.method() == Method::OPTIONS {
         let allowed = [
-            (header::ACCESS_CONTROL_ALLOW_METHODS, "GET, POST, PUT"),
+            (header::ACCESS_CONTROL_ALLOW_METHODS, "GET, POST, PUT, DELETE"),
             (header::ACCESS_CONTROL_ALLOW_HEADERS, "authorization, content-type"),
             (header::ACCESS_CONTROL_MAX_AGE, "86400"),
         ];
@@ -143,17 +146,18 @@ async fn cors(request: Request, next: Next) -> Response {
 }
 
 /// Forget what is past its time, now and then once a day.
-async fn tidy(core: Arc<Core>, agents: Option<Arc<Agents>>) {
+async fn tidy(core: Arc<Core>, agents: Option<Arc<Agents>>, pages: Option<Arc<Pages>>) {
     let mut days = tokio::time::interval(DAY);
     loop {
         days.tick().await;
-        let (core, agents) = (core.clone(), agents.clone());
+        let (core, agents, pages) = (core.clone(), agents.clone(), pages.clone());
         // A thread of its own: many files in S3 take a while, and neither the
         // requests nor the end of the server should wait for that.
         std::thread::spawn(move || {
             let notes = || core.storage().documents()?.iter().try_for_each(|doc_id| core.maintenance(doc_id));
             let calls = || agents.map_or(Ok(()), |agents| agents.tidy()).map_err(yueditor_server::Error::internal);
-            for done in [shares::sweep(&core), notes(), core.clean_blobs().map(|_| ()), calls()] {
+            let public = || pages.map_or(Ok(()), |pages| pages.tidy());
+            for done in [shares::sweep(&core), notes(), core.clean_blobs().map(|_| ()), calls(), public()] {
                 done.unwrap_or_else(|error| eprintln!("yuwang-server: maintenance: {error}"));
             }
         });
@@ -188,7 +192,7 @@ pub async fn told_to_stop() {
 }
 
 async fn serve(settings: Settings) -> std::result::Result<(), Box<dyn Error>> {
-    let Settings { listen, data, files, s3, mcp, public, register } = settings;
+    let Settings { listen, data, files, s3, mcp, public, register, pages } = settings;
     let (blobs, place) = stores(files, s3)?;
     // The keys first: the other table is used together with theirs.
     let users = Users { keys: Keys::open(&data)?, shares: Shares::open(&data)? };
@@ -223,7 +227,14 @@ async fn serve(settings: Settings) -> std::result::Result<(), Box<dyn Error>> {
         app = app.nest("/api/agents", agents::router(desk));
         agents = Some(all);
     }
-    tokio::spawn(tidy(core, agents));
+    let mut public = None;
+    if let Some(folder) = pages {
+        let all = Arc::new(Pages::open(&data, folder)?);
+        app = app.nest("/api/pages", pages::router(pages::Desk { core: core.clone(), pages: all.clone() }));
+        tools = tools.nest("/p", pages::public(all.clone()));
+        public = Some(all);
+    }
+    tokio::spawn(tidy(core, agents, public));
     // Not for /mcp: it looks itself where a request comes from.
     let app = tools.fallback_service(app.layer(from_fn(cors))).into_make_service_with_connect_info::<SocketAddr>();
     tokio::select! {

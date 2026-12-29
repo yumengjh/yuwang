@@ -30,6 +30,7 @@
     "@yumg/yuedoc-fonts": "file:vendor/yumg-yuedoc-fonts.tgz",
     "@yumg/yueditor": "file:vendor/yumg-yueditor.tgz",
     "@yumg/yueditor-emoji": "file:vendor/yumg-yueditor-emoji.tgz",
+    "@yumg/yueimages": "file:vendor/yumg-yueimages.tgz",
     "@yumg/yuetimetable": "file:vendor/yumg-yuetimetable.tgz",
     "@yumg/yuetodo": "file:vendor/yumg-yuetodo.tgz",
     "react": "19.2.8",

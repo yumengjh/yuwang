@@ -14,6 +14,7 @@ import { Deleted } from "./screens/Deleted";
 import { Home, newNote, startRoute } from "./screens/Home";
 import { NoteScreen } from "./screens/Note";
 import { Notes } from "./screens/Notes";
+import { Pictures } from "./screens/Pictures";
 import { Requests } from "./screens/Requests";
 import { Reminders } from "./screens/Reminders";
 import { startReminding } from "./screens/reminding";
@@ -46,6 +47,8 @@ function render(route: Route) {
 			return <SettingsScreen />;
 		case "stickers":
 			return <Stickers />;
+		case "pictures":
+			return <Pictures />;
 		case "chooseNote":
 			return <ChooseNote {...route} />;
 		case "sync":

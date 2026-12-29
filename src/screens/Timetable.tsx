@@ -1,9 +1,12 @@
 import { Icon, IconButton, Islands, toast } from "@yumg/float-glass/react";
-import { createTimetable, type Timetable, type TimetableView } from "@yumg/yuetimetable";
+import { askFor, createTimetable, type Timetable, type TimetableView } from "@yumg/yuetimetable";
 import { toTimetable } from "@yumg/yuetimetable/lessons";
 import { useEffect, useRef, useState } from "react";
-import { push, usePage } from "../app/router";
+import { push, usePage, whenClosed } from "../app/router";
+import { GUEST } from "../data/guest";
 import { useLibrary } from "../data/library";
+import { useSettings } from "../data/settings";
+import { askIn } from "../editor/assistant";
 import { changeTable, covering, lessonsNow } from "../editor/timetable";
 
 /** The time, again with every minute, and when the app comes back. */
@@ -58,6 +61,12 @@ export function TimetablePage({ noteId, block }: { noteId: string; block: string
 	const { onBack } = usePage();
 	const note = notes.find((each) => each.id === noteId);
 	const table = note?.tables?.find((each) => each.block === block)?.table;
+	const { assistant } = useSettings();
+	const asks = assistant && !GUEST;
+	/** In the note, where the assistant is, and where one decides on what it did. */
+	const openNote = () => note && push({ screen: "note", noteId, notebookId: note.notebookId, at: block });
+	const open = useRef(openNote);
+	open.current = openNote;
 	const place = useRef<HTMLDivElement>(null);
 	const view = useRef<TimetableView | null>(null);
 	/** What is drawn, and how many changes are on their way into the note. */
@@ -86,6 +95,11 @@ export function TimetablePage({ noteId, block }: { noteId: string; block: string
 			fill: true,
 			actions: false,
 			...covering,
+			onAsk(text) {
+				askIn(noteId, { text, prompt: askFor(text, block) });
+				// The card it was written in is still on its way out of the history.
+				whenClosed(() => open.current());
+			},
 			async onChange(next) {
 				drawn.current = JSON.stringify(toTimetable({ ...next }));
 				writing.current++;
@@ -118,11 +132,8 @@ export function TimetablePage({ noteId, block }: { noteId: string; block: string
 			<Islands onBack={onBack}>
 				{note && table ? (
 					<>
-						<IconButton
-							icon="edit"
-							label="打开这篇笔记"
-							onClick={() => push({ screen: "note", noteId, notebookId: note.notebookId, at: block })}
-						/>
+						<IconButton icon="edit" label="打开这篇笔记" onClick={openNote} />
+						{asks ? <IconButton icon="spark" label="让 AI 整理" onClick={(button) => view.current?.ask(button)} /> : null}
 						<IconButton icon="more" label="课程表设置" onClick={(button) => view.current?.settings(button)} />
 						<IconButton icon="plus" label="加课" onClick={(button) => view.current?.add(button)} />
 					</>

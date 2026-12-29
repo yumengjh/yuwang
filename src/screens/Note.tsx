@@ -28,6 +28,7 @@ import { emptyDocument, summarize, toPlainText } from "../editor/document";
 import { type EditorHandle, NoteEditor } from "../editor/NoteEditor";
 import { isShared, useSharedHere, useShares, withShare } from "../editor/share";
 import { letDirect } from "../editor/agents";
+import { isAsked } from "../editor/assistant";
 import { requestsAbout, setsOf, useAsksAbout } from "../editor/requests";
 import { type OpenDocument, type OpenNote, openNotes, useRunningSync } from "../editor/sync";
 import { hasRecords, loadRecords } from "../editor/records";
@@ -41,6 +42,7 @@ import { Counter, createStats, StatsLines } from "./Counter";
 import { restore } from "./Deleted";
 import { createOutline, DockedPanel, focusSearch, notePanel, showPanel, toSearch, usePanelRoom, usePanelShift } from "./NotePanel";
 import { ask, askErase, askMoveNotes } from "./overlays";
+import { askPublic, GLOBE } from "./Public";
 import { askElsewhere, COMPUTER } from "./Sharing";
 import { editReminder, reminderOf } from "./Reminders";
 import { askToSay, showAsks, SPARK } from "./Requests";
@@ -129,7 +131,7 @@ export function NoteScreen({ noteId, notebookId, fresh, at, show }: Props) {
 	const locked = note ? isReadOnly(note, byDefault) : byDefault && Boolean(fresh);
 	// Writing in a note that opens to read, until it is left.
 	// Opened to decide about changes, which are writing as well.
-	const [writing, setWriting] = useState(Boolean(fresh && !note) || show === "review");
+	const [writing, setWriting] = useState(Boolean(fresh && !note) || show === "review" || isAsked(noteId));
 	/** Closes the versions, while they cover the note. */
 	const [history, setHistory] = useState<(() => void) | null>(null);
 	const versions = history !== null;
@@ -482,6 +484,16 @@ export function NoteScreen({ noteId, notebookId, fresh, at, show }: Props) {
 		opens: true,
 		run: () => askElsewhere(menuAnchor.current, noteId, begin),
 	};
+	const publicItem: MenuItem = {
+		label: "公开…",
+		icon: GLOBE,
+		opens: true,
+		run: () =>
+			askPublic(menuAnchor.current, noteId, async () => {
+				const html = await editor.current?.file("html")?.text();
+				return html ? { title: findAny(noteId)?.title ?? "", html } : null;
+			}),
+	};
 	const menu = (anchor: Anchor) => {
 		menuAnchor.current = anchor;
 		// Nothing is written yet: it can begin on the other computer.
@@ -574,7 +586,7 @@ export function NoteScreen({ noteId, notebookId, fresh, at, show }: Props) {
 					],
 					agentItems(anchor),
 					[
-						...(syncServer ? [elsewhereItem] : []),
+						...(syncServer ? [elsewhereItem, publicItem] : []),
 						{ label: "复制全文", icon: "copy", opens: true, run: copyAll },
 						{
 							label: "复制为 Markdown",

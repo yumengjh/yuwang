@@ -5,6 +5,7 @@ import { changeSettings, type Settings, useSettings } from "../data/settings";
 import { disconnectSync } from "../editor/sync";
 import { AgentsRow } from "./Agents";
 import { askConnect, askNewPassword } from "./connecting";
+import { PublicNotes } from "./Public";
 import { SharedNotes } from "./Sharing";
 import { useSyncing } from "./syncing";
 
@@ -103,6 +104,7 @@ export function Sync() {
 			</div>
 			<p className="ui-hint">{MODES[syncMode][1]}</p>
 			<SharedNotes />
+			<PublicNotes />
 			<h2 className="ui-heading">和笔记一起同步</h2>
 			<div className="ui-card">
 				<Choice
@@ -121,15 +123,15 @@ export function Sync() {
 					onChange={(next) => changeSettings({ syncAgent: next === "on" })}
 				/>
 				<Choice
-					label="模型的密钥"
+					label="密钥"
 					{...onOff(syncModelKeys)}
 					onChange={(next) => changeSettings({ syncModelKeys: next === "on" })}
 				/>
 			</div>
 			<p className="ui-hint">修改记录、AI 的请求和你的决定跟着笔记，总是同步。</p>
-			<p className="ui-hint">AI 助手：标记、对话、说明、记忆和技能。</p>
+			<p className="ui-hint">AI 助手：标记、对话、说明、记忆和技能，还有图片存在哪里。</p>
 			<p className="ui-hint">
-				模型的密钥：助手连接模型用的，和外接服务的令牌。要用的每台设备都要打开。加密后才上传；建了 AI 工具的话，它们在用的时候，能控制服务器的人有办法看到，建议给密钥设一个限额。
+				密钥：助手连接模型用的，外接服务的令牌，和图床的密钥。要用的每台设备都要打开。加密后才上传；建了 AI 工具的话，它们在用的时候，能控制服务器的人有办法看到，建议给密钥设一个限额。
 			</p>
 			<p className="ui-hint">关闭的不再同步，两边已有的都留着。设置里的选项不会同步，每台设备各选各的。</p>
 			<h2 className="ui-heading">两台设备改了同一段</h2>

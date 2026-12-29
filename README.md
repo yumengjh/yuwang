@@ -115,7 +115,8 @@ src/
     thumb.ts       列表里的缩略图
     board.ts       把画板（@yumg/yueboard）加进编辑器，接上返回和分享
     stickers.ts    把贴纸接进表情面板，打开制作贴纸的页面
-    timetable.ts   课程表插件（@yumg/yuetimetable），首页那一行写什么，从整页改笔记里的课程表
+    timetable.ts   课程表插件（@yumg/yuetimetable），交给助手整理，首页那一行写什么，从整页改笔记里的课程表
+    hosting.ts     图床插件（@yumg/yueimages），图片传到自己的 GitHub 或 S3
     todo.ts        待办插件（@yumg/yuetodo），从「待办」页面改笔记里的待办、添加新的
     versions.ts    版本历史存在哪里，第一个版本，随笔记一起删除
     records.ts     修改记录存在哪里、怎样同步，随笔记一起删除
@@ -125,6 +126,7 @@ src/
     transfer.ts    导出和导入全部数据（@yumg/yueditor/transfer），把本子、贴纸、提醒这些接进去
     write.ts       不打开笔记也能改它的内容，给待办页和“接受全部”用
     sync.ts        和自己的服务器同步
+    pages.ts       把一篇笔记公开成网页
     share.ts       在别的电脑上写：手机这边；guest.ts 是那台电脑，pairing.ts 是配对码和两边共用的
     editor.css     笔记怎样铺满页面：高度、字号、给顶部按钮留的空
   platform/    iOS、Android、电脑、浏览器的差别都在这里，页面代码不问自己在哪个系统上
@@ -134,13 +136,14 @@ src/
   styles/      base.css，只有这个 app 才有的样式：页面栈、笔记列表、待办、画廊、贴纸
 docs/          features.md 是功能清单，float-glass-ui.md 是界面规范，ui.md 是它在
                这个 app 里的用法，desktop.md 是电脑版的设计，
-               write-elsewhere.md 是在别的电脑上写的设计，yu-format.md 是另一种备份文件的设计（没有做），server.md 是同步用的服务器，
+               write-elsewhere.md 是在别的电脑上写的设计，public-notes.md 是把笔记公开成网页的设计，sign-in.md 是用已有的账号登录的设计（没有做），
+               yu-format.md 是另一种备份文件的设计（没有做），server.md 是同步用的服务器，
                mcp.md 是让 AI 工具读写笔记的设计，sync.md 是插件的数据怎么存、怎么同步，
                transfer.md 是导出和导入全部数据
 ios/  android/ 原生工程
 desktop/       电脑版的窗口，用 Rust 写，不在下面的工作区里：构建服务器时不会带上它
 Cargo.toml         Rust 的工作区，成员是 crates/ 下的每一个
-crates/server/     可选的同步服务器：密钥、用户、在别的电脑上写、AI 工具，和监听。同步本身在 vendor/yueditor-server
+crates/server/     可选的同步服务器：密钥、用户、在别的电脑上写、AI 工具、公开的笔记，和监听。同步本身在 vendor/yueditor-server
 assets/icon.svg    图标的原图，scripts/icons.sh 生成所有尺寸（需要 macOS）
 vendor/            编辑器和它的插件（画板、待办、剪贴板、助手）、外观、表情字体和正文字体的安装包，yueditor-server 和 yueditor-mcp 的源码，见下
 ```

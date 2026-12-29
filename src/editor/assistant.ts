@@ -9,3 +9,18 @@ import { toolUse } from "./agents";
  */
 export const createAssistant = (noteId: string, allLines: boolean) =>
 	createAgent({ doc: noteId, lines: allLines ? "all" : "current", chat: { toolUse } });
+
+/** Said on another page, for the assistant of a note that is still to open. */
+export interface Asked {
+	text: string;
+	prompt: string;
+}
+const asked = new Map<string, Asked>();
+export const askIn = (noteId: string, what: Asked) => void asked.set(noteId, what);
+export const isAsked = (noteId: string) => asked.has(noteId);
+/** Once: a note opened again later does not say it again. */
+export function takeAsked(noteId: string) {
+	const what = asked.get(noteId);
+	asked.delete(noteId);
+	return what;
+}

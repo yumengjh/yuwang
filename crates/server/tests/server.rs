@@ -157,7 +157,7 @@ fn a_browser_may_ask_first_without_a_key() {
     assert_eq!(status, 204);
     for header in [
         ANY_ORIGIN,
-        "access-control-allow-methods: get, post, put",
+        "access-control-allow-methods: get, post, put, delete",
         "access-control-allow-headers: authorization, content-type",
         "access-control-max-age: 86400",
     ] {
@@ -535,7 +535,10 @@ fn ai_tools_belong_to_a_user() {
     assert!(!list.contains(&sha(AGENT)) && !list.contains("AAAA"), "{list}");
 
     // Somebody else neither sees nor changes it, and is told as of one that is not there.
-    assert_eq!(server.agents("GET", "", Some(&bob), "").1, r#"{"agents":[],"begins":true,"context":true,"signIn":false}"#);
+    assert_eq!(
+        server.agents("GET", "", Some(&bob), "").1,
+        r#"{"agents":[],"begins":true,"context":true,"signIn":false}"#
+    );
     for route in [format!("/{id}"), format!("/{id}/remove"), "/none".into()] {
         assert_eq!(server.agents("POST", &route, Some(&bob), "{}").0, 404, "{route}");
     }
@@ -671,4 +674,150 @@ fn signing_in_is_offered_only_where_it_can_work() {
         .output()
         .unwrap();
     assert!(!wrong.status.success() && String::from_utf8_lossy(&wrong.stderr).contains("public address"));
+}
+
+/* ------------------------------ public notes ------------------------------ */
+
+const PAGES: &[(&str, &str)] = &[("YUWANG_PAGES", "1")];
+/// The SHA-256 of "hello".
+const HELLO: &str = "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824";
+
+impl Server {
+    fn with_pages(name: &str) -> Self {
+        let data = Self::start(name).data.clone();
+        let _ = std::fs::remove_dir_all(data.with_extension("pages"));
+        Self::again(data, PAGES).0
+    }
+
+    fn pages(&self, method: &str, route: &str, key: Option<&str>, body: &str) -> (u16, String) {
+        let head = format!("{method} /api/pages{route} HTTP/1.1\r\nContent-Length: {}", body.len());
+        let (status, headers, body) = self.send(&head, key, body);
+        assert!(headers.contains(ANY_ORIGIN), "{headers}");
+        (status, body)
+    }
+
+    fn publish(&self, note: &str, key: &str, html: &str, files: &str) -> (u16, String) {
+        let body =
+            format!(r#"{{"title":"A trip","version":"1","listed":false,"html":"{html}","files":[{files}]}}"#);
+        self.pages("PUT", &format!("/notes/{note}"), Some(key), &body)
+    }
+
+    fn visit(&self, path: &str) -> (u16, String, String) {
+        self.send(&format!("GET /p/{path} HTTP/1.1"), None, "")
+    }
+}
+
+#[test]
+fn a_public_note_can_be_read_by_anybody_until_it_is_taken_back() {
+    let server = Server::with_pages("public");
+    let key = server.key("alice");
+    let named = format!(r#"{{"name":"1.png","type":"image/png","file":"{HELLO}"}}"#);
+    // Its files come first.
+    assert_eq!(server.publish("trip", &key, "x", &named).0, 400);
+    let asked = format!(r#"{{"files":["{HELLO}"]}}"#);
+    assert!(server.pages("POST", "/missing", Some(&key), &asked).1.contains(HELLO));
+    assert_eq!(server.pages("PUT", &format!("/files/{HELLO}"), Some(&key), "hello").0, 204);
+    assert!(!server.pages("POST", "/missing", Some(&key), &asked).1.contains(HELLO));
+
+    let (status, body) = server.publish("trip", &key, "<p>first</p>", &named);
+    assert_eq!(status, 200, "{body}");
+    let id = value(&body, "id");
+    assert_eq!(id.len(), 16);
+    let (status, headers, page) = server.visit(&format!("{id}/"));
+    assert_eq!((status, page.as_str()), (200, "<p>first</p>"));
+    for header in [
+        "content-type: text/html; charset=utf-8",
+        "default-src 'none'",
+        "sandbox allow-popups",
+        "x-robots-tag: noindex",
+        "x-content-type-options: nosniff",
+        "referrer-policy: no-referrer",
+        "cache-control: no-cache",
+    ] {
+        assert!(headers.contains(header), "{header} is not in {headers}");
+    }
+    let (status, headers, _) = server.visit(&id);
+    assert!(status == 308 && headers.contains(&format!("location: {}/", id.to_lowercase())), "{headers}");
+    let (_, headers, _) = server.visit(&format!("{id}/"));
+    // Neither scripts, nor the app's own origin.
+    assert!(!headers.contains("script-src") && !headers.contains("allow-same-origin"), "{headers}");
+    let (status, headers, file) = server.visit(&format!("{id}/1.png"));
+    assert_eq!((status, file.as_str()), (200, "hello"));
+    assert!(headers.contains("content-type: image/png"), "{headers}");
+    assert_eq!(server.visit(&format!("{id}/2.png")).0, 404);
+
+    // Another time the address stays, and what is not used any more goes.
+    let (_, body) = server.publish("trip", &key, "<p>second</p>", "");
+    assert_eq!(value(&body, "id"), id);
+    assert_eq!(server.visit(&format!("{id}/")).2, "<p>second</p>");
+    assert_eq!(server.visit(&format!("{id}/1.png")).0, 404);
+    assert!(server.pages("POST", "/missing", Some(&key), &asked).1.contains(HELLO));
+    let folder = server.data.with_extension("pages").join("alice");
+    assert_eq!(std::fs::read_dir(folder).map_or(0, Iterator::count), 0);
+
+    assert!(server.pages("GET", "", Some(&key), "").1.contains(r#""note":"trip""#));
+    assert_eq!(server.pages("DELETE", "/notes/trip", Some(&key), "").0, 200);
+    assert_eq!(server.visit(&format!("{id}/")).0, 404);
+    assert!(!server.pages("GET", "", Some(&key), "").1.contains("trip"));
+    let (_, body) = server.publish("trip", &key, "again", "");
+    assert_ne!(value(&body, "id"), id);
+}
+
+#[test]
+fn public_notes_belong_to_who_made_them() {
+    let server = Server::with_pages("public-owner");
+    let (alice, bob) = (server.key("alice"), server.key("bob"));
+    let (_, body) = server.publish("note", &alice, "of-alice", "");
+    let id = value(&body, "id");
+    // The same note elsewhere is another one, and nobody takes back what is not theirs.
+    let (_, other) = server.publish("note", &bob, "of-bob", "");
+    assert_ne!(value(&other, "id"), id);
+    assert_eq!(server.pages("DELETE", "/notes/note", Some(&bob), "").0, 200);
+    assert_eq!(server.visit(&format!("{id}/")).2, "of-alice");
+    assert!(!server.pages("GET", "", Some(&bob), "").1.contains(&id));
+    for (method, route) in [("GET", ""), ("POST", "/missing"), ("PUT", "/notes/note"), ("DELETE", "/notes/note")] {
+        assert_eq!(server.pages(method, route, None, "{}").0, 401, "{method} {route}");
+        assert_eq!(server.pages(method, route, Some("yw_nobody"), "{}").0, 401, "{method} {route}");
+    }
+    assert_eq!(server.pages("PUT", &format!("/files/{HELLO}"), None, "hello").0, 401);
+    assert!(server.command(&["key", "remove", "alice"]).status.success());
+    assert_eq!(server.visit(&format!("{id}/")).0, 404);
+}
+
+#[test]
+fn a_file_is_what_it_says_and_opens_only_if_it_is_a_picture() {
+    let server = Server::with_pages("public-files");
+    let key = server.key("alice");
+    assert_eq!(server.pages("PUT", &format!("/files/{HELLO}"), Some(&key), "hullo").0, 400);
+    assert_eq!(server.pages("PUT", "/files/..%2F..%2Fpasswd", Some(&key), "hello").0, 400);
+    assert_eq!(server.pages("PUT", &format!("/files/{HELLO}"), Some(&key), "hello").0, 204);
+    for name in ["../1.png", ".1", "a b", ""] {
+        let named = format!(r#"{{"name":"{name}","type":"image/png","file":"{HELLO}"}}"#);
+        assert_eq!(server.publish("note", &key, "x", &named).0, 400, "{name}");
+    }
+    let named = format!(r#"{{"name":"1.html","type":"text/html","file":"{HELLO}","saved":"表 1.html"}}"#);
+    let id = value(&server.publish("note", &key, "x", &named).1, "id");
+    let (_, headers, _) = server.visit(&format!("{id}/1.html"));
+    assert!(headers.contains("content-type: application/octet-stream"), "{headers}");
+    assert!(headers.contains("content-disposition: attachment; filename*=utf-8''%e8%a1%a8%201.html"), "{headers}");
+}
+
+#[test]
+fn a_page_that_is_known_is_not_sent_again() {
+    let server = Server::with_pages("public-known");
+    let key = server.key("alice");
+    let id = value(&server.publish("note", &key, "once", "").1, "id");
+    let (_, headers, _) = server.visit(&format!("{id}/"));
+    let tag = headers.split_once("etag: ").unwrap().1.split("\r\n").next().unwrap().to_string();
+    let ask = format!("GET /p/{id}/ HTTP/1.1\r\nIf-None-Match: {tag}");
+    let (status, _, body) = server.send(&ask, None, "");
+    assert_eq!((status, body.as_str()), (304, ""));
+}
+
+#[test]
+fn without_the_setting_nothing_is_public() {
+    let server = Server::start("public-off");
+    let key = server.key("alice");
+    assert_eq!(server.pages("GET", "", Some(&key), "").0, 404);
+    assert_eq!(server.visit("0000000000000000/").0, 404);
 }

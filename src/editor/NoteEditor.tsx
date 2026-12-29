@@ -9,7 +9,8 @@ import type { NoteDocument } from "../data/types";
 import { GUEST } from "../data/guest";
 import { emojiFont, loadFont, settings as kept, useSettings } from "../data/settings";
 import "./board";
-import { createAssistant } from "./assistant";
+import { createAssistant, takeAsked } from "./assistant";
+import { HOSTING_WORDS } from "./hosting";
 import { noteImages } from "./images";
 import { MOUSE, PLUGINS, type View } from "./options";
 import { recordsOf } from "./records";
@@ -23,10 +24,10 @@ import { keepFirst, versionStoreOf } from "./versions";
 
 const SAVE_MS = 400;
 const ignore = () => {};
-const PLACEHOLDERS = { placeholder: { h1: "标题", paragraph: MOUSE ? "写点什么，输入 / 插入内容…" : "写点什么…" } };
+const WORDS = { ...HOSTING_WORDS, placeholder: { h1: "标题", paragraph: MOUSE ? "写点什么，输入 / 插入内容…" : "写点什么…" } };
 /** The assistant says that a key is only on this device: not so where those are synced. */
 const SYNCED_KEYS = {
-	...PLACEHOLDERS,
+	...WORDS,
 	agent: {
 		chat: {
 			privacy: "正文和你说的话会从这台设备直接发给 {{service}}。密钥会加密同步到你的其他设备，建议在那边给它设一个限额。",
@@ -289,7 +290,7 @@ export function NoteEditor(props: {
 			<FolioEditor
 				immediate
 				locale="zh"
-				messages={syncServer && syncModelKeys ? SYNCED_KEYS : PLACEHOLDERS}
+				messages={syncServer && syncModelKeys ? SYNCED_KEYS : WORDS}
 				defaultBlocks={props.document as Block[]}
 				theme={theme}
 				skin={floatGlass}
@@ -344,6 +345,8 @@ export function NoteEditor(props: {
 							}),
 						);
 					if (props.show === "records") void api.review.openRecords();
+					const asked = takeAsked(noteId);
+					if (asked) marking.current?.ask(api, asked);
 					unwatch.current = () => {
 						for (const off of offs) off();
 					};

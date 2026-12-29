@@ -31,6 +31,7 @@ import { FONT_NAMES, portableSettings, settings, takeSettings } from "../data/se
 import { everySticker, loadStickers, placeStickers } from "../data/stickers";
 import type { Note, Notebook, NoteDocument, Sticker, StickerPack } from "../data/types";
 import { platform } from "../platform";
+import { HOSTING_WORDS, hosting } from "./hosting";
 import { addRecords, removeRecords } from "./records";
 import { keepsAgain, storage } from "./storage";
 import { sure } from "./syncNotes";
@@ -74,6 +75,8 @@ const WHAT: Record<string, string> = {
 	"agent/spent": "用了多少，花了多少",
 	"agent/tools": "AI 用工具顺不顺，给做工具的人看",
 	"agent/keys": "能直接花你的钱，要设密码才能导出",
+	"images/settings": "传到哪个仓库或存储桶",
+	"images/keys": "能往你的仓库或存储桶里写，要设密码才能导出",
 };
 export const whatIsIn = (id: string) => WHAT[id];
 /** Tell the assistant what to do, also when somebody else wrote them. */
@@ -84,8 +87,8 @@ let known: { plugins: FolioPlugin[]; t: (key: string) => string } | null = null;
 /** Also with the assistant switched off: what it keeps is there all the same. */
 function names() {
 	if (known) return known;
-	const plugins = [createAgent({}) as unknown as FolioPlugin];
-	const messages = { transfer: { text: "笔记" }, agent: { data: { options: "设置和外部工具" } } };
+	const plugins = [createAgent({}) as unknown as FolioPlugin, hosting as unknown as FolioPlugin];
+	const messages = { ...HOSTING_WORDS, transfer: { text: "笔记" }, agent: { data: { options: "设置和外部工具" } } };
 	known = { plugins, t: createTranslator({ locale: "zh", messages, plugins }) };
 	return known;
 }
