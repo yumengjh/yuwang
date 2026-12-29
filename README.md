@@ -57,7 +57,7 @@ npm run desktop    # 电脑版，开发时用
 
 只想看看样子，`npm run dev` 就够了：笔记存在浏览器里，和手机上的是两份。改了网页代码以后，先 `npm run sync`，再在 Xcode 或 Android Studio 里运行。
 
-- **iOS** 最低 17。装到自己的 iPhone：在 `scripts/local.env` 里写上 `TEAM` 和 `DEVICE`（说明在 `scripts/ios-device.sh` 开头），然后运行这个脚本。免费的开发者账号签名 7 天后过期，要重新装一次；同时最多装 3 个这样的 app。覆盖安装不会丢笔记。手机和 Mac 在同一个局域网、以前配对过，就不用插线。
+- **iOS** 最低 17。装到自己的 iPhone：在 `scripts/local.env` 里写上 `TEAM` 和 `DEVICE`（说明在 `scripts/ios-device.sh` 开头），然后运行这个脚本。免费的开发者账号签名 7 天后过期，要重新装一次；同时最多装 3 个这样的 app。覆盖安装不会丢笔记。手机和 Mac 在同一个局域网、以前配对过，就不用插线。Mac 连着这台手机自己开的热点也算，安装包直接从 Mac 传过去，不走流量（2026-12-29 这样装过）；手机要解锁。
   - 报错 `iOS … is not installed`：Xcode 26 要有 iOS 模拟器的运行环境才肯编译，装真机也一样，有的清理工具会把它删掉。装回来：Xcode → Settings → Components，或 `xcodebuild -downloadPlatform iOS`，要占几个 GB。
   - 不想装回来，而且 `ios/` 从上次构建以后没有改过：复制上次构建的 `App.app`，把里面的 `public` 和 `capacitor.config.json` 换成 `cap copy` 之后的，加大 app 和小组件的 `CFBundleVersion`，用原来的权限先签小组件再签 app，然后安装。2026-12-28 这样装过。签名的到期时间跟着旧的包，要延长得换新的描述文件，见下一条。
   - 不装模拟器也能延长签名：在 Xcode → Settings → Accounts 登录 Apple 账号，把 `~/Library/Developer/Xcode/UserData/Provisioning Profiles` 里这个 app 和小组件的两个描述文件移开（没过期的会被一直沿用），再用下一条的命令加 `-allowProvisioningUpdates` 编译一次，就会申请到新的，从当天起 7 天。把它们分别放进旧包和小组件的 `embedded.mobileprovision`，照上一条重新签名、安装。要在 Mac 的窗口里运行。2026-12-28 这样装过。
