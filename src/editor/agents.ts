@@ -1,3 +1,4 @@
+import type { ToolUse } from "@yumg/yueagent";
 import { VaultError, wrapKeysForAgent } from "@yumg/yueditor/sync";
 import { settings } from "../data/settings";
 import { createStore } from "../data/store";
@@ -59,8 +60,17 @@ export type Agents =
 	/** This server does not offer it. */
 	| { state: "off" }
 	| { state: "error"; message: string }
-	/** `signIn`: also those that cannot be given a key. `context`: it knows the rules of `ABOUT_ME`. */
-	| { state: "ready"; agents: Agent[]; signIn?: boolean; context?: boolean };
+	/**
+	 * `signIn`: also those that cannot be given a key. `context`: it knows the rules of `ABOUT_ME`.
+	 * `begins`: it tells the instructions when one connects.
+	 */
+	| ({ state: "ready" } & Listed);
+interface Listed {
+	agents: Agent[];
+	signIn?: boolean;
+	context?: boolean;
+	begins?: boolean;
+}
 
 const store = createStore<Agents>({ state: "loading" });
 export const useAgents = store.use;
@@ -102,7 +112,7 @@ export async function loadAgents() {
 	if (seenAt !== syncServer + syncKey) store.set({ state: "loading" });
 	seenAt = syncServer + syncKey;
 	try {
-		store.set({ state: "ready", ...(await ask<{ agents: Agent[]; signIn?: boolean; context?: boolean }>()) });
+		store.set({ state: "ready", ...(await ask<Listed>()) });
 	} catch (error) {
 		if ((error as { status?: number }).status === 404) return store.set({ state: "off" });
 		// What was seen before is better than nothing.
@@ -239,9 +249,31 @@ async function save({ id }: Agent, may: Grant) {
 
 export function changeAgent(agent: Agent, notebooks: string[] | null, preset: Preset) {
 	const { where: _, rules = [], ...rest } = agent.may;
+	const isQuiet = rules.some((rule) => isAboutMe(rule) && START in rule.set);
+	const anew = aboutMe(preset).map(({ set }) => ({ set: { ...set, ...(isQuiet && { [START]: "no" }) } }));
 	// Another choice is made anew, and says what it includes; else a key keeps what it had.
-	const next = preset === agent.may.preset ? rules : [...rules.filter((rule) => !isAboutMe(rule)), ...aboutMe(preset)];
+	const next = preset === agent.may.preset ? rules : [...rules.filter((rule) => !isAboutMe(rule)), ...anew];
 	return save(agent, { ...rest, ...ruled(next), ...within(notebooks), preset });
+}
+
+/** What is written in the instructions is told when one connects, unless this says no. */
+const START = "context.start";
+
+export const readsFirst = ({ may }: Agent) =>
+	(may.rules ?? []).some((rule) => isAboutMe(rule) && rule.set["context.read"] === "auto" && rule.set[START] !== "no");
+/** Whether it sees what the assistant knows: without that it cannot be told either. */
+export const knowsMe = ({ may }: Agent) => (may.rules ?? []).some(isAboutMe);
+
+export function setReadsFirst(agent: Agent, on: boolean) {
+	const { rules = [], ...rest } = agent.may;
+	const known = rules.some(isAboutMe) ? rules : [...rules, { set: {} }];
+	const next = known.map((rule) => {
+		// The new one, or the one that is there.
+		if (!isAboutMe(rule) && Object.keys(rule.set).length) return rule;
+		const { [START]: _, ...set } = rule.set;
+		return { ...rule, set: on ? { ...set, "context.read": "auto" } : { ...set, [START]: "no" } };
+	});
+	return save(agent, { ...rest, rules: next });
 }
 
 /* ------------------------------ for a while ------------------------------- */
@@ -289,3 +321,14 @@ export async function removeAgent({ id }: Agent) {
 
 /** What it did last, the newest first. */
 export const callsOf = async (id: string) => (await told(ask<{ calls: AgentCall[] }>(`/${id}/calls`))).calls;
+
+/** How they got on with the tools, for whoever makes them. An older server does not know. */
+export async function toolUse(): Promise<ToolUse[]> {
+	if (!settings.get().syncServer) return [];
+	try {
+		return (await ask<{ uses: ToolUse[] }>("/uses")).uses;
+	} catch (error) {
+		if ([404, 405].includes((error as { status?: number }).status ?? 0)) return [];
+		throw error;
+	}
+}

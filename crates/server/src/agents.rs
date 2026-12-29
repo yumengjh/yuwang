@@ -3,6 +3,7 @@
 //! them at `/api/agents`. Platforms that cannot be given a key sign in
 //! instead: `logins.rs`. See docs/mcp.md.
 
+use std::collections::HashMap;
 use std::error::Error as StdError;
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 
@@ -34,7 +35,8 @@ use crate::news;
 use crate::server::{bearer, Core, Who};
 
 /// `wrapped`: the keys of the notes, which only the key of the agent opens.
-/// `calls` has never what was asked or answered.
+/// `calls` has never what was asked or answered. `wrong`: what kind of error it was,
+/// in words of the tools; `ms`: how long it took. Calls from before have neither.
 const SCHEMA: &str = "
 CREATE TABLE IF NOT EXISTS yuwang_agents (
     id TEXT NOT NULL PRIMARY KEY,
@@ -52,7 +54,9 @@ CREATE TABLE IF NOT EXISTS yuwang_calls (
     at INTEGER NOT NULL DEFAULT (unixepoch()),
     tool TEXT NOT NULL,
     outcome TEXT NOT NULL,
-    notes TEXT NOT NULL
+    notes TEXT NOT NULL,
+    ms INTEGER,
+    wrong TEXT
 );
 CREATE INDEX IF NOT EXISTS yuwang_calls_of ON yuwang_calls (agent, at)";
 
@@ -70,6 +74,12 @@ pub const MAX_AGENTS: i64 = 50;
 const CALLS_LAST: i64 = 90;
 /// Calls that are shown at once.
 const MOST_CALLS: i64 = 200;
+/// Days that are summed up, as in the assistant.
+const USES_OF: i64 = 30;
+/// Seconds after which a call is no other try of the one before.
+const TRIES_WITHIN: i64 = 600;
+/// Kinds of errors that are told of one tool.
+const MOST_WRONG: usize = 8;
 const MAX_BODY: usize = 64 << 10;
 /// Of a note that is opened for an agent. Two may be in memory at a time.
 const MAX_FILE: u64 = 32 << 20;
@@ -110,6 +120,56 @@ pub struct Called {
     pub notes: String,
 }
 
+/// How one agent got on with one tool.
+#[derive(Default)]
+struct Use {
+    calls: i64,
+    failed: i64,
+    /// It worked, but not at the first try.
+    again: i64,
+    /// The most tries that it took.
+    most: i64,
+    ms: i64,
+    slowest: i64,
+    why: HashMap<String, i64>,
+    /// Since it last worked, and when that was.
+    misses: i64,
+    last: i64,
+}
+
+impl Use {
+    fn add(&mut self, at: i64, ms: i64, wrong: Option<String>) {
+        if at - self.last > TRIES_WITHIN {
+            self.misses = 0;
+        }
+        self.last = at;
+        self.calls += 1;
+        self.ms += ms;
+        self.slowest = self.slowest.max(ms);
+        if let Some(wrong) = wrong {
+            self.failed += 1;
+            self.misses += 1;
+            *self.why.entry(wrong).or_default() += 1;
+        } else {
+            self.again += i64::from(self.misses > 0);
+            self.most = self.most.max(self.misses + 1);
+            self.misses = 0;
+        }
+    }
+
+    /// As `ToolUse` of the assistant (packages/agent/src/run/tried.ts of the editor).
+    fn told(self, tool: &str, by: &str) -> Value {
+        let mut why: Vec<_> = self.why.into_iter().collect();
+        why.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+        why.truncate(MOST_WRONG);
+        json!({
+            "tool": tool, "by": by, "calls": self.calls, "failed": self.failed, "again": self.again,
+            "most": self.most, "ms": self.ms, "slowest": self.slowest,
+            "why": why.into_iter().map(|(wrong, count)| (wrong, count.into())).collect::<Map<_, _>>(),
+        })
+    }
+}
+
 const ENTRY: &str = "SELECT id, user, name, prefix, may, made_at, used_at, host,
     (SELECT max(until) FROM yuwang_tokens WHERE agent = id AND refresh)
     FROM yuwang_agents LEFT JOIN yuwang_logins ON agent = id";
@@ -142,6 +202,12 @@ impl Agents {
         let db = Connection::open(path)?;
         db.execute_batch("PRAGMA busy_timeout = 5000;")?;
         db.execute_batch(SCHEMA)?;
+        // A table from before.
+        if db.prepare("SELECT ms, wrong FROM yuwang_calls").is_err() {
+            db.execute_batch(
+                "ALTER TABLE yuwang_calls ADD COLUMN ms INTEGER; ALTER TABLE yuwang_calls ADD COLUMN wrong TEXT",
+            )?;
+        }
         db.execute_batch(logins::SCHEMA)?;
         Ok(Self { db: Mutex::new(db), resource: OnceLock::new() })
     }
@@ -191,6 +257,28 @@ impl Agents {
             })
         })?;
         calls.collect()
+    }
+
+    /// How all agents of a user got on with the tools, for whoever makes them.
+    fn uses(&self, user: &str) -> rusqlite::Result<Vec<Value>> {
+        let db = self.db();
+        let mut query = db.prepare(
+            "SELECT agent, name, tool, at, ms, outcome, wrong FROM yuwang_calls JOIN yuwang_agents ON id = agent
+             WHERE user = ? AND at >= unixepoch() - ? * 86400 AND ms IS NOT NULL ORDER BY at, yuwang_calls.rowid",
+        )?;
+        let mut rows = query.query((user, USES_OF))?;
+        let mut uses: HashMap<(String, String), (String, Use)> = HashMap::new();
+        while let Some(row) = rows.next()? {
+            let outcome: String = row.get(5)?;
+            let wrong: Option<String> = row.get(6)?;
+            // What nobody described is told by its kind.
+            let wrong = (outcome != "ok").then(|| wrong.filter(|it| !it.is_empty()).unwrap_or(outcome));
+            let of = (row.get::<_, String>(0)?, row.get::<_, String>(2)?);
+            let name: String = row.get(1)?;
+            let (_, each) = uses.entry(of).or_insert_with(|| (name, Use::default()));
+            each.add(row.get(3)?, row.get(4)?, wrong);
+        }
+        Ok(uses.into_iter().map(|((_, tool), (name, each))| each.told(&tool, &name)).collect())
     }
 
     /// Calls that are too old, and those of agents that are gone.
@@ -307,8 +395,15 @@ impl Host for Notes {
         let db = self.0.db();
         let noted = db
             .execute(
-                "INSERT INTO yuwang_calls (agent, tool, outcome, notes) VALUES (?, ?, ?, ?)",
-                (&call.agent.id, call.tool, call.outcome, call.items.join(" ")),
+                "INSERT INTO yuwang_calls (agent, tool, outcome, notes, ms, wrong) VALUES (?, ?, ?, ?, ?, ?)",
+                (
+                    &call.agent.id,
+                    call.tool,
+                    call.outcome,
+                    call.items.join(" "),
+                    i64::try_from(call.ms).unwrap_or(i64::MAX),
+                    Some(call.wrong).filter(|it| !it.is_empty()),
+                ),
             )
             .and_then(|_| {
                 db.execute("UPDATE yuwang_agents SET used_at = unixepoch() WHERE id = ?", [&call.agent.id])
@@ -473,9 +568,14 @@ impl Desk {
                     })
                 });
                 // `context`: keys can be allowed what the assistant knows, and the stickers. A server from
-                // before refuses such rules, so the app looks for this first.
-                Ok(json!({ "agents": said.collect::<Vec<_>>(), "signIn": self.oauth.is_some(), "context": true }))
+                // before refuses such rules, so the app looks for this first. `begins`: it tells the
+                // instructions when a key connects, and knows the rule that turns that off.
+                Ok(json!({
+                    "agents": said.collect::<Vec<_>>(), "signIn": self.oauth.is_some(), "context": true, "begins": true,
+                }))
             }
+            // An id has 16 letters: this is none.
+            (false, "", "uses") => Ok(json!({ "uses": self.agents.uses(&user).map_err(Error::internal)? })),
             (true, "", "") => {
                 let New { name, hash, prefix, wrapped, may } = read(body)?;
                 let (name, may) = (name_of(&name)?, may_of(&may)?);
@@ -497,7 +597,7 @@ impl Desk {
                     _ => Ok(json!({ "id": id })),
                 }
             }
-            // An id has 16 letters: this is none.
+            // Neither is this one.
             (posts, "connect", code) if !code.is_empty() => {
                 let gone = || Error::new(ErrorCode::NotFound, "Nobody waits with this code");
                 let oauth = self.oauth.as_ref().ok_or_else(gone)?;
@@ -575,6 +675,8 @@ async fn handle(
 pub fn router(desk: Desk) -> Router {
     let top =
         |State(desk), method, headers, body| handle(desk, method, String::new(), String::new(), headers, body);
+    let uses =
+        |State(desk), method, headers, body| handle(desk, method, String::new(), "uses".into(), headers, body);
     let one =
         |State(desk), Path(id), method, headers, body| handle(desk, method, id, String::new(), headers, body);
     let more = |State(desk), Path((id, what)): Path<(String, String)>, method, headers, body| {
@@ -583,8 +685,58 @@ pub fn router(desk: Desk) -> Router {
     Router::new()
         .route("/", get(top).post(top))
         .route("/news", get(news::news))
+        .route("/uses", get(uses))
         .route("/{id}", post(one))
         .route("/{id}/{what}", get(more).post(more))
         .layer(DefaultBodyLimit::max(MAX_BODY))
         .with_state(desk)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The table as it was before, with a call in it.
+    const BEFORE: &str = "
+CREATE TABLE yuwang_keys (user TEXT);
+CREATE TABLE yuwang_calls (
+    agent TEXT NOT NULL, at INTEGER NOT NULL DEFAULT (unixepoch()),
+    tool TEXT NOT NULL, outcome TEXT NOT NULL, notes TEXT NOT NULL
+);
+INSERT INTO yuwang_calls (agent, tool, outcome, notes) VALUES ('a', 'read_note', 'ok', '')";
+
+    #[test]
+    fn how_the_tools_went() {
+        let path = std::env::temp_dir().join(format!("yuwang-uses-{}.db", std::process::id()));
+        let path = path.to_str().unwrap();
+        let _ = std::fs::remove_file(path);
+        Connection::open(path).unwrap().execute_batch(BEFORE).unwrap();
+        drop(Agents::open(path).unwrap());
+        // Once more: the columns are there already.
+        let agents = Agents::open(path).unwrap();
+        let add = |ago: i64, outcome: &str, ms: i64, wrong: Option<&str>| {
+            let call = "INSERT INTO yuwang_calls (agent, at, tool, outcome, notes, ms, wrong)
+                VALUES ('a', unixepoch() - ?, 'edit_note', ?, '', ?, ?)";
+            agents.db().execute(call, (ago, outcome, ms, wrong)).unwrap();
+        };
+        let named = "INSERT INTO yuwang_agents (id, user, name, hash, prefix, wrapped, may)
+            VALUES ('a', 'ann', 'A', x'00', '', x'00', '{}')";
+        agents.db().execute_batch(named).unwrap();
+        assert_eq!(agents.uses("ann").unwrap(), [] as [Value; 0], "from before nobody knows");
+        add(40 * 86_400, "ok", 9, None);
+        // An hour later it is another piece of work.
+        add(7200, "arguments", 10, Some("Missing"));
+        add(3600, "ok", 10, None);
+        add(50, "missing", 10, Some("There is no …"));
+        add(40, "missing", 10, Some("There is no …"));
+        add(30, "failed", 500, None);
+        add(20, "ok", 60, None);
+        let said = json!({
+            "tool": "edit_note", "by": "A", "calls": 6, "failed": 4, "again": 1, "most": 4,
+            "ms": 600, "slowest": 500, "why": { "There is no …": 2, "Missing": 1, "failed": 1 },
+        });
+        assert_eq!(agents.uses("ann").unwrap(), [said]);
+        assert_eq!(agents.uses("bob").unwrap(), [] as [Value; 0]);
+        std::fs::remove_file(path).unwrap();
+    }
 }

@@ -361,6 +361,72 @@ async function walk(address, headers) {
 		await agents(`/${asks.id}/remove`, {});
 	}
 
+	// What the assistant keeps for all notes: told when one connects, and the hour of the user.
+	{
+		const kept = new Map([
+			["guide:agents", { value: "句子写短一点。", updatedAt: 1 }],
+			["clock:clock", { value: { zone: "Asia/Shanghai", offset: 480 }, updatedAt: 1 }],
+		]);
+		const seen = new Map();
+		const known = createLibrarySync({
+			...at,
+			name: "agent",
+			pullInterval: 0,
+			codec: createVaultCodec({ ...at, keys }),
+			state: {
+				get: async (key) => seen.get(key),
+				set: async (key, value) => void seen.set(key, structuredClone(value)),
+				delete: async (key) => void seen.delete(key),
+			},
+			host: {
+				items: () => [...kept].map(([id, props]) => ({ id, type: id.split(":")[0], props })),
+				put: async ({ id, props }) => void kept.set(id, props),
+				remove: async (ids) => ids.forEach((id) => kept.delete(id)),
+				read: async () => null,
+			},
+		});
+		await known.sync();
+		const connect = async ({ key }) => {
+			const params = { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "try", version: "1" } };
+			const answer = await fetch(`${address}/mcp`, {
+				method: "POST",
+				headers: { authorization: `Bearer ${key}`, "content-type": "application/json", accept: "application/json, text/event-stream" },
+				body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params }),
+			});
+			const text = await answer.text();
+			assert.equal(answer.status, 200, text);
+			return text;
+		};
+		const reads = { "context.read": "auto" };
+		const knowing = await make("看说明的", { preset: "read", rules: [{ set: reads }] });
+		assert((await agents("")).begins);
+		assert.match(await connect(knowing), /句子写短一点。/);
+		assert.doesNotMatch(await connect(all), /句子写短一点。/);
+		await agents(`/${knowing.id}`, { may: { preset: "read", rules: [{ set: { ...reads, "context.start": "no" } }] } });
+		assert.doesNotMatch(await connect(knowing), /句子写短一点。/);
+		assert.equal((await ask(knowing, "get_context")).instructions, "句子写短一点。");
+		const time = await ask(knowing, "get_time");
+		assert.equal(time.zone, "Asia/Shanghai");
+		assert.match(time.now, /\+08:00$/);
+
+		// How the tools go: what it says is on the device, and what went wrong is counted.
+		const said = await ask(knowing, "give_feedback", { kind: "missing", text: "没有日历" });
+		assert(!said.error, said.error);
+		await known.sync();
+		const [feedback] = [...kept].filter(([id]) => id.startsWith("feedback:"));
+		assert.equal(feedback[1].value.text, "没有日历");
+		assert.equal(feedback[1].value.by.name, "看说明的");
+		assert((await ask(knowing, "read_note", { id: "秘密的编号" })).error);
+		assert(!(await ask(knowing, "read_note", { id: "n1" })).error);
+		const { uses } = await agents("/uses");
+		const [read] = uses.filter((use) => use.by === "看说明的" && use.tool === "read_note");
+		assert.deepEqual([read.calls, read.failed, read.again, read.most], [2, 1, 1, 2]);
+		assert(!JSON.stringify(uses).includes("秘密"), JSON.stringify(read));
+		console.log("Of read_note:", read.why);
+		known.destroy();
+		await agents(`/${knowing.id}/remove`, {});
+	}
+
 	const { calls } = await agents(`/${all.id}/calls`);
 	assert(calls.some((call) => call.tool === "read_note" && call.notes[0] === "n1"));
 	assert(!JSON.stringify(calls).includes("防晒"));

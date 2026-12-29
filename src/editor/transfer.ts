@@ -72,6 +72,7 @@ const WHAT: Record<string, string> = {
 	"agent/skills": "加进来的技能",
 	"agent/options": "它的选项，和接上的外部工具",
 	"agent/spent": "用了多少，花了多少",
+	"agent/tools": "AI 用工具顺不顺，给做工具的人看",
 	"agent/keys": "能直接花你的钱，要设密码才能导出",
 };
 export const whatIsIn = (id: string) => WHAT[id];

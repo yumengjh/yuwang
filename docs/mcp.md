@@ -341,7 +341,8 @@ app 在前面、又有 AI 工具时，一直有一个请求等在 `GET /api/agen
 - **这是设计时的写法，实际的名字跟着包走**：`notebooks`、`notes` 写成 `folders`、`items`，种类里的 `notes.`、`notebooks.` 也是。名称单独存，不在这份 JSON 里。待办只多一种 `todos.add`；勾选、改、删除就是改正文，用 `blocks.edit`，不另外分，放行 1 小时时也就一起放行。
 - app 写的是 `preset`，加上 `where.folders`（只选几个本子时）、`expires`（有期限时）、单篇放行 1 小时的一条规则，和下面这一条。其余的服务器认得，app 里还没有地方设。
 - **说明、记忆、技能和贴纸要单独写明**：`context.read`、`memory.write`、`context.write`、`stickers.use` 在三个预设里都是 `no`，写 `"*"` 也不打开，所以升级以后旧的密钥不会突然看到它们。「先问我」新建时写 `auto`、`ask`、`review`、`auto`，「放手」把 `memory.write` 换成 `auto`，「只读」不写。换一档时跟着换（`src/editor/agents.ts` 的 `ABOUT_ME`）。
-- **旧的服务器不认得这几个名字，会拒绝整把密钥**。新的服务器在列表里回答 `context: true`，app 看到了才写。
+- **连接时就给说明**：能读说明的（`context.read` 是 `auto`），一连上就收到，不用写什么；`context.start: "no"` 关掉。app 里每个 AI 工具一个开关（`setReadsFirst`）：打开时去掉这一条，没有 `context.read` 的补上；换一档时保留关着的。怎么给、最多多少字见[包的说明](../vendor/yueditor-mcp/README.md#连接时就给指令)。
+- **旧的服务器不认得这几个名字，会拒绝整把密钥**。新的服务器在列表里回答 `context: true`，app 看到了才写；认得 `context.start` 的另外回答 `begins: true`，没有时不显示那个开关。
 - `where`：看得到哪些本子，或哪几篇。范围外的一律当作不存在。
 - `preset` 是上面表里的一列，`rules` 在它上面改。值是 `auto`（直接）、`review`（申请）、`ask`（问询）、`no`（不行）。
 - 对得上几条时：**写着单篇的比本子优先，本子比全部优先；同一级里取更严的**。`no` 不论写在哪一级都优先。
@@ -410,7 +411,7 @@ yuwang-server agent log 工作助手
 
 ## 工具
 
-一共 52 个，都是包里通用的；只读的密钥列出 14 个。其中列出、新建、改名、删除本子和移动笔记这 5 个，是因为这里说明了自己有本子才有的（`crates/server/src/agents.rs` 的 `NAMES`）：编辑器本身没有文件夹，包里默认不给。待办的 4 个和贴纸的 4 个也是这样打开的。每个给什么、有什么限制见[包的说明](../vendor/yueditor-mcp/README.md#工具)。`tools/list` 只列这把密钥用得上的，顺序固定。
+一共 54 个，都是包里通用的；只读的密钥列出 16 个。其中列出、新建、改名、删除本子和移动笔记这 5 个，是因为这里说明了自己有本子才有的（`crates/server/src/agents.rs` 的 `NAMES`）：编辑器本身没有文件夹，包里默认不给。待办的 4 个和贴纸的 4 个也是这样打开的。每个给什么、有什么限制见[包的说明](../vendor/yueditor-mcp/README.md#工具)。`tools/list` 只列这把密钥用得上的，顺序固定。
 
 | 要做的事 | 查 | 加 | 改 | 去掉、拿回来 |
 | --- | --- | --- | --- | --- |
@@ -423,6 +424,7 @@ yuwang-server agent log 工作助手
 | 统计 | `count_notes` | | | |
 | 贴纸 | `list_stickers`、`look_at_stickers` | `add_sticker` | `name_stickers` | 当成块来删 |
 | 助手知道的 | `get_context`、`search_memory`、`use_skill`、`read_skill_file` | `remember`、`save_skill` | `edit_instructions` | `forget` |
+| 时间，工具好不好用 | `get_time` | `give_feedback` | | |
 | 和人来往 | `get_status`、`get_requests` | `ask_user`、`request_access` | 再提一次就代替旧的 | `withdraw_request` |
 
 - **统计由服务器数**（`count_notes`）：几篇、多少字、每种块、待办做完几条、某个词出现几次，可以按笔记、本子、日、月、年分。模型自己数会数错，还得先读完全部。字数和编辑器底部的一样：一个汉字算一个，标点不算（`words`）；`characters` 算标点，不算空格。
@@ -518,7 +520,8 @@ yuwang-server agent log 工作助手
 - 默认要申请，接受只能在 app 里点，agent 没有任何办法替人点。
 - 没有工具会访问网址或把内容发到别处。但能读的笔记越多，被骗去别处说出来的就越多：**给云上的 agent 只开它要用的本子**。
 - 自动收紧、每天的上限、挂着的上限，防止刷屏让人麻木。
-- 记录每次调用：时间、哪个 agent、哪个工具、哪几篇的编号、怎么处理的，留 90 天。不记标题、正文、搜索的词和令牌。
+- 记录每次调用：时间、哪个 agent、哪个工具、哪几篇的编号、怎么处理的、花了多久、是哪一种错，留 90 天。不记标题、正文、搜索的词和令牌；错只记报错的开头，引号里的都去掉。
+- `GET /api/agents/uses` 把最近 30 天的按 AI 工具和用到的工具加起来：几次、几次没成、几次重试后才成、最多试几次、用时、哪几种错。app 放在 AI 助手的设置 → 工具好不好用。同一个工具隔了 10 分钟再用，不算重试。更新以前的记录没有用时，不算进去；旧的表在启动时自动加上这两列。旧的服务器没有这个地址，app 就不显示那一组。
 
 ## 试过的
 

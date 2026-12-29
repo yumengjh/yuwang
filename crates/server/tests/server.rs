@@ -511,7 +511,7 @@ fn ai_tools_belong_to_a_user() {
     assert_eq!(server.agents("GET", "", None, "").0, 401);
     assert_eq!(
         server.agents("GET", "", Some(&ann), ""),
-        (200, r#"{"agents":[],"context":true,"signIn":false}"#.into())
+        (200, r#"{"agents":[],"begins":true,"context":true,"signIn":false}"#.into())
     );
 
     // What could not be used later is not taken.
@@ -535,7 +535,7 @@ fn ai_tools_belong_to_a_user() {
     assert!(!list.contains(&sha(AGENT)) && !list.contains("AAAA"), "{list}");
 
     // Somebody else neither sees nor changes it, and is told as of one that is not there.
-    assert_eq!(server.agents("GET", "", Some(&bob), "").1, r#"{"agents":[],"context":true,"signIn":false}"#);
+    assert_eq!(server.agents("GET", "", Some(&bob), "").1, r#"{"agents":[],"begins":true,"context":true,"signIn":false}"#);
     for route in [format!("/{id}"), format!("/{id}/remove"), "/none".into()] {
         assert_eq!(server.agents("POST", &route, Some(&bob), "{}").0, 404, "{route}");
     }
@@ -568,6 +568,12 @@ fn ai_tools_belong_to_a_user() {
 
     let calls = server.agents("GET", &format!("/{id}/calls"), Some(&ann), "").1;
     assert!(calls.contains("list_notes") && calls.contains("get_status"), "{calls}");
+    // How they got on: of one's own agents only, and nothing of what was in it.
+    let uses = server.agents("GET", "/uses", Some(&ann), "").1;
+    assert!(uses.contains(r#""by":"工作助手""#) && uses.contains(r#""tool":"get_status""#), "{uses}");
+    assert!(uses.contains(r#""failed":1"#) && uses.contains(r#""why":{""#), "{uses}");
+    assert_eq!(server.agents("GET", "/uses", Some(&bob), "").1, r#"{"uses":[]}"#);
+    assert_eq!(server.agents("GET", "/uses", None, "").0, 401);
     let log = String::from_utf8(server.command(&["agent", "log", "工作助手"]).stdout).unwrap();
     assert!(log.lines().next().unwrap().contains("list_notes"), "{log}");
     assert!(server.agents("GET", "", Some(&ann), "").1.contains(r#""used":1"#));

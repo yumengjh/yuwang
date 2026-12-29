@@ -24,6 +24,7 @@ import {
 	callsOf,
 	changeAgent,
 	directIn,
+	knowsMe,
 	letIn,
 	loadAgents,
 	mcpAddress,
@@ -31,7 +32,9 @@ import {
 	plainCode,
 	type Preset,
 	presetOf,
+	readsFirst,
 	removeAgent,
+	setReadsFirst,
 	turnAway,
 	useAgents,
 	whoAsks,
@@ -462,7 +465,26 @@ export function Agents() {
 
 /** What the tools are, for people. One that is not here is shown by its name. */
 const DOES: Record<string, string> = {
+	initialize: "连上，看了你的说明",
+	"server/discover": "连上，看了你的说明",
 	get_status: "看了自己的权限",
+	get_time: "看时间",
+	give_feedback: "说工具好不好用",
+	get_context: "看你的说明和记忆",
+	search_memory: "翻记忆",
+	remember: "记住一件事",
+	forget: "忘掉一件事",
+	use_skill: "用技能",
+	read_skill_file: "看技能里的文件",
+	save_skill: "存技能",
+	edit_instructions: "改说明",
+	list_stickers: "找贴纸",
+	look_at_stickers: "看贴纸",
+	add_sticker: "放贴纸",
+	name_stickers: "给贴纸起名",
+	replace_words: "替换文字",
+	format_blocks: "改格式",
+	crop_picture: "裁图片",
 	list_notebooks: "列出本子",
 	list_notes: "列出笔记",
 	search_notes: "搜索",
@@ -615,6 +637,41 @@ function Direct({ agent }: { agent: Agent }) {
 	);
 }
 
+/** Told right away, as other tools read an AGENTS.md: it does not have to think of asking. */
+function ReadsFirst({ agent }: { agent: Agent }) {
+	const [busy, setBusy] = useState(false);
+	const on = readsFirst(agent);
+	const change = (next: "on" | "off") => {
+		if ((next === "on") === on || busy) return;
+		setBusy(true);
+		void setReadsFirst(agent, next === "on")
+			.then(
+				() => toast("已更改，它下一次连接就按新的来"),
+				(error: Error) => toast(error.message),
+			)
+			.finally(() => setBusy(false));
+	};
+	return (
+		<>
+			<div className="ui-card ui-apart">
+				<div className="ui-row">
+					<span className="ui-row-label">连接时先看说明</span>
+					<Segments
+						label="连接时先看说明"
+						value={on ? "on" : "off"}
+						options={[["on", "打开"], ["off", "关闭"]] as const}
+						onChange={change}
+					/>
+				</div>
+			</div>
+			<p className="ui-hint">
+				一连上就把 AI 助手的“说明”交给它，不用它自己想起来去看。
+				{knowsMe(agent) ? "关掉以后，它要看还是看得到。" : "它现在看不到这些；打开以后，也看得到 AI 助手的记忆和技能。"}
+			</p>
+		</>
+	);
+}
+
 export function AgentPage({ agentId }: { agentId: string }) {
 	const { leave, onBack } = usePage();
 	const all = useAgents();
@@ -682,6 +739,7 @@ export function AgentPage({ agentId }: { agentId: string }) {
 					<span className="ui-row-value">{agent.used ? longDate(agent.used * 1000) : "还没有用过"}</span>
 				</div>
 			</div>
+			{all.state === "ready" && all.begins ? <ReadsFirst agent={agent} /> : null}
 			<Direct agent={agent} />
 			<Calls agent={agent} />
 			<div className="ui-card sync ui-apart">
