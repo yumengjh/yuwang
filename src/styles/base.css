@@ -895,6 +895,33 @@ mark {
 
 /* ------------------------------ settings ------------------------------ */
 
+.stepper {
+	flex: none;
+	display: flex;
+	align-items: center;
+	border-radius: 11px;
+	background: var(--ui-fill);
+}
+.stepper button {
+	display: grid;
+	place-items: center;
+	width: 44px;
+	height: 36px;
+	border-radius: 11px;
+	transition: background 0.2s;
+}
+.stepper button:active:not(:disabled) {
+	background: var(--ui-press);
+}
+.stepper button:disabled {
+	opacity: 0.3;
+}
+.stepper output {
+	min-width: 44px;
+	font-size: 13px;
+	font-variant-numeric: tabular-nums;
+	text-align: center;
+}
 .sample[data-text-size="small"] {
 	font-size: 16px;
 }
@@ -909,13 +936,6 @@ mark {
 	margin-top: 6px;
 	color: var(--ui-soft);
 	font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-	font-size: 13.44px;
-}
-.sample code[data-code-size="small"] {
-	font-size: 12px;
-}
-.sample code[data-code-size="large"] {
-	font-size: 16px;
 }
 .sample[data-font="serif"] {
 	font-family: "Songti SC", "Noto Serif CJK SC", serif;

@@ -13,6 +13,8 @@ export function followRequests(
 	options: {
 		/** Marked in the text from the beginning, or only at its side. */
 		open: boolean;
+		/** The page goes along with what comes while the note is open. */
+		follow(): boolean;
 		/** Something came while the note was open. */
 		onCome(by: string, count: number): void;
 	},
@@ -39,7 +41,8 @@ export function followRequests(
 		shown = now;
 		// Not over what is just being written.
 		const open = begun ? Boolean(api.review.getState()?.open) : options.open;
-		void api.review.show(sets, { open, look: "auto", onDecide });
+		// The first time it goes to the first one, and stays there.
+		void api.review.show(sets, { open, look: "auto", follow: begun && options.follow(), onDecide });
 		if (begun && !open && more.length)
 			options.onCome(
 				more[more.length - 1].by,

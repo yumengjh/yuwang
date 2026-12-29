@@ -20,6 +20,8 @@ export interface Settings {
 	markOwn: boolean;
 	/** A note opens with what an AI tool asks for marked in the text, or only at its side. */
 	showRequests: boolean;
+	/** The page goes along from one to the next as they come. */
+	followRequests: boolean;
 	/** What is said about each change is beside it, where there is room; else only about the current one. */
 	allNotes: boolean;
 	/** Lines from the words to what is said about them: to all of it, or only to the current one. */
@@ -36,8 +38,8 @@ export interface Settings {
 	/** Android's emoji on every phone, or the phone's own. */
 	emoji: "android" | "system";
 	textSize: "small" | "medium" | "large";
-	/** Of the code in blocks. */
-	codeSize: "small" | "medium" | "large";
+	/** Of the code in blocks, in px: one of `CODE_SIZES`. */
+	codeSize: number;
 	/** Where pages stand side by side: easy to read, or all the width there is. */
 	textWidth: "standard" | "full";
 	/** Where there is room beside the text of a note, its headings and the other notes stay there. */
@@ -78,6 +80,8 @@ export interface Settings {
 
 /** From the app's first name; it stays, or the settings would be lost. */
 const KEY = "yuwanglu:settings";
+export const CODE_SIZES: readonly number[] = [10, 11, 12, 13, 14, 15, 16, 17, 18];
+
 const defaults: Settings = {
 	theme: "auto",
 	noticeText: false,
@@ -90,6 +94,7 @@ const defaults: Settings = {
 	allNotes: true,
 	allLines: false,
 	showRequests: true,
+	followRequests: true,
 	focusMode: false,
 	assistant: true,
 	typewriter: false,
@@ -97,7 +102,7 @@ const defaults: Settings = {
 	font: "sans",
 	emoji: "android",
 	textSize: "medium",
-	codeSize: "medium",
+	codeSize: 13,
 	textWidth: "standard",
 	panelOpen: false,
 	panelTab: "outline",
@@ -121,10 +126,16 @@ const defaults: Settings = {
 	todoNote: null,
 };
 
+/** What it was called until there was one for every px. */
+const CODE_WAS: Record<string, number> = { small: 12, medium: 13, large: 16 };
+/** Settings as they were kept, or put into a file, by an older version. */
+const upToDate = (all: Record<string, unknown>) =>
+	typeof all.codeSize === "string" ? { ...all, codeSize: CODE_WAS[all.codeSize] ?? defaults.codeSize } : all;
+
 function read(): Settings {
 	if (GUEST) return defaults;
 	try {
-		return { ...defaults, ...JSON.parse(localStorage.getItem(KEY) ?? "{}") };
+		return { ...defaults, ...upToDate(JSON.parse(localStorage.getItem(KEY) ?? "{}")) };
 	} catch {
 		return defaults;
 	}
@@ -172,7 +183,7 @@ const CHOICES: { [K in keyof Settings]?: readonly Settings[K][] } = {
 	font: ["sans", "serif"],
 	emoji: ["android", "system"],
 	textSize: ["small", "medium", "large"],
-	codeSize: ["small", "medium", "large"],
+	codeSize: CODE_SIZES,
 	textWidth: ["standard", "full"],
 	sort: ["updated", "created", "title"],
 	view: ["list", "gallery"],
@@ -184,7 +195,7 @@ export const portableSettings = () => Object.fromEntries(movable.map((name) => [
 /** Only what there is, and as what it is: it may come from anybody. */
 export function takeSettings(found: unknown) {
 	if (!found || typeof found !== "object") return;
-	const all = found as Record<string, unknown>;
+	const all = upToDate(found as Record<string, unknown>);
 	const fits = (name: keyof Settings) => {
 		const next = all[name];
 		if (typeof defaults[name] === "boolean") return typeof next === "boolean";

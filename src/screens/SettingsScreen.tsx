@@ -5,7 +5,7 @@ import { push, type Route, showOverlay, usePage } from "../app/router";
 import { emojiOf } from "../data/emoji";
 import { findNotebook, useLibrary } from "../data/library";
 import { useReminders } from "../data/reminders";
-import { changeSettings, type Settings, useSettings } from "../data/settings";
+import { CODE_SIZES, changeSettings, type Settings, useSettings } from "../data/settings";
 import { loadStickers, useStickers } from "../data/stickers";
 import type { Notebook } from "../data/types";
 import { inboxOf } from "../editor/todo";
@@ -47,6 +47,39 @@ function Switch({ label, of }: { label: string; of: Switched }) {
 				options={[["on", "打开"], ["off", "关闭"]] as const}
 				onChange={(next) => changeSettings({ [of]: next === "on" })}
 			/>
+		</Row>
+	);
+}
+
+/** One of several sizes, a step at a time. */
+function Stepper(props: {
+	label: string;
+	value: number;
+	values: readonly number[];
+	unit: string;
+	onChange(value: number): void;
+}) {
+	const { label, value, values, unit, onChange } = props;
+	const at = values.indexOf(value);
+	const step = (by: 1 | -1, name: string, icon: "minus" | "plus") => (
+		<button
+			type="button"
+			aria-label={`${label}${name}`}
+			disabled={values[at + by] === undefined}
+			onClick={() => onChange(values[at + by])}
+		>
+			<Icon name={icon} size={16} />
+		</button>
+	);
+	return (
+		<Row label={label}>
+			<div className="stepper" role="group" aria-label={label}>
+				{step(-1, "减小", "minus")}
+				<output aria-live="polite">
+					{value} {unit}
+				</output>
+				{step(1, "增大", "plus")}
+			</div>
 		</Row>
 	);
 }
@@ -141,14 +174,13 @@ export function SettingsScreen() {
 						onChange={(next) => changeSettings({ textSize: next })}
 					/>
 				</Row>
-				<Row label="代码字号">
-					<Segments
-						label="代码字号"
-						value={codeSize}
-						options={[["small", "小"], ["medium", "标准"], ["large", "大"]] as const}
-						onChange={(next) => changeSettings({ codeSize: next })}
-					/>
-				</Row>
+				<Stepper
+					label="代码字号"
+					value={codeSize}
+					values={CODE_SIZES}
+					unit="px"
+					onChange={(next) => changeSettings({ codeSize: next })}
+				/>
 				{columns > 1 ? (
 					<Row label="宽度">
 						<Segments
@@ -163,7 +195,7 @@ export function SettingsScreen() {
 				<div className="ui-row">
 					<span className="sample" data-font={font} data-text-size={textSize}>
 						鱼的记忆只有7秒，所以要用App写下来。
-						<code data-code-size={codeSize}>const seconds = 7;</code>
+						<code style={{ fontSize: codeSize }}>const seconds = 7;</code>
 					</span>
 				</div>
 			</div>
@@ -183,12 +215,14 @@ export function SettingsScreen() {
 				<Switch label="显示全部备注" of="allNotes" />
 				<Switch label="显示全部连线" of="allLines" />
 				<Switch label="打开笔记就标出 AI 的修改" of="showRequests" />
+				<Switch label="跟着 AI 的修改走" of="followRequests" />
 			</div>
 			<p className="ui-hint">
 				逐处恢复一个版本时，这时自己写的也标成红绿黄，可以加备注，一起接受或拒绝。平时写字不标。
 				正文右边放得下时，每处改动的备注都显示在它旁边；关掉就只显示正在看的那一处。手机上放不下，总是只显示一处。
 				全部连线：从做了标记的字，到旁边每一张卡片都画一条线；关掉就只画点开的那一张。
 				有 AI 工具提了修改时，打开那篇就能看到红绿黄；关掉就只在页边留彩条，点底部的“对照”再看。
+				跟着走：笔记开着时来了新的修改，页面一处接一处滚过去；自己一滚动、写字就停，底部可以点“继续跟着看”。
 			</p>
 			<div className="ui-card ui-apart">
 				<Switch label="AI 助手" of="assistant" />

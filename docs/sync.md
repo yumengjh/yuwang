@@ -15,6 +15,7 @@
 | 正文 | 笔记的块里 | 跟着笔记，不用另做 |
 | 助手的标记 | `kept` 表，`agent/marks` | 库 `kept` |
 | 助手的对话 | `kept` 表，`agent/talks` | 库 `kept` |
+| 点进 AI 的修改里写了、还没决定的 | `kept` 表，`review/held` | 库 `kept`；60 天以后清掉 |
 | 说明、记忆、技能、助手的选项 | `kept` 表，`agent/settings` | 库 `agent` |
 | 模型的连接和密钥、外面服务的令牌 | `kept` 表，带 `secret` | 库 `keys`，**默认不同步** |
 | 以后别的插件的 | `kept` 表 | 库 `kept` |

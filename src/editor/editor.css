@@ -27,13 +27,6 @@
 .note-editor[data-text-size="large"] {
 	--note-text: 20px;
 }
-/* The editor's own size is the middle one, 13.44px. */
-.note-editor[data-code-size="small"] {
-	--fo-code-size: 12px;
-}
-.note-editor[data-code-size="large"] {
-	--fo-code-size: 16px;
-}
 .note-editor .folio {
 	height: 100%;
 }

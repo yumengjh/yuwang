@@ -4,10 +4,10 @@ import type { Block, DocumentOutline, EditorChange, FolioAPI, FolioOptions, Text
 import { FolioEditor } from "@yumg/yueditor/react";
 import type { SyncProvider } from "@yumg/yueditor/sync";
 import "@yumg/yueditor/style.css";
-import { type Ref, useEffect, useImperativeHandle, useMemo, useRef } from "react";
+import { type CSSProperties, type Ref, useEffect, useImperativeHandle, useMemo, useRef } from "react";
 import type { NoteDocument } from "../data/types";
 import { GUEST } from "../data/guest";
-import { emojiFont, useSettings } from "../data/settings";
+import { emojiFont, settings as kept, useSettings } from "../data/settings";
 import "./board";
 import { createAssistant } from "./assistant";
 import { noteImages } from "./images";
@@ -266,7 +266,7 @@ export function NoteEditor(props: {
 		<div
 			className="note-editor"
 			data-text-size={textSize}
-			data-code-size={codeSize}
+			style={{ "--fo-code-size": `${codeSize}px` } as CSSProperties}
 			data-text-width={textWidth}
 			data-tools={settings.toolbar ? toolbar : undefined}
 		>
@@ -320,6 +320,7 @@ export function NoteEditor(props: {
 						offs.push(
 							followRequests(api, noteId, {
 								open: showRequests || props.show === "review",
+								follow: () => kept.get().followRequests,
 								onCome: (by, count) =>
 									toast(`${by}提了 ${count} 处修改`, { label: "看看", run: () => api.review.setOpen(true) }),
 							}),
