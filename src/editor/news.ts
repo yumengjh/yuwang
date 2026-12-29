@@ -10,13 +10,17 @@ import { serverOf } from "./pairing";
 const PATIENCE_MS = 70_000;
 /** Without a connection, or when the server does not want so many. */
 const LATER_MS = 30_000;
-/** There is no AI tool; one that another device makes is seen then. */
-const NONE_MS = 10 * 60_000;
+/** There is no AI tool; one that another device makes is seen then: what it writes must not take minutes to show. */
+const NONE_MS = 60_000;
 /** Several things come one after the other: what they are about, and the request. */
 const TOGETHER_MS = 300;
 
-let wake = () => {};
-/** An AI tool was added on this device. */
+/** Called while nobody rests, it is kept: the next rest is over at once. */
+let woken = false;
+let wake = () => {
+	woken = true;
+};
+/** An AI tool was added on this device, or the user asked for what is new. */
 export const lookForNews = () => wake();
 
 const visible = () => document.visibilityState === "visible";
@@ -29,17 +33,29 @@ export async function followNews(signal: AbortSignal, onNews: () => void) {
 		asking.abort();
 		wake();
 	};
-	const seen = () => (visible() ? wake() : asking.abort());
+	// Back again, or on another network: what was asked before may never be
+	// answered, and a phone may stop the page before it hears that it is hidden.
+	const seen = () => {
+		asking.abort();
+		if (visible()) wake();
+	};
 	const rest = (ms: number) =>
 		new Promise<void>((resolve) => {
-			const timer = window.setTimeout(resolve, ms);
-			wake = () => {
+			const end = () => {
 				window.clearTimeout(timer);
+				woken = false;
+				wake = () => {
+					woken = true;
+				};
 				resolve();
 			};
+			const timer = window.setTimeout(end, ms);
+			wake = end;
+			if (woken) end();
 		});
 	signal.addEventListener("abort", stop);
 	document.addEventListener("visibilitychange", seen);
+	window.addEventListener("online", seen);
 	let last: number | null = null;
 	while (!signal.aborted) {
 		if (!visible()) {
@@ -72,4 +88,5 @@ export async function followNews(signal: AbortSignal, onNews: () => void) {
 	}
 	signal.removeEventListener("abort", stop);
 	document.removeEventListener("visibilitychange", seen);
+	window.removeEventListener("online", seen);
 }

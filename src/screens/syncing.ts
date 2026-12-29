@@ -52,11 +52,13 @@ export function useSyncing() {
 		wrong: state === "error" && syncMode !== "off" && !asked,
 		possible: Boolean(syncServer) && syncMode !== "off" && state !== "elsewhere",
 		ask,
-		/** The same from a page that does not show how it stands. */
-		async askAndTell() {
-			toast(SYNCING);
+		/** The same from a page that does not show how it stands. `came`: what there is to say about that page. */
+		async askAndTell(came?: () => string) {
+			const mine = toast(SYNCING);
 			const { message } = await ask();
-			toast(message ?? "已同步");
+			// Something came that is told on its own, with a way to it.
+			if (!message && came && !mine.open) return;
+			toast(message ?? came?.() ?? "已同步");
 		},
 		/** Nobody but the user does it: then lists offer it too. */
 		byHand: Boolean(syncServer) && syncMode === "manual",

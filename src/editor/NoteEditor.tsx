@@ -82,6 +82,8 @@ export interface EditorHandle {
 	flush(): Promise<boolean>;
 	/** For what changes the note from outside of its page: src/editor/todo.ts. */
 	api(): FolioAPI | null;
+	/** How often something came from elsewhere since it was opened. */
+	came(): number;
 }
 
 /**
@@ -194,7 +196,9 @@ export function NoteEditor(props: {
 	const plugins = useMemo(() => (helper ? [...PLUGINS, helper] : PLUGINS), [helper]);
 	useEffect(() => keepsAgain(noteId), [noteId]);
 	const changed = useRef(false);
+	const came = useRef(0);
 	const onChange = ({ origin }: EditorChange) => {
+		if (origin === "remote") came.current++;
 		if (origin !== "remote" || comesFromGuest()) here.current = true;
 		later();
 		if (changed.current) return;
@@ -227,6 +231,7 @@ export function NoteEditor(props: {
 			},
 			flush,
 			api: () => editor.current,
+			came: () => came.current,
 		}),
 		[flush],
 	);

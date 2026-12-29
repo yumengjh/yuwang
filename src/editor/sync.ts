@@ -15,7 +15,7 @@ import { changeSettings, type Settings, settings } from "../data/settings";
 import { joinPacks, loadStickers, tidyStickers } from "../data/stickers";
 import { createStore } from "../data/store";
 import { alone } from "./alone";
-import { followNews } from "./news";
+import { followNews, lookForNews } from "./news";
 import { serverOf } from "./pairing";
 import { randomLetters } from "./secret";
 import { endShares, startShares } from "./share";
@@ -350,6 +350,7 @@ settings.subscribe(startSync);
 
 /** Ask now, as when a list is pulled down; says how it went. */
 export async function syncNow() {
+	lookForNews();
 	await current?.ask();
 	return status.get();
 }

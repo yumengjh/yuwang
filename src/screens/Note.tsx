@@ -28,7 +28,7 @@ import { emptyDocument, summarize, toPlainText } from "../editor/document";
 import { type EditorHandle, NoteEditor } from "../editor/NoteEditor";
 import { isShared, useSharedHere, useShares, withShare } from "../editor/share";
 import { letDirect } from "../editor/agents";
-import { requestsAbout, useAsksAbout } from "../editor/requests";
+import { requestsAbout, setsOf, useAsksAbout } from "../editor/requests";
 import { type OpenDocument, type OpenNote, openNotes, useRunningSync } from "../editor/sync";
 import { hasRecords, loadRecords } from "../editor/records";
 import { forgetKept } from "../editor/storage";
@@ -46,6 +46,7 @@ import { editReminder, reminderOf } from "./Reminders";
 import { askToSay, showAsks, SPARK } from "./Requests";
 import { showReviewHelp } from "./ReviewHelp";
 import { showShortcuts } from "./Shortcuts";
+import { useSyncing } from "./syncing";
 import { useToolsRoom } from "./toolsRoom";
 
 const VIEW_NAMES: Record<View, string> = { wysiwyg: "编辑", split: "对照", source: "源码", preview: "预览" };
@@ -265,6 +266,16 @@ export function NoteScreen({ noteId, notebookId, fresh, at, show }: Props) {
 		[sharedHere, link, noteId],
 	);
 	const shared = useShares().has(noteId);
+	const { possible: syncs, words: synced, askAndTell } = useSyncing();
+	const syncThis = () => {
+		const waiting = () => setsOf(noteId).flatMap(({ id, changes }) => changes.map((change) => `${id}/${change.id}`));
+		const before = editor.current?.came();
+		const asked = new Set(waiting());
+		void askAndTell(() => {
+			if (waiting().some((change) => !asked.has(change))) return "已同步，AI 提了修改，等你决定";
+			return editor.current?.came() === before ? "已同步，这篇没有变化" : "已同步，这篇有更新";
+		});
+	};
 	useEffect(() => {
 		const open: OpenNote = {
 			save: async () => (await editor.current?.flush()) ?? true,
@@ -490,6 +501,8 @@ export function NoteScreen({ noteId, notebookId, fresh, at, show }: Props) {
 					],
 				]
 			: [
+					// First, for those who wait for what an AI tool writes.
+					syncs ? [{ label: "立即同步", icon: "sync", run: syncThis }] : [],
 					[
 						{
 							label: note.pinned ? "取消置顶" : "置顶",
@@ -611,6 +624,7 @@ export function NoteScreen({ noteId, notebookId, fresh, at, show }: Props) {
 					<>
 						{counted ? <StatsLines stats={counted} /> : null}
 						<span>{home?.name}</span>
+						{syncServer ? <span>{synced}</span> : null}
 						<span>修改于 {longDate(note.updatedAt)}</span>
 						<span>创建于 {longDate(note.createdAt)}</span>
 					</>
