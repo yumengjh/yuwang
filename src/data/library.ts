@@ -129,11 +129,15 @@ export async function loadLibrary() {
 		});
 		if (old.length) void erase(old).catch(console.error);
 		const timed = localStorage.getItem(TIMED);
+		const tabled = localStorage.getItem(TABLED);
 		void completeNotes(
 			notes.filter(
-				(note) => (isIncomplete(note) || (!timed && note.has?.includes("todo"))) && !old.includes(note.id),
+				(note) => (!tabled || isIncomplete(note) || (!timed && note.has?.includes("todo"))) && !old.includes(note.id),
 			),
-		).then(() => localStorage.setItem(TIMED, "1"));
+		).then(() => {
+			localStorage.setItem(TIMED, "1");
+			localStorage.setItem(TABLED, "1");
+		});
 	} catch (error) {
 		console.error(error);
 		change({ status: "failed" });
@@ -148,6 +152,8 @@ const isIncomplete = (note: Note) => note.text === undefined || Boolean(note.has
  * device while this one had an older version, which did not know of them.
  */
 const TIMED = "yuwanglu:timed";
+/** The same for timetables. Those versions did not know the block at all, so that every note is read. */
+const TABLED = "yuwanglu:tabled";
 
 /** Such notes get their text, to-dos and picture, a few at a time. */
 async function completeNotes(notes: Note[]) {
@@ -163,12 +169,13 @@ async function completeNotes(notes: Note[]) {
 					found.set(id, { text: "", has: [] });
 					continue;
 				}
-				const { text, has, tasks, picture } = summary;
+				const { text, has, tasks, tables, picture } = summary;
 				const key = picture && keyOf(picture);
 				found.set(id, {
 					text,
 					has,
 					tasks,
+					tables,
 					...(picture && key !== findAny(id)?.thumbOf ? { thumb: await makeThumb(picture), thumbOf: key } : {}),
 				});
 			} catch (error) {
@@ -248,11 +255,11 @@ export async function deleteNotebook(id: string) {
 export const findAny = (id: string) => everything().find((note) => note.id === id);
 export const readDocument = (id: string) => repository.readDocument(id);
 
-/** `tasks` is always said, also that there are none: they take the place of those there were. */
-export type Summary = Pick<Note, "title" | "preview" | "text" | "has"> & { tasks: Note["tasks"]; picture?: Picture };
+/** `tasks` and `tables` are always said, also that there are none: they take the place of those there were. */
+export type Summary = Pick<Note, "title" | "preview" | "text" | "has"> & { tasks: Note["tasks"]; tables: Note["tables"]; picture?: Picture };
 
 /** Of a note without any text. */
-const NOTHING: Summary = { title: "新笔记", preview: "", text: "", has: [], tasks: undefined };
+const NOTHING: Summary = { title: "新笔记", preview: "", text: "", has: [], tasks: undefined, tables: undefined };
 
 /** A note with its text, into the lists and the store; says whether it is kept. */
 async function writeNote(
@@ -311,8 +318,8 @@ export type SyncedNote = Pick<
 /** Add or replace a note; its text only if that changed too. */
 export async function receiveNote(id: string, synced: SyncedNote, document?: NoteDocument) {
 	const old = findAny(id);
-	const { title, preview, text, has, tasks } = old ?? NOTHING;
-	const note: Note = { title, preview, text, has, tasks, thumb: old?.thumb, thumbOf: old?.thumbOf, ...synced, id };
+	const { title, preview, text, has, tasks, tables } = old ?? NOTHING;
+	const note: Note = { title, preview, text, has, tasks, tables, thumb: old?.thumb, thumbOf: old?.thumbOf, ...synced, id };
 	if (document) {
 		const kept = await writeNote(note, document, summarize(document), changeQuietly);
 		// Its page may be just reading it.

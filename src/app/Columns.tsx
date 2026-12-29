@@ -9,7 +9,8 @@ const SIDE = [HOME];
 
 /**
  * The pages, one over the other. Where there is room, the first one and the
- * lists lie side by side as one page, and an open note comes in over both.
+ * lists lie side by side as one page, and an open note, or a timetable, comes in
+ * over both.
  */
 export function Columns({ render }: { render(route: Route): ReactNode }) {
 	const { stack } = usePlace();
@@ -19,7 +20,7 @@ export function Columns({ render }: { render(route: Route): ReactNode }) {
 		const there = (route: Route) =>
 			route.screen !== "notes" || !route.notebookId || Boolean(findNotebook(route.notebookId));
 		const rest = stack.filter((route) => DEPTH[route.screen] > 0 && there(route));
-		const note = rest.findIndex((route) => route.screen === "note");
+		const note = rest.findIndex((route) => DEPTH[route.screen] === DEPTH.note);
 		const lists = note < 0 ? rest : rest.slice(0, note);
 		return [
 			lists.length && DEPTH[lists[0].screen] === 1 ? lists : [ALL_NOTES, ...lists],

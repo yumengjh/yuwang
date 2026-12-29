@@ -115,6 +115,7 @@ src/
     thumb.ts       列表里的缩略图
     board.ts       把画板（@yumg/yueboard）加进编辑器，接上返回和分享
     stickers.ts    把贴纸接进表情面板，打开制作贴纸的页面
+    timetable.ts   课程表插件（@yumg/yuetimetable），首页那一行写什么，从整页改笔记里的课程表
     todo.ts        待办插件（@yumg/yuetodo），从「待办」页面改笔记里的待办、添加新的
     versions.ts    版本历史存在哪里，第一个版本，随笔记一起删除
     records.ts     修改记录存在哪里、怎样同步，随笔记一起删除

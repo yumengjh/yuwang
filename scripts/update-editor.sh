@@ -6,11 +6,11 @@
 set -e
 cd "$(dirname "$0")/.."
 source="${1:?path of the editor-start repository}/packages"
-for part in folio:react.js board:block.js todo:tasks.js clipboard:index.js agent:index.js float-glass:react.js; do
+for part in folio:react.js board:block.js todo:tasks.js timetable:lessons.js clipboard:index.js agent:index.js float-glass:react.js; do
 	IFS=: read -r folder entry <<< "$part"
 	[ -f "$source/$folder/dist/$entry" ] || { echo "build it first: $source/$folder/dist is missing"; exit 1; }
 done
-for part in folio:yueditor board:yueboard todo:yuetodo clipboard:yueclipboard agent:yueagent \
+for part in folio:yueditor board:yueboard todo:yuetodo timetable:yuetimetable clipboard:yueclipboard agent:yueagent \
 	float-glass:float-glass emoji:yueditor-emoji fonts:yuedoc-fonts; do
 	IFS=: read -r folder name <<< "$part"
 	packed=$(npm pack "$source/$folder" --pack-destination vendor --ignore-scripts --silent | tail -1)
@@ -30,7 +30,7 @@ rsync -a --delete --exclude target --exclude Cargo.lock --exclude .gitignore --e
 	"$source/server-rs/" vendor/yueditor-server/
 echo "yueditor-server $(sed -n 's/^version = "\(.*\)"/\1/p' vendor/yueditor-server/Cargo.toml | head -1), source"
 rsync -a --delete --exclude target --exclude Cargo.lock --exclude .gitignore --exclude tests \
-	--exclude 'js/*.mjs' --exclude js/entry.js --exclude js/todos-entry.js --exclude js/edit.js --exclude js/blocks.js --exclude js/globals.js --exclude js/fixture.json \
+	--exclude 'js/*.mjs' --exclude js/entry.js --exclude js/todos-entry.js --exclude js/timetable-entry.js --exclude js/edit.js --exclude js/blocks.js --exclude js/globals.js --exclude js/fixture.json \
 	"$source/mcp-rs/" vendor/yueditor-mcp/
 # Its neighbour has another name here.
 sed 's|"\.\./server-rs"|"../yueditor-server"|' "$source/mcp-rs/Cargo.toml" > vendor/yueditor-mcp/Cargo.toml

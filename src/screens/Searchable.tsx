@@ -7,7 +7,7 @@ import { NOTE_PARTS, type Notebook, type NotePart } from "../data/types";
 import { NoteList } from "./NoteList";
 import { noteActions, pinAction } from "./overlays";
 
-const PARTS: Record<NotePart, string> = { todo: "待办", image: "图片", board: "画板", attachment: "附件" };
+const PARTS: Record<NotePart, string> = { todo: "待办", timetable: "课程表", image: "图片", board: "画板", attachment: "附件" };
 /** More than anybody looks through; another word finds it sooner. */
 const MOST = 100;
 /** Shown before anything is asked for. */
@@ -147,4 +147,4 @@ function Results({ query, notebook }: { query: string; notebook?: Notebook }) {
 	);
 }
 
-const PART_ICONS: Record<NotePart, IconName> = { todo: "select", image: "image", board: "scribble", attachment: "clip" };
+const PART_ICONS: Record<NotePart, IconName> = { todo: "select", timetable: "calendar", image: "image", board: "scribble", attachment: "clip" };

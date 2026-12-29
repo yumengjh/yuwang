@@ -21,6 +21,7 @@ import { SettingsScreen } from "./screens/SettingsScreen";
 import { Stickers } from "./screens/Stickers";
 import { Sync } from "./screens/Sync";
 import { AgentPage, Agents } from "./screens/Agents";
+import { TimetablePage } from "./screens/Timetable";
 import { addTodo, Todos } from "./screens/Todos";
 
 function render(route: Route) {
@@ -39,6 +40,8 @@ function render(route: Route) {
 			return <Requests />;
 		case "note":
 			return <NoteScreen {...route} />;
+		case "timetable":
+			return <TimetablePage {...route} />;
 		case "settings":
 			return <SettingsScreen />;
 		case "stickers":

@@ -9,6 +9,8 @@ export type Route =
 	| { screen: "notes"; notebookId: string | null }
 	/** The to-dos of all notes. */
 	| { screen: "todos" }
+	/** A timetable of a note, by itself. */
+	| { screen: "timetable"; noteId: string; block: string }
 	/** What rings at a time. */
 	| { screen: "reminders" }
 	/** Recently deleted. */
@@ -41,6 +43,7 @@ export const DEPTH: Record<Route["screen"], number> = {
 	deleted: 1,
 	requests: 1,
 	note: 2,
+	timetable: 2,
 	// Over a note: going back leads to it.
 	settings: 3,
 	stickers: 4,

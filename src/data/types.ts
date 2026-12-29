@@ -1,3 +1,4 @@
+import type { Timetable } from "@yumg/yuetimetable/lessons";
 import type { Task } from "@yumg/yuetodo/tasks";
 
 export interface Notebook {
@@ -12,8 +13,14 @@ export interface Notebook {
 }
 
 /** What a note can be searched for besides its text. */
-export const NOTE_PARTS = ["todo", "image", "board", "attachment"] as const;
+export const NOTE_PARTS = ["todo", "timetable", "image", "board", "attachment"] as const;
 export type NotePart = (typeof NOTE_PARTS)[number];
+
+/** A timetable in a note, and the block it is. */
+export interface NoteTable {
+	block: string;
+	table: Timetable;
+}
 
 /** What lists and the search need. The document is kept apart, and read when a note opens. */
 export interface Note {
@@ -28,6 +35,8 @@ export interface Note {
 	has?: NotePart[];
 	/** Its to-dos, where it has any. Missing in notes from before the page of all to-dos. */
 	tasks?: Task[];
+	/** Its timetables, where it has any. */
+	tables?: NoteTable[];
 	/** Finished to-dos are put away while it is open. */
 	hideDone?: boolean;
 	/** Its to-dos are not on the page of all to-dos. */

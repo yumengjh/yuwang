@@ -458,7 +458,7 @@ pub fn endpoint(
         // A connection of its own: a long search does not keep the sync waiting.
         store: Arc::new(SqliteStore::open(data)?),
         fetch: Arc::new(move |place, name| core.read_blob(place.trim_end_matches('/'), name, MAX_FILE)),
-        script: Arc::new(Script::with_threads(1, Some(script::TODOS))?),
+        script: Arc::new(Script::with_threads(1, Some(&format!("{}\n{}", script::TODOS, script::TIMETABLE)))?),
         keep: Some(keep),
         ledger: Arc::default(),
     };

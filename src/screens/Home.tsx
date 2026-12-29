@@ -15,6 +15,7 @@ import { SPARK } from "./Requests";
 import { Searchable } from "./Searchable";
 import { COMPUTER } from "./Sharing";
 import { useSyncing } from "./syncing";
+import { LessonsRow } from "./Timetable";
 
 /** Where a note goes that is not started inside a notebook. */
 export function startingNotebook(notebooks: Notebook[], preferred: string | null) {
@@ -97,6 +98,7 @@ export function Home() {
 						<span className="ui-row-value">{toDo}</span>
 						<Icon name="next" size={16} />
 					</button>
+					<LessonsRow />
 					{asked || done.length ? (
 						<button
 							type="button"
