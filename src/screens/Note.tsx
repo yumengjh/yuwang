@@ -380,12 +380,20 @@ export function NoteScreen({ noteId, notebookId, fresh, at, show }: Props) {
 		showOverlay(
 			<Menu
 				anchor={anchor}
-				label="导出"
+				label={syncServer ? "导出和公开" : "导出"}
+				onBack={() => menu(anchor)}
 				groups={[
 					[
+						{
+							label: "复制为 Markdown",
+							icon: "copy",
+							opens: true,
+							run: () => copied(copy(editor.current?.markdown() ?? "")),
+						},
 						{ label: "Markdown 文件", icon: "file", run: file("md") },
 						{ label: "网页（HTML）", icon: "file", run: file("html") },
 					],
+					...(syncServer ? [[elsewhereItem, publicItem]] : []),
 				]}
 			/>,
 		);
@@ -395,6 +403,7 @@ export function NoteScreen({ noteId, notebookId, fresh, at, show }: Props) {
 			<Menu
 				anchor={anchor}
 				label="字体"
+				onBack={() => ownMenu(anchor)}
 				groups={[
 					[
 						{
@@ -411,6 +420,49 @@ export function NoteScreen({ noteId, notebookId, fresh, at, show }: Props) {
 				]}
 			/>,
 		);
+	/** What is this note's alone. */
+	const ownMenu = (anchor: Anchor) =>
+		showOverlay(
+			<Menu
+				anchor={anchor}
+				label="本篇设置"
+				onBack={() => menu(anchor)}
+				groups={[
+					[
+						{
+							label: note?.font ? `字体：${FONT_NAMES.get(note.font) ?? "系统"}` : "字体…",
+							icon: LETTERS,
+							opens: true,
+							run: () => fontMenu(anchor),
+						},
+						...(readOnly ? [] : [{ label: "图片存放…", icon: "image" as const, opens: true, run: () => editor.current?.pictures() }]),
+						...(note?.tasks?.length
+							? [
+									{
+										label: "收起已完成的待办",
+										icon: "list" as const,
+										checked: Boolean(note.hideDone),
+										run: () => hideDone(noteId, !note.hideDone),
+									},
+									// New ones go into this note: those are always listed.
+									...(inboxOf(notes, todoNote)?.id === noteId
+										? []
+										: [
+												{
+													label: "不列入待办",
+													icon: "select" as const,
+													checked: Boolean(note.noTodos || home?.noTodos),
+													// By its notebook: that is where it can be changed.
+													disabled: home?.noTodos,
+													run: () => leaveTodosOut(noteId, !note.noTodos),
+												},
+											]),
+								]
+							: []),
+					],
+				]}
+			/>,
+		);
 	/** What is shown of changes that wait, and what became of them. */
 	const reviewMenu = (anchor: Anchor) => {
 		const api = editor.current?.api();
@@ -419,7 +471,8 @@ export function NoteScreen({ noteId, notebookId, fresh, at, show }: Props) {
 		showOverlay(
 			<Menu
 				anchor={anchor}
-				label="审阅"
+				label={assistant ? "审阅和标记" : "审阅"}
+				onBack={() => menu(anchor)}
 				groups={[
 					[
 						{
@@ -439,6 +492,7 @@ export function NoteScreen({ noteId, notebookId, fresh, at, show }: Props) {
 							},
 						},
 						{ label: "修改记录", icon: "list", disabled: !hasRecords(noteId), run: () => editor.current?.records() },
+						...(assistant ? [{ label: "全部标记", icon: "clip" as const, disabled: other, run: () => editor.current?.marks() }] : []),
 						{ label: "编辑、对照、改后是什么", icon: "read", opens: true, run: showReviewHelp },
 					],
 					[
@@ -513,16 +567,9 @@ export function NoteScreen({ noteId, notebookId, fresh, at, show }: Props) {
 					],
 				]
 			: [
-					// First, for those who wait for what an AI tool writes.
-					syncs ? [{ label: "立即同步", icon: "sync", run: syncThis }] : [],
 					[
-						{
-							label: note.pinned ? "取消置顶" : "置顶",
-							icon: note.pinned ? "unpin" : "pin",
-							run: () => pinNotes([noteId], !note.pinned),
-						},
-						{ label: "在笔记中查找", icon: "search", run: () => editor.current?.find() },
-						{ label: "全选", icon: "selectAll", disabled: readOnly || (other && view !== "split"), run: () => editor.current?.selectAll() },
+						// First, for those who wait for what an AI tool writes.
+						...(syncs ? [{ label: "立即同步", icon: "sync" as const, run: syncThis }] : []),
 						...(platform.notifier
 							? [
 									{
@@ -533,70 +580,12 @@ export function NoteScreen({ noteId, notebookId, fresh, at, show }: Props) {
 									},
 								]
 							: []),
-						{
-							label: "移到其他本子…",
-							icon: "move",
-							opens: true,
-							run: () => askMoveNotes(anchor, [noteId], note.notebookId, notebooks),
-						},
-					],
-					[
-						{
-							label: "只读",
-							icon: "read",
-							checked: locked,
-							run: () => {
-								editor.current?.flush();
-								setWriting(false);
-								setReadOnly(noteId, !locked);
-							},
-						},
-						...(note.tasks?.length
-							? [
-									{
-										label: "收起已完成的待办",
-										icon: "list" as const,
-										checked: Boolean(note.hideDone),
-										run: () => hideDone(noteId, !note.hideDone),
-									},
-									// New ones go into this note: those are always listed.
-									...(inboxOf(notes, todoNote)?.id === noteId
-										? []
-										: [
-												{
-													label: "不列入待办",
-													icon: "select" as const,
-													checked: Boolean(note.noTodos || home?.noTodos),
-													// By its notebook: that is where it can be changed.
-													disabled: home?.noTodos,
-													run: () => leaveTodosOut(noteId, !note.noTodos),
-												},
-											]),
-								]
-							: []),
-						{
-							label: note.font ? `字体：${FONT_NAMES.get(note.font) ?? "系统"}` : "字体…",
-							icon: LETTERS,
-							opens: true,
-							run: () => fontMenu(anchor),
-						},
-						...(readOnly ? [] : [{ label: "图片存放…", icon: "image" as const, opens: true, run: () => editor.current?.pictures() }]),
-						{ label: "版本历史", icon: "history", run: () => editor.current?.history() },
-						{ label: "审阅…", icon: "scribble", opens: true, run: () => reviewMenu(anchor) },
-						...(assistant ? [{ label: "全部标记", icon: "list" as const, disabled: other, run: () => editor.current?.marks() }] : []),
 					],
 					agentItems(anchor),
 					[
-						...(syncServer ? [elsewhereItem, publicItem] : []),
-						{ label: "复制全文", icon: "copy", opens: true, run: copyAll },
-						{
-							label: "复制为 Markdown",
-							icon: "copy",
-							opens: true,
-							run: () => copied(copy(editor.current?.markdown() ?? "")),
-						},
-						{ label: "分享文字", icon: "share", run: () => void share(platform.shareText(toPlainText(written()))) },
-						{ label: "导出…", icon: "file", opens: true, run: () => exportMenu(anchor) },
+						{ label: "本篇设置…", icon: "settings", opens: true, run: () => ownMenu(anchor) },
+						{ label: assistant ? "审阅和标记…" : "审阅…", icon: "scribble", opens: true, run: () => reviewMenu(anchor) },
+						{ label: syncServer ? "导出和公开…" : "导出…", icon: "file", opens: true, run: () => exportMenu(anchor) },
 					],
 					...(MOUSE
 						? [
@@ -620,10 +609,31 @@ export function NoteScreen({ noteId, notebookId, fresh, at, show }: Props) {
 						},
 					],
 				];
+		/** Pressed most: icons, always in the same places. */
+		const tiles: MenuItem[] = [
+			{ label: "查找", icon: "search", run: () => editor.current?.find() },
+			{ label: "置顶", icon: "pin", checked: Boolean(note.pinned), run: () => pinNotes([noteId], !note.pinned) },
+			{
+				label: "只读",
+				icon: "read",
+				checked: locked,
+				run: () => {
+					editor.current?.flush();
+					setWriting(false);
+					setReadOnly(noteId, !locked);
+				},
+			},
+			{ label: "版本历史", icon: "history", run: () => editor.current?.history() },
+			{ label: "全选", icon: "selectAll", disabled: readOnly || (other && view !== "split"), run: () => editor.current?.selectAll() },
+			{ label: "复制全文", icon: "copy", opens: true, run: copyAll },
+			{ label: "分享文字", icon: "share", run: () => void share(platform.shareText(toPlainText(written()))) },
+			{ label: "移动", icon: "move", opens: true, run: () => askMoveNotes(anchor, [noteId], note.notebookId, notebooks) },
+		];
 		showOverlay(
 			<Menu
 				anchor={anchor}
 				label="更多"
+				tiles={trashed ? undefined : tiles}
 				head={
 					<Segments
 						label="视图"

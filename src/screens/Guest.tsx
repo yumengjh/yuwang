@@ -46,7 +46,7 @@ function Enter({ onOpen }: { onOpen(guest: Guest): void }) {
 					<button type="submit" className="ui-done" disabled={task.busy}>
 						{task.busy ? "正在打开…" : "打开"}
 					</button>
-					<p>在手机上打开笔记，点“⋯” → 在别的电脑上写，就有配对码。关掉这个页面后，这台电脑上不留内容。</p>
+					<p>在手机上打开笔记，点“⋯” → 导出和公开 → 在别的电脑上写，就有配对码。关掉这个页面后，这台电脑上不留内容。</p>
 				</Step>
 			</div>
 			<Islands onBack={() => reopen(false)} />

@@ -253,7 +253,7 @@ function Listed({ anchor }: { anchor: Anchor }) {
 			anchor={anchor}
 			label="列出哪些待办"
 			groups={groups}
-			foot={<span>不打勾的，待办不列在这里，也不算进首页的数字。只想去掉一篇，在那篇的“⋯”里选。</span>}
+			foot={<span>不打勾的，待办不列在这里，也不算进首页的数字。只想去掉一篇，在那篇的“⋯”→ 本篇设置里选。</span>}
 		/>
 	);
 }
