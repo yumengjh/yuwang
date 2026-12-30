@@ -136,8 +136,8 @@ src/
   styles/      base.css，只有这个 app 才有的样式：页面栈、笔记列表、待办、画廊、贴纸
 docs/          features.md 是功能清单，float-glass-ui.md 是界面规范，ui.md 是它在
                这个 app 里的用法，desktop.md 是电脑版的设计，
-               write-elsewhere.md 是在别的电脑上写的设计，public-notes.md 是把笔记公开成网页的设计，sign-in.md 是用已有的账号登录的设计（没有做），
-               yu-format.md 是另一种备份文件的设计（没有做），server.md 是同步用的服务器，
+               write-elsewhere.md 是在别的电脑上写的设计，public-notes.md 是把笔记公开成网页的设计，sign-in.md 是用已有的账号登录的设计（决定不做），
+               yu-format.md 是另一种备份文件的设计（决定不做），server.md 是同步用的服务器，
                mcp.md 是让 AI 工具读写笔记的设计，sync.md 是插件的数据怎么存、怎么同步，
                transfer.md 是导出和导入全部数据
 ios/  android/ 原生工程
