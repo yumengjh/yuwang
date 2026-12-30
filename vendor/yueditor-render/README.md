@@ -26,7 +26,7 @@ cargo run --release --example page -- "标题" '{"font":"kai"}' < blocks.json > 
 
 ## 页面里有什么
 
-- 样式写在页面里，约 46 KB，压缩后不到 10 KB。**没有脚本**，也不从别处取任何东西，除了文档里写着的图片。所以可以给它最严的 `Content-Security-Policy`：`default-src 'none'; style-src 'unsafe-inline'; img-src …`。
+- 样式写在页面里，约 47 KB，压缩后 11 KB。**没有脚本**，也不从别处取任何东西，除了文档里写着的图片。所以可以给它最严的 `Content-Security-Policy`：`default-src 'none'; style-src 'unsafe-inline'; img-src …`。
 - 编辑器的全部内置块；代码有高亮。
 - 三种插件的块，照编辑器里的样子：
   - **课程表**：整学期的课，每节写着哪几周。页面不知道今天是几号，所以没有“第几周”和现在的时间线。
@@ -75,11 +75,25 @@ let renderer = Renderer::new(&["yueditorPage.installPlugin({ name: 'poll', block
 
 - 内存 192 MB，一篇 10 秒，超过返回 `Failure::TooLarge`；JSON 坏了是 `Failure::Failed`。单独坏掉的一块只丢它自己。
 - 一次做一篇，后面的排队。30 秒没有活，内存还给系统。
-- Apple M5 上，一篇有表格、代码、课程表的普通笔记约 10–20 毫秒，包括启动引擎；一万块、约 5 MB 的文档不到半秒。
+- Apple M5 上，一篇有表格、代码、课程表的普通笔记 10–20 毫秒，包括启动引擎；一万块、4 MB 的文档 0.23 秒，整个进程的内存最高 60 MB。
 
 ## 开发
 
 - `js/page.js` 和 `js/page.css` 是打包出来的，编进程序，不手改。改了编辑器的渲染、浮岛的 `tokens.css` 或 `reader.css`、三个插件的样子以后，先构建编辑器，再运行 `node js/build.mjs`，结果一起提交。
 - `build.mjs` 会去掉只有编辑器用的样式，并把课程表的 `[data-dark]`（编辑器里由脚本设）改成跟随页面主题和系统的规则。
 - 选 QuickJS 而不是用 Rust 重写：每一种块都写两遍，以后每次改都要改两处，迟早不一致。
+- **样子先改渲染包**（`packages/folio` 的 `renderToHtml` 和 `render.css`）、浮岛的 `reader.css` 或那个插件自己的包，这样预览、导出、`<FolioView>` 和这里一起变。这里只放引擎、上限和外层的网页。现在还有几样只在这里，网页里的渲染器没有：课程表画成表、待办的日期和星标、页面的宽度和边距、课程表的深色、坏掉的块只丢它自己。打算移过去，见[设计](../../docs/design/2026-12-29-issues.md#公开的笔记谁来出-html)。
+
+### 和 Node 比
+
+QuickJS 是一个很小的 JS 引擎，编进 Rust 程序里，不是另外的进程；没有文件、网络和 npm，只跑这一个文件。2026-12-30 在 Apple M5、macOS 上用同一个 `page.js` 量的，都包括启动：
+
+| | QuickJS 在 Rust 里 | Node 24 |
+| --- | --- | --- |
+| 程序大小 | 2 MB，连渲染代码 | 115 MB，不连代码 |
+| 两块的小文档，整个进程的内存 | 6 MB | 54 MB |
+| 一万块，整个进程的内存 | 55–60 MB | 127 MB |
+| 一万块，渲染 | 0.23 秒 | 0.03 秒 |
+
+省的是内存和部署，不是时间：它没有 JIT，长文慢好几倍。公开时只渲染一次，所以划算；每次访问都要渲染的话，应该重新比。Bun 没有量。
 - 测试：`cargo test`，包括文档里夹带的脚本和危险的链接、坏掉的块、一万块的长文。
