@@ -1,10 +1,11 @@
 import { settings } from "../data/settings";
 import { createStore } from "../data/store";
+import type { NoteDocument } from "../data/types";
 import { explain } from "./sync";
 
 /**
- * Notes that anybody may read who has the address. The page is made here, as
- * the export makes it; the server only keeps it and gives it out. See
+ * Notes that anybody may read who has the address. What the note has in it
+ * goes to the server, which makes the page with the editor's own renderer. See
  * docs/public-notes.md.
  */
 
@@ -96,8 +97,29 @@ const sha256 = async (bytes: Bytes) =>
 		.map((byte) => byte.toString(16).padStart(2, "0"))
 		.join("");
 
+/** How the page is to look: `Look` of yueditor-render. */
+export interface PageLook {
+	font: string;
+	paragraphIndent: "first" | "all";
+	spacing: boolean;
+	textSize: number;
+	codeSize: number;
+}
+export interface Written {
+	title: string;
+	blocks: NoteDocument;
+	look: PageLook;
+}
+
+/** With the keys in order: a note that came from another device may have them in another one. */
+const sorted = (_: string, value: unknown) =>
+	value && typeof value === "object" && !Array.isArray(value)
+		? Object.fromEntries(Object.entries(value).sort(([a], [b]) => (a < b ? -1 : 1)))
+		: value;
+
 /** Changes when, and only when, readers would see something else. */
-export const versionOf = (html: string) => sha256(new TextEncoder().encode(html) as Bytes);
+export const versionOf = ({ title, blocks, look }: Written) =>
+	sha256(new TextEncoder().encode(JSON.stringify({ title, blocks, look }, sorted)) as Bytes);
 
 interface PageFile {
 	name: string;
@@ -106,40 +128,46 @@ interface PageFile {
 	saved?: string;
 }
 
-const EMBEDDED = /(\s(?:src|href|poster)=")data:([\w.+-]+\/[\w.+-]+)?[^,"]*;base64,([^"]+)"(?:(\sdownload=")([^"]*)")?/g;
-const ENTITIES: Record<string, string> = { "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": '"', "&#39;": "'" };
+const EMBEDDED = /^\s*data:([\w.+-]+\/[\w.+-]+)?[^,]*;base64,/;
 
-/** What is embedded in the page, as files beside it: they are sent once, and load one by one. */
-export async function takeApart(html: string) {
+/** What is embedded in the note, as files beside the page: they are sent once, and load one by one. */
+export async function takeApart(blocks: NoteDocument) {
 	const files = new Map<string, PageFile & { bytes: Bytes }>();
-	const parts: string[] = [];
-	let from = 0;
-	for (const found of html.matchAll(EMBEDDED)) {
-		const [whole, before, type = "application/octet-stream", data, download = "", called = ""] = found;
+	const apart = async (value: unknown): Promise<unknown> => {
+		if (Array.isArray(value)) return Promise.all(value.map(apart));
+		if (!value || typeof value !== "object") return value;
+		const fields = value as Record<string, unknown>;
+		const { src, name } = fields;
+		const head = typeof src === "string" ? EMBEDDED.exec(src) : null;
+		const copy = Object.fromEntries(
+			await Promise.all(Object.entries(fields).map(async ([key, field]) => [key, await apart(field)])),
+		);
+		if (!head) return copy;
 		let bytes: Bytes;
 		try {
-			bytes = Uint8Array.from(atob(data), (letter) => letter.charCodeAt(0));
+			bytes = Uint8Array.from(atob((src as string).slice(head[0].length)), (letter) => letter.charCodeAt(0));
 		} catch {
 			// Damaged: it stays as it is, as in the note.
-			continue;
+			return copy;
 		}
+		const [, type = "application/octet-stream"] = head;
 		const file = await sha256(bytes);
-		const saved = called.replace(/&(?:amp|lt|gt|quot|#39);/g, (entity) => ENTITIES[entity]);
+		const saved = typeof name === "string" ? name : "";
 		// The same picture twice is one file; the same attachment may have two names.
 		const same = `${file} ${type} ${saved}`;
 		const known = files.get(same) ?? { name: String(files.size + 1), type, file, bytes, ...(saved && { saved }) };
 		files.set(same, known);
-		parts.push(html.slice(from, found.index), before, known.name, '"', download && `${download}${called}"`);
-		from = found.index + whole.length;
-	}
-	return { html: parts.join("") + html.slice(from), files: [...files.values()] };
+		return { ...copy, src: known.name };
+	};
+	return { blocks: (await apart(blocks)) as NoteDocument, files: [...files.values()] };
 }
 
-/** `html`: the whole page, as it is exported. The first time, or in place of what was there. */
-export async function publish(noteId: string, title: string, whole: string, listed: boolean) {
+/** The first time, or in place of what was there. */
+export async function publish(noteId: string, written: Written, listed: boolean) {
+	const { title, look } = written;
 	try {
-		const version = await versionOf(whole);
-		const { html, files } = await takeApart(whole);
+		const version = await versionOf(written);
+		const { blocks, files } = await takeApart(written.blocks);
 		if (files.length) {
 			const body = JSON.stringify({ files: files.map(({ file }) => file) });
 			const { missing } = (await (await ask("/missing", { method: "POST", body })).json()) as { missing: string[] };
@@ -149,7 +177,7 @@ export async function publish(noteId: string, title: string, whole: string, list
 			}
 		}
 		const named = files.map(({ bytes, ...file }) => file);
-		const body = JSON.stringify({ title, version, listed, html, files: named });
+		const body = JSON.stringify({ title, version, listed, blocks, look, files: named });
 		await ask(`/notes/${encodeURIComponent(noteId)}`, { method: "PUT", body }, FILE_PATIENCE_MS);
 	} catch (error) {
 		throw new Error(say(error));

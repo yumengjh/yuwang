@@ -10,8 +10,9 @@ import { GUEST } from "../data/guest";
 import { emojiFont, loadFont, settings as kept, useSettings } from "../data/settings";
 import "./board";
 import { createAssistant, takeAsked } from "./assistant";
-import { HOSTING_WORDS } from "./hosting";
+import { HOSTING_WORDS, hosting } from "./hosting";
 import { noteImages } from "./images";
+import type { PageLook } from "./pages";
 import { MOUSE, PLUGINS, type View } from "./options";
 import { recordsOf } from "./records";
 import { followRequests } from "./reviewing";
@@ -24,6 +25,8 @@ import { keepFirst, versionStoreOf } from "./versions";
 
 const SAVE_MS = 400;
 const ignore = () => {};
+/** In px, as in editor.css. */
+const TEXT_SIZES = { small: 16, medium: 17, large: 20 };
 const WORDS = { ...HOSTING_WORDS, placeholder: { h1: "标题", paragraph: MOUSE ? "写点什么，输入 / 插入内容…" : "写点什么…" } };
 /** The assistant says that a key is only on this device: not so where those are synced. */
 const SYNCED_KEYS = {
@@ -67,6 +70,8 @@ export interface EditorHandle {
 	html(): string;
 	/** The note as a file, named after its title. */
 	file(format: "md" | "html"): File | null;
+	/** For a page of the note that others read. */
+	look(): PageLook;
 	/** Open the find panel, in the text itself. */
 	find(): void;
 	/** Select the whole note, to copy or delete it. */
@@ -79,6 +84,8 @@ export interface EditorHandle {
 	records(): void;
 	/** All marks of the note in a list, or not any more. */
 	marks(): void;
+	/** Where its pictures are, in the panel beside the text. */
+	pictures(): void;
 	/** Save now what was just written; false when it could not be kept. */
 	flush(): Promise<boolean>;
 	/** For what changes the note from outside of its page: src/editor/todo.ts. */
@@ -208,6 +215,15 @@ export function NoteEditor(props: {
 		if (writtenAt) void keepFirst(versions.store, noteId, before, writtenAt).catch(console.error);
 	};
 
+	const looks = useRef<PageLook>(null as never);
+	looks.current = {
+		font: props.font ?? usualFont,
+		paragraphIndent,
+		spacing,
+		textSize: TEXT_SIZES[textSize],
+		codeSize,
+	};
+
 	useImperativeHandle(
 		props.ref,
 		() => ({
@@ -215,6 +231,7 @@ export function NoteEditor(props: {
 			markdown: () => editor.current?.getMarkdown() ?? "",
 			html: () => editor.current?.getHTML() ?? "",
 			file: (format) => editor.current?.getFile(format) ?? null,
+			look: () => looks.current,
 			find: () => {
 				const api = editor.current;
 				if (!api) return;
@@ -229,6 +246,9 @@ export function NoteEditor(props: {
 			records: () => void editor.current?.review.openRecords(),
 			marks: () => {
 				if (editor.current) marking.current?.toggleMarks(editor.current);
+			},
+			pictures: () => {
+				if (editor.current) hosting.openSettings(editor.current);
 			},
 			flush,
 			api: () => editor.current,

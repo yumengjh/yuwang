@@ -145,7 +145,7 @@ desktop/       电脑版的窗口，用 Rust 写，不在下面的工作区里�
 Cargo.toml         Rust 的工作区，成员是 crates/ 下的每一个
 crates/server/     可选的同步服务器：密钥、用户、在别的电脑上写、AI 工具、公开的笔记，和监听。同步本身在 vendor/yueditor-server
 assets/icon.svg    图标的原图，scripts/icons.sh 生成所有尺寸（需要 macOS）
-vendor/            编辑器和它的插件（画板、待办、剪贴板、助手）、外观、表情字体和正文字体的安装包，yueditor-server 和 yueditor-mcp 的源码，见下
+vendor/            编辑器和它的插件（画板、待办、剪贴板、助手）、外观、表情字体和正文字体的安装包，服务器用的四个 Rust 包的源码，见下
 ```
 
 以后如果用 Rust 写给手机或网页用的性能模块，也放在 `crates/`：计算写在 `crates/core`，不碰系统接口；`crates/wasm` 和 `crates/mobile` 只是很薄的一层，分别给网页和两个原生工程调用。现在还没有这样的模块，所以也没有这几个目录。
@@ -199,11 +199,11 @@ Android 上旧的系统 WebView（低于 105）不支持编辑器的部分样式
 scripts/update-editor.sh /path/to/editor-start
 ```
 
-脚本也会更新 `vendor/yueditor-server` 和 `vendor/yueditor-mcp`，它们是编辑器仓库里 `packages/server-rs` 和 `packages/mcp-rs` 的副本：不要直接改这里，下次更新会被盖掉。改过服务器这部分，用 `scripts/try-mcp.mjs` 走一遍：它自己起一个服务器，同步编的笔记，再像 AI 工具那样去读、提出修改、直接改，看设备收到的对不对。app 里的同步和服务器要一起更新。
+脚本也会更新 `vendor/` 下的四个 Rust 包：`yueditor-server`（同步）、`yueditor-mcp`（AI 工具）、`yueditor-render`（公开的网页）和后两个共用的 `yueditor-script`，它们是编辑器仓库里 `packages/server-rs`、`mcp-rs`、`render-rs`、`script-rs` 的副本：不要直接改这里，下次更新会被盖掉。改过服务器这部分，用 `scripts/try-mcp.mjs` 走一遍：它自己起一个服务器，同步编的笔记，再像 AI 工具那样去读、提出修改、直接改，看设备收到的对不对。app 里的同步和服务器要一起更新。
 
 没有装的有两个。`packages/document`（文档排版和 Word）是有意不要的；它的字体 `packages/fonts` 从 2026-12-29 起装了，给[正文的字体](docs/features.md#字体从哪里来)用。这个包没有构建这一步，很少变。`packages/loading` 在正文还没读到时占位置，这里的正文就在本机，打开就有，用不上。
 
-等 npm 上有 0.3.0 以后，把 `package.json` 里的 `file:vendor/…` 换成版本号，删掉 `vendor/` 里的安装包。`vendor/yueditor-server` 和 `vendor/yueditor-mcp` 要留着，服务器还在用。
+等 npm 上有 0.3.0 以后，把 `package.json` 里的 `file:vendor/…` 换成版本号，删掉 `vendor/` 里的安装包。`vendor/` 里的 Rust 包要留着，服务器还在用。
 
 ## 说明
 

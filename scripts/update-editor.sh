@@ -26,12 +26,13 @@ for part in folio:yueditor board:yueboard todo:yuetodo timetable:yuetimetable im
 	fi
 	echo "$packed, $(du -h "vendor/yumg-$name.tgz" | cut -f1)"
 done
-rsync -a --delete --exclude target --exclude Cargo.lock --exclude .gitignore --exclude conformance.test.ts \
-	"$source/server-rs/" vendor/yueditor-server/
-echo "yueditor-server $(sed -n 's/^version = "\(.*\)"/\1/p' vendor/yueditor-server/Cargo.toml | head -1), source"
-rsync -a --delete --exclude target --exclude Cargo.lock --exclude .gitignore --exclude tests \
-	--exclude 'js/*.mjs' --exclude js/entry.js --exclude js/todos-entry.js --exclude js/timetable-entry.js --exclude js/edit.js --exclude js/blocks.js --exclude js/globals.js --exclude js/fixture.json \
-	"$source/mcp-rs/" vendor/yueditor-mcp/
-# Its neighbour has another name here.
-sed 's|"\.\./server-rs"|"../yueditor-server"|' "$source/mcp-rs/Cargo.toml" > vendor/yueditor-mcp/Cargo.toml
-echo "yueditor-mcp $(sed -n 's/^version = "\(.*\)"/\1/p' vendor/yueditor-mcp/Cargo.toml | head -1), source"
+# Crates come as source, without what only builds or tests them there.
+for crate in server mcp script render; do
+	to="vendor/yueditor-$crate"
+	rsync -a --delete --exclude target --exclude Cargo.lock --exclude .gitignore --exclude tests --exclude '*.test.ts' \
+		--exclude 'js/*.mjs' --exclude 'js/*entry.*' --exclude js/edit.js --exclude js/blocks.js --exclude js/globals.js --exclude js/fixture.json \
+		"$source/$crate-rs/" "$to/"
+	# Its neighbours have other names here.
+	sed -E 's|"\.\./([a-z]+)-rs"|"../yueditor-\1"|' "$source/$crate-rs/Cargo.toml" > "$to/Cargo.toml"
+	echo "yueditor-$crate $(sed -n 's/^version = "\(.*\)"/\1/p' "$to/Cargo.toml" | head -1), source"
+done

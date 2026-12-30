@@ -69,7 +69,7 @@ send() { there "put $id $2 $(sum "$1")" < "$1"; }
 full=$(git rev-parse HEAD); commit=$(git rev-parse --short=9 "$full")
 state=$(ssh_ "$sudo$settings bash -s state" < scripts/deploy-remote.sh) || die "连不上服务器，或者不能用 sudo"
 is() { echo "$state" | awk -v name="$1" -v at="${2:-2}" '$1 == name {print $at}'; }
-SERVER_IS="crates vendor/yueditor-server vendor/yueditor-mcp Cargo.toml Cargo.lock"
+SERVER_IS="crates vendor/yueditor-server vendor/yueditor-mcp vendor/yueditor-script vendor/yueditor-render Cargo.toml Cargo.lock"
 has() { git cat-file -e "$1^{commit}" 2> /dev/null; }
 # The server from that commit is the same as the one from here.
 same_server() { has "$1" && git diff --quiet "$1" "$full" -- $SERVER_IS; }

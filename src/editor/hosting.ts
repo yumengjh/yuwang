@@ -5,13 +5,14 @@ import "@yumg/yueimages/style.css";
 
 /**
  * Pictures of notes in a place of one's own. Off until one is chosen, on the
- * page of settings or in a note. What was chosen is kept with what the other
+ * page of settings or from the menu of a note. What was chosen is kept with what the other
  * plugins keep, see storage.ts; so it is synced like that, and the keys only
  * where one asked for it.
  */
 
 export const PROVIDERS = [github(), s3()];
-export const hosting = imageHosting({ providers: PROVIDERS });
+/** In a note it is in the menu of the note: this app shows no settings of the editor. */
+export const hosting = imageHosting({ providers: PROVIDERS, settings: false });
 
 /** In this app a document is a note. */
 const inNotes = (text: string) => text.replaceAll("文档", "笔记");

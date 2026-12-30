@@ -489,9 +489,9 @@ export function NoteScreen({ noteId, notebookId, fresh, at, show }: Props) {
 		icon: GLOBE,
 		opens: true,
 		run: () =>
-			askPublic(menuAnchor.current, noteId, async () => {
-				const html = await editor.current?.file("html")?.text();
-				return html ? { title: findAny(noteId)?.title ?? "", html } : null;
+			askPublic(menuAnchor.current, noteId, () => {
+				const { current } = editor;
+				return current && { title: findAny(noteId)?.title ?? "", blocks: current.document(), look: current.look() };
 			}),
 	};
 	const menu = (anchor: Anchor) => {
@@ -580,6 +580,7 @@ export function NoteScreen({ noteId, notebookId, fresh, at, show }: Props) {
 							opens: true,
 							run: () => fontMenu(anchor),
 						},
+						...(readOnly ? [] : [{ label: "图片存放…", icon: "image" as const, opens: true, run: () => editor.current?.pictures() }]),
 						{ label: "版本历史", icon: "history", run: () => editor.current?.history() },
 						{ label: "审阅…", icon: "scribble", opens: true, run: () => reviewMenu(anchor) },
 						...(assistant ? [{ label: "全部标记", icon: "list" as const, disabled: other, run: () => editor.current?.marks() }] : []),

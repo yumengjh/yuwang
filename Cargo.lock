@@ -1964,15 +1964,33 @@ dependencies = [
  "hmac",
  "image",
  "rmcp",
- "rquickjs",
  "serde",
  "serde_json",
  "sha2",
  "tokio",
  "ureq",
  "url",
+ "yueditor-script",
  "yueditor-server",
  "zeroize",
+]
+
+[[package]]
+name = "yueditor-render"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "sha2",
+ "yueditor-script",
+]
+
+[[package]]
+name = "yueditor-script"
+version = "0.1.0"
+dependencies = [
+ "getrandom 0.4.3",
+ "rquickjs",
 ]
 
 [[package]]
@@ -2002,6 +2020,7 @@ dependencies = [
  "sha2",
  "tokio",
  "yueditor-mcp",
+ "yueditor-render",
  "yueditor-server",
 ]
 

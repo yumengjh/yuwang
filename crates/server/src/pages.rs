@@ -1,6 +1,7 @@
-//! Notes that anybody may read who has the address: `/p/<id>`. The app makes
-//! the page; here it is only kept and given out, apart from the notes, which
-//! this server cannot open. See docs/public-notes.md.
+//! Notes that anybody may read who has the address: `/p/<id>`. The app sends
+//! what the note has in it, and here the editor's own renderer makes the page
+//! of it. That is kept apart from the notes, which this server cannot open. See
+//! docs/public-notes.md.
 
 use std::collections::HashSet;
 use std::io::Write;
@@ -13,11 +14,13 @@ use axum::http::{header, HeaderMap, HeaderName, HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post, put};
 use axum::Router;
-use rusqlite::{Connection, OptionalExtension};
+use rusqlite::{Connection, OptionalExtension, Row};
 use serde::{Deserialize, Serialize};
+use serde_json::value::RawValue;
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use tokio::task::spawn_blocking;
+use yueditor_render::{version as renderer, Document, Failure, Look, Renderer};
 use yueditor_server::blobs::{BlobStore, DiskStore};
 use yueditor_server::http::{file_body, next_part};
 use yueditor_server::{Error, ErrorCode, Result};
@@ -25,7 +28,9 @@ use yueditor_server::{Error, ErrorCode, Result};
 use crate::keys::random;
 use crate::server::{bearer, Core};
 
-/// `files` is what the page names, as JSON, see [`Named`].
+/// `blocks` is the note as the editor has it, `html` the page that was made of
+/// it by the renderer of the version `made_by`. `files` is what it names, as
+/// JSON, see [`Named`].
 const SCHEMA: &str = "
 CREATE TABLE IF NOT EXISTS yuwang_pages (
     id TEXT NOT NULL PRIMARY KEY,
@@ -34,7 +39,10 @@ CREATE TABLE IF NOT EXISTS yuwang_pages (
     title TEXT NOT NULL,
     version TEXT NOT NULL,
     listed INTEGER NOT NULL,
+    blocks TEXT NOT NULL,
+    look TEXT NOT NULL,
     html TEXT NOT NULL,
+    made_by TEXT NOT NULL,
     files TEXT NOT NULL,
     made_at INTEGER NOT NULL DEFAULT (unixepoch()),
     changed_at INTEGER NOT NULL DEFAULT (unixepoch()),
@@ -48,9 +56,10 @@ CREATE TABLE IF NOT EXISTS yuwang_page_files (
     PRIMARY KEY (user, file)
 ) WITHOUT ROWID";
 
-const MOST_HTML: usize = 8 << 20;
-/// The page as JSON, where many characters are written with two.
-const MOST_BODY: usize = 2 * MOST_HTML + (1 << 20);
+const MOST_BLOCKS: usize = 8 << 20;
+const MOST_HTML: usize = 16 << 20;
+/// With what is around the blocks.
+const MOST_BODY: usize = MOST_BLOCKS + (1 << 20);
 const MOST_FILE: u64 = 100 << 20;
 const MOST_FILES: usize = 1000;
 const MOST_PAGES: i64 = 500;
@@ -101,13 +110,17 @@ struct Sent {
     version: String,
     #[serde(default)]
     listed: bool,
-    html: String,
+    /// As the editor has them; pictures and attachments by their name in `files`.
+    blocks: Box<RawValue>,
+    #[serde(default)]
+    look: Look,
     #[serde(default)]
     files: Vec<Named>,
 }
 
 pub struct Pages {
     db: Mutex<Connection>,
+    renderer: Renderer,
     files: DiskStore,
 }
 
@@ -141,6 +154,15 @@ fn disposition(how: &str, saved: Option<&str>) -> String {
     format!("{how}; filename*=UTF-8''{}", saved.bytes().map(write).collect::<String>())
 }
 
+fn not_made(failure: Failure) -> Error {
+    match failure {
+        Failure::TooLarge => Error::new(ErrorCode::TooLarge, "The note is too large for a page"),
+        // Said by what the note has in it.
+        Failure::Failed => Error::bad_request("No page can be made of this"),
+        failure => Error::internal(failure),
+    }
+}
+
 fn missing() -> Error {
     Error::new(ErrorCode::NotFound, "There is no such page, or not any more")
 }
@@ -150,7 +172,17 @@ impl Pages {
     pub fn open(path: &str, folder: PathBuf) -> Result<Self> {
         let db = Connection::open(path).map_err(Error::internal)?;
         db.execute_batch(SCHEMA).map_err(Error::internal)?;
-        Ok(Self { db: Mutex::new(db), files: DiskStore::open(folder)? })
+        let renderer = Renderer::new(&[]).map_err(Error::internal)?;
+        Ok(Self { db: Mutex::new(db), renderer, files: DiskStore::open(folder)? })
+    }
+
+    /// One after the other: a long note takes a second, and memory for a while.
+    fn make(&self, title: &str, blocks: &str, look: Look) -> Result<String> {
+        let html = self.renderer.page(&Document { blocks, title, language: "zh", look }).map_err(not_made)?;
+        if html.len() > MOST_HTML {
+            return Err(not_made(Failure::TooLarge));
+        }
+        Ok(html)
     }
 
     fn db(&self) -> MutexGuard<'_, Connection> {
@@ -206,7 +238,7 @@ impl Pages {
         if note.is_empty() || note.len() > 128 || sent.title.len() > 2000 || sent.version.len() > 200 {
             return Err(Error::bad_request("The note, its title or its version is too long"));
         }
-        if sent.html.len() > MOST_HTML || sent.files.len() > MOST_FILES {
+        if sent.blocks.get().len() > MOST_BLOCKS || sent.files.len() > MOST_FILES {
             return Err(Error::new(ErrorCode::TooLarge, "The page is too large"));
         }
         if !sent.files.iter().all(|each| {
@@ -218,6 +250,9 @@ impl Pages {
         if let Some(file) = lacking.map_err(Error::internal)?.first() {
             return Err(Error::bad_request(format!("The file {file} is not here")));
         }
+        let blocks = sent.blocks.get();
+        let html = self.make(&sent.title, blocks, sent.look.clone())?;
+        let look = serde_json::to_string(&sent.look).map_err(Error::internal)?;
         let files = serde_json::to_string(&sent.files).map_err(Error::internal)?;
         let before = self.named(user, note)?;
         let id = {
@@ -234,11 +269,24 @@ impl Pages {
             }
             let id = old.map_or_else(|| random(16), Ok)?;
             db.execute(
-                "INSERT INTO yuwang_pages (id, user, note, title, version, listed, html, files)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                "INSERT INTO yuwang_pages (id, user, note, title, version, listed, blocks, look, html, made_by, files)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                  ON CONFLICT (user, note) DO UPDATE SET title = excluded.title, version = excluded.version,
-                 listed = excluded.listed, html = excluded.html, files = excluded.files, changed_at = unixepoch()",
-                (&id, user, note, &sent.title, &sent.version, sent.listed, &sent.html, files),
+                 listed = excluded.listed, blocks = excluded.blocks, look = excluded.look, html = excluded.html,
+                 made_by = excluded.made_by, files = excluded.files, changed_at = unixepoch()",
+                (
+                    &id,
+                    user,
+                    note,
+                    &sent.title,
+                    &sent.version,
+                    sent.listed,
+                    blocks,
+                    look,
+                    html,
+                    renderer(),
+                    files,
+                ),
             )
             .map_err(Error::internal)?;
             id
@@ -314,16 +362,54 @@ impl Pages {
     }
 
     /// Only of somebody who still has a key here.
-    fn page(&self, id: &str) -> rusqlite::Result<Option<Page>> {
-        self.db()
+    fn page(&self, id: &str) -> Result<Option<Page>> {
+        let found = self
+            .db()
             .prepare_cached(
-                "SELECT html, version, changed_at, listed FROM yuwang_pages
+                "SELECT html, version, changed_at, listed, made_by FROM yuwang_pages
                  WHERE id = ? AND user IN (SELECT user FROM yuwang_keys)",
-            )?
-            .query_row([id], |row| {
-                Ok(Page { html: row.get(0)?, version: row.get(1)?, changed: row.get(2)?, listed: row.get(3)? })
+            )
+            .and_then(|mut query| {
+                let page = |row: &Row| {
+                    let page = Page {
+                        html: row.get(0)?,
+                        version: row.get(1)?,
+                        changed: row.get(2)?,
+                        listed: row.get(3)?,
+                    };
+                    Ok((page, row.get::<_, String>(4)? != renderer()))
+                };
+                query.query_row([id], page).optional()
             })
-            .optional()
+            .map_err(Error::internal)?;
+        let Some((mut page, is_old)) = found else { return Ok(None) };
+        if is_old {
+            match self.make_again(id, &page) {
+                Ok(html) => page.html = html,
+                // The one from before is better than none.
+                Err(error) => eprintln!("a page could not be made again: {error}"),
+            }
+        }
+        Ok(Some(page))
+    }
+
+    /// This server is newer than the page, and would make another one of the same note.
+    fn make_again(&self, id: &str, page: &Page) -> Result<String> {
+        let (title, blocks, look): (String, String, String) = self
+            .db()
+            .query_row("SELECT title, blocks, look FROM yuwang_pages WHERE id = ?", [id], |row| {
+                Ok((row.get(0)?, row.get(1)?, row.get(2)?))
+            })
+            .map_err(Error::internal)?;
+        let html = self.make(&title, &blocks, serde_json::from_str(&look).unwrap_or_default())?;
+        // Unless another one has come in the meantime.
+        self.db()
+            .execute(
+                "UPDATE yuwang_pages SET html = ?, made_by = ? WHERE id = ? AND version = ? AND changed_at = ?",
+                (&html, renderer(), id, &page.version, page.changed),
+            )
+            .map_err(Error::internal)?;
+        Ok(html)
     }
 
     fn file(&self, id: &str, name: &str) -> Result<Option<(String, Named)>> {
@@ -477,13 +563,14 @@ fn gone() -> Response {
 }
 
 async fn show(State(pages): State<Arc<Pages>>, Path(id): Path<String>, headers: HeaderMap) -> Response {
-    match blocking(move || pages.page(&id).map_err(Error::internal)).await {
+    match blocking(move || pages.page(&id)).await {
         Ok(Some(page)) => {
-            let tag: String = Sha256::digest(format!("{} {} {}", page.changed, page.listed, page.version))
-                .iter()
-                .take(12)
-                .map(|byte| format!("{byte:02x}"))
-                .collect();
+            let tag: String =
+                Sha256::digest(format!("{} {} {} {}", page.changed, page.listed, page.version, renderer()))
+                    .iter()
+                    .take(12)
+                    .map(|byte| format!("{byte:02x}"))
+                    .collect();
             let response = if is_known(&headers, &tag) {
                 StatusCode::NOT_MODIFIED.into_response()
             } else {

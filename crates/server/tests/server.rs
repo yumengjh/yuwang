@@ -696,9 +696,11 @@ impl Server {
         (status, body)
     }
 
-    fn publish(&self, note: &str, key: &str, html: &str, files: &str) -> (u16, String) {
+    /// A note of one paragraph.
+    fn publish(&self, note: &str, key: &str, text: &str, files: &str) -> (u16, String) {
+        let blocks = format!(r#"[{{"id":"a","type":"paragraph","props":{{}},"content":[{{"text":"{text}"}}]}}]"#);
         let body =
-            format!(r#"{{"title":"A trip","version":"1","listed":false,"html":"{html}","files":[{files}]}}"#);
+            format!(r#"{{"title":"A trip","version":"1","listed":false,"blocks":{blocks},"files":[{files}]}}"#);
         self.pages("PUT", &format!("/notes/{note}"), Some(key), &body)
     }
 
@@ -719,12 +721,13 @@ fn a_public_note_can_be_read_by_anybody_until_it_is_taken_back() {
     assert_eq!(server.pages("PUT", &format!("/files/{HELLO}"), Some(&key), "hello").0, 204);
     assert!(!server.pages("POST", "/missing", Some(&key), &asked).1.contains(HELLO));
 
-    let (status, body) = server.publish("trip", &key, "<p>first</p>", &named);
+    let (status, body) = server.publish("trip", &key, "first", &named);
     assert_eq!(status, 200, "{body}");
     let id = value(&body, "id");
     assert_eq!(id.len(), 16);
     let (status, headers, page) = server.visit(&format!("{id}/"));
-    assert_eq!((status, page.as_str()), (200, "<p>first</p>"));
+    assert!(status == 200 && page.contains("<title>A trip</title>") && page.contains("<p>first</p>"), "{page}");
+    assert!(!page.contains("<script"));
     for header in [
         "content-type: text/html; charset=utf-8",
         "default-src 'none'",
@@ -747,9 +750,9 @@ fn a_public_note_can_be_read_by_anybody_until_it_is_taken_back() {
     assert_eq!(server.visit(&format!("{id}/2.png")).0, 404);
 
     // Another time the address stays, and what is not used any more goes.
-    let (_, body) = server.publish("trip", &key, "<p>second</p>", "");
+    let (_, body) = server.publish("trip", &key, "second", "");
     assert_eq!(value(&body, "id"), id);
-    assert_eq!(server.visit(&format!("{id}/")).2, "<p>second</p>");
+    assert!(server.visit(&format!("{id}/")).2.contains("<p>second</p>"));
     assert_eq!(server.visit(&format!("{id}/1.png")).0, 404);
     assert!(server.pages("POST", "/missing", Some(&key), &asked).1.contains(HELLO));
     let folder = server.data.with_extension("pages").join("alice");
@@ -773,7 +776,7 @@ fn public_notes_belong_to_who_made_them() {
     let (_, other) = server.publish("note", &bob, "of-bob", "");
     assert_ne!(value(&other, "id"), id);
     assert_eq!(server.pages("DELETE", "/notes/note", Some(&bob), "").0, 200);
-    assert_eq!(server.visit(&format!("{id}/")).2, "of-alice");
+    assert!(server.visit(&format!("{id}/")).2.contains("<p>of-alice</p>"));
     assert!(!server.pages("GET", "", Some(&bob), "").1.contains(&id));
     for (method, route) in [("GET", ""), ("POST", "/missing"), ("PUT", "/notes/note"), ("DELETE", "/notes/note")] {
         assert_eq!(server.pages(method, route, None, "{}").0, 401, "{method} {route}");
@@ -812,6 +815,31 @@ fn a_page_that_is_known_is_not_sent_again() {
     let ask = format!("GET /p/{id}/ HTTP/1.1\r\nIf-None-Match: {tag}");
     let (status, _, body) = server.send(&ask, None, "");
     assert_eq!((status, body.as_str()), (304, ""));
+}
+
+#[test]
+fn a_page_looks_as_the_note_and_as_this_server_would_make_it() {
+    let server = Server::with_pages("public-look");
+    let key = server.key("alice");
+    let send = |look: &str, blocks: &str| {
+        let body = format!(r#"{{"title":"A","version":"1","blocks":{blocks},"look":{look}}}"#);
+        server.pages("PUT", "/notes/note", Some(&key), &body)
+    };
+    let picture = r#"[{"id":"a","type":"image","props":{"src":"1","alt":"x"}}]"#;
+    let (status, body) = send(r#"{"font":"kai","textSize":20}"#, picture);
+    assert_eq!(status, 200, "{body}");
+    let id = value(&body, "id");
+    let (_, _, page) = server.visit(&format!("{id}/"));
+    assert!(page.contains("data-font=\"kai\"") && page.contains("--page-text:20px") && page.contains("src=\"1\""));
+    assert_eq!(send(r#"{"font":"url(x)"}"#, "[]").0, 400);
+    assert_eq!(send("{}", "{").0, 400);
+
+    // Made by an older one.
+    let db = rusqlite::Connection::open(&server.data).unwrap();
+    db.execute("UPDATE yuwang_pages SET html = 'old', made_by = 'before'", []).unwrap();
+    assert_eq!(server.visit(&format!("{id}/")).2, page);
+    let made: String = db.query_row("SELECT html FROM yuwang_pages", [], |row| row.get(0)).unwrap();
+    assert_eq!(made, page);
 }
 
 #[test]

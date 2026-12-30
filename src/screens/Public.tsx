@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { closeOverlay, showOverlay } from "../app/router";
 import { longDate } from "../data/dates";
 import { useLibrary } from "../data/library";
-import { addressOf, loadPages, type PublicPage, publish, takeBack, usePublicPages, versionOf } from "../editor/pages";
+import { addressOf, loadPages, type PublicPage, publish, takeBack, usePublicPages, versionOf, type Written } from "../editor/pages";
 import { Problem, Step, useTask } from "./connecting";
 
 /** Only this app needs it; drawn as the package's icons are. */
@@ -25,7 +25,7 @@ export const GLOBE = (
 );
 
 /** The note as others would see it now; null: it is not there to be read. */
-type Written = () => Promise<{ title: string; html: string } | null>;
+type Read = () => Written | null;
 
 const copyAddress = async (page: PublicPage) => {
 	try {
@@ -52,13 +52,13 @@ const askTakeBack = ({ note, title }: PublicPage) =>
 		{ modal: true },
 	);
 
-function Begin({ noteId, written }: { noteId: string; written: Written }) {
+function Begin({ noteId, written }: { noteId: string; written: Read }) {
 	const [listed, setListed] = useState(false);
 	const task = useTask();
 	const start = () =>
 		void task.run(async () => {
-			const now = await written();
-			if (now) await publish(noteId, now.title, now.html, listed);
+			const now = written();
+			if (now) await publish(noteId, now, listed);
 		});
 	return (
 		<Step title="公开这篇笔记" onSubmit={start}>
@@ -85,24 +85,22 @@ const Listed = (props: { on: boolean; onChange(on: boolean): void }) => (
 	</div>
 );
 
-function Going({ page, written }: { page: PublicPage; written: Written }) {
+function Going({ page, written }: { page: PublicPage; written: Read }) {
 	const task = useTask();
 	const [isNew, setNew] = useState<boolean | null>(null);
 	useEffect(() => {
 		let here = true;
-		void written().then(async (now) => {
-			const version = now && (await versionOf(now.html));
-			if (here) setNew(version !== null && (version !== page.version || now?.title !== page.title));
-		});
+		const now = written();
+		if (now) void versionOf(now).then((version) => here && setNew(version !== page.version));
 		return () => {
 			here = false;
 		};
 	}, [written, page]);
 	const again = (listed: boolean, said: string) =>
 		void task.run(async () => {
-			const now = await written();
+			const now = written();
 			if (!now) return;
-			await publish(page.note, now.title, now.html, listed);
+			await publish(page.note, now, listed);
 			toast(said);
 		});
 	const address = addressOf(page);
@@ -142,7 +140,7 @@ function Going({ page, written }: { page: PublicPage; written: Written }) {
 	);
 }
 
-function PublicPanel({ anchor, noteId, written }: { anchor: Anchor; noteId: string; written: Written }) {
+function PublicPanel({ anchor, noteId, written }: { anchor: Anchor; noteId: string; written: Read }) {
 	const all = usePublicPages();
 	useEffect(() => void loadPages(), []);
 	const page = all.state === "ready" ? all.pages.find(({ note }) => note === noteId) : undefined;
@@ -172,7 +170,7 @@ function PublicPanel({ anchor, noteId, written }: { anchor: Anchor; noteId: stri
 	);
 }
 
-export const askPublic = (anchor: Anchor, noteId: string, written: Written) =>
+export const askPublic = (anchor: Anchor, noteId: string, written: Read) =>
 	showOverlay(<PublicPanel anchor={anchor} noteId={noteId} written={written} />);
 
 /** Those that are public now, on the page of the sync: also of notes that are deleted. */
