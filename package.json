@@ -33,6 +33,7 @@
     "@yumg/yueimages": "file:vendor/yumg-yueimages.tgz",
     "@yumg/yuemath": "file:vendor/yumg-yuemath.tgz",
     "@yumg/yuemermaid": "file:vendor/yumg-yuemermaid.tgz",
+    "@yumg/yuepaper": "file:vendor/yumg-yuepaper.tgz",
     "@yumg/yuetimetable": "file:vendor/yumg-yuetimetable.tgz",
     "@yumg/yuetodo": "file:vendor/yumg-yuetodo.tgz",
     "react": "19.2.8",

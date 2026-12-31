@@ -36,6 +36,8 @@ function lineOf({ type }: Block, text: string) {
 	if (type === "timetable" || type === "mermaid") return "";
 	return type === "code" ? text.split("\n")[0] : text.replace(/\s*\n\s*/g, " ");
 }
+/** What is behind the text: nothing that is written, and alone not a note. */
+const behind = (block: Block) => block.type === "paper";
 /** Lies on the note, and takes no place in its text. */
 const lies = (block: Block) => block.type === "sticker" && (block.props as { place?: string }).place === "free";
 
@@ -48,6 +50,7 @@ export function summarize(document: NoteDocument): Summary | null {
 	let sticker: Picture | undefined;
 	let drawn = false;
 	for (const block of document as Block[]) {
+		if (behind(block)) continue;
 		// Decoration: it is only told where there is nothing else.
 		if (block.type === "sticker") {
 			const { src } = block.props as { src?: string };
@@ -115,7 +118,7 @@ function lessonLines(block: Block) {
 
 /** For other apps: the text as it looks, without any marks of Markdown. */
 export function toPlainText(document: NoteDocument) {
-	const blocks = (document as Block[]).filter((block) => !lies(block) && (block.type !== "ink" || textOf(block).trim()));
+	const blocks = (document as Block[]).filter((block) => !behind(block) && !lies(block) && (block.type !== "ink" || textOf(block).trim()));
 	// What was drawn between two items does not begin the list anew.
 	const inText = blocks.filter((block) => block.type !== "ink");
 	const ordinals = new Map(listOrdinals(inText).map((ordinal, i) => [inText[i], ordinal]));

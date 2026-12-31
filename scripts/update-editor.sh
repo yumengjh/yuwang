@@ -6,11 +6,11 @@
 set -e
 cd "$(dirname "$0")/.."
 source="${1:?path of the editor-start repository}/packages"
-for part in folio:react.js board:block.js todo:tasks.js timetable:lessons.js math:index.js mermaid:index.js images:index.js clipboard:index.js agent:index.js float-glass:react.js; do
+for part in folio:react.js board:block.js todo:tasks.js timetable:lessons.js math:index.js mermaid:index.js paper:index.js images:index.js clipboard:index.js agent:index.js float-glass:react.js; do
 	IFS=: read -r folder entry <<< "$part"
 	[ -f "$source/$folder/dist/$entry" ] || { echo "build it first: $source/$folder/dist is missing"; exit 1; }
 done
-for part in folio:yueditor board:yueboard todo:yuetodo timetable:yuetimetable math:yuemath mermaid:yuemermaid images:yueimages clipboard:yueclipboard agent:yueagent \
+for part in folio:yueditor board:yueboard todo:yuetodo timetable:yuetimetable math:yuemath mermaid:yuemermaid paper:yuepaper images:yueimages clipboard:yueclipboard agent:yueagent \
 	float-glass:float-glass emoji:yueditor-emoji fonts:yuedoc-fonts; do
 	IFS=: read -r folder name <<< "$part"
 	packed=$(npm pack "$source/$folder" --pack-destination vendor --ignore-scripts --silent | tail -1)

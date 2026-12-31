@@ -34,7 +34,7 @@ import { type OpenDocument, type OpenNote, openNotes, useRunningSync } from "../
 import { hasRecords, loadRecords } from "../editor/records";
 import { forgetKept } from "../editor/storage";
 import { inboxOf } from "../editor/todo";
-import { MOUSE, VIEWS, type View } from "../editor/options";
+import { MOUSE, PAPERS, paperIn, setPaper, VIEWS, type View } from "../editor/options";
 import { platform } from "../platform";
 import { copy } from "../platform/copy";
 import { withMod } from "../platform/keys";
@@ -420,8 +420,23 @@ export function NoteScreen({ noteId, notebookId, fresh, at, show }: Props) {
 				]}
 			/>,
 		);
+	const paperMenu = (anchor: Anchor) => {
+		const api = editor.current?.api();
+		if (!api) return;
+		const now = paperIn(api);
+		showOverlay(
+			<Menu
+				anchor={anchor}
+				label="页面背景"
+				onBack={() => ownMenu(anchor)}
+				groups={[PAPERS.map(([paper, label]) => ({ label, checked: paper === now, run: () => void setPaper(api, paper) }))]}
+			/>,
+		);
+	};
 	/** What is this note's alone. */
-	const ownMenu = (anchor: Anchor) =>
+	const ownMenu = (anchor: Anchor) => {
+		const api = editor.current?.api();
+		const paper = api ? paperIn(api) : "none";
 		showOverlay(
 			<Menu
 				anchor={anchor}
@@ -435,6 +450,16 @@ export function NoteScreen({ noteId, notebookId, fresh, at, show }: Props) {
 							opens: true,
 							run: () => fontMenu(anchor),
 						},
+						...(readOnly
+							? []
+							: [
+									{
+										label: paper === "none" ? "页面背景…" : `页面背景：${new Map(PAPERS).get(paper)}`,
+										icon: "grid" as const,
+										opens: true,
+										run: () => paperMenu(anchor),
+									},
+								]),
 						...(readOnly ? [] : [{ label: "图片存放…", icon: "image" as const, opens: true, run: () => editor.current?.pictures() }]),
 						...(note?.tasks?.length
 							? [
@@ -463,6 +488,7 @@ export function NoteScreen({ noteId, notebookId, fresh, at, show }: Props) {
 				]}
 			/>,
 		);
+	};
 	/** What is shown of changes that wait, and what became of them. */
 	const reviewMenu = (anchor: Anchor) => {
 		const api = editor.current?.api();
