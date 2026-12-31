@@ -1,3 +1,4 @@
+import { pageInkReader } from "@yumg/yueboard/reader";
 import { type Block, listOrdinals, plainTextOf } from "@yumg/yueditor/react";
 import { collectTimetables, endOf, lessonsOf, startOf, toTimetable } from "@yumg/yuetimetable/lessons";
 import { collectTasks, dueOf, fromDay, isImportant, timeOf } from "@yumg/yuetodo/tasks";
@@ -12,7 +13,7 @@ export const emptyDocument = (): NoteDocument => [
 	{ id: crypto.getRandomValues(new Uint32Array(2)).join("-"), type: "heading", props: { level: 1 }, content: [] },
 ];
 
-const NAMES: Record<string, string> = { image: "图片", table: "表格", attachment: "附件", code: "代码", board: "画板", sticker: "贴纸", timetable: "课程表" };
+const NAMES: Record<string, string> = { image: "图片", table: "表格", attachment: "附件", code: "代码", board: "画板", sticker: "贴纸", timetable: "课程表", ink: "手绘" };
 const isPart = (type: string): type is NotePart => (NOTE_PARTS as readonly string[]).includes(type);
 
 function pictureOf(block: Block): Picture | undefined {
@@ -22,6 +23,8 @@ function pictureOf(block: Block): Picture | undefined {
 }
 /** Lies on the note, and takes no place in its text. */
 const lies = (block: Block) => block.type === "sticker" && (block.props as { place?: string }).place === "free";
+/** What is written on the notes and shapes that were drawn over the text; strokes say nothing. */
+const inkText = (block: Block) => pageInkReader.blocks[0].schema.plainText(block as never);
 
 /** The first line is the title, the next ones the preview; null when there is nothing. */
 export function summarize(document: NoteDocument): Summary | null {
@@ -30,11 +33,19 @@ export function summarize(document: NoteDocument): Summary | null {
 	const has = new Set<NotePart>();
 	let picture: Picture | undefined;
 	let sticker: Picture | undefined;
+	let drawn = false;
 	for (const block of document as Block[]) {
 		// Decoration: it is only told where there is nothing else.
 		if (block.type === "sticker") {
 			const { src } = block.props as { src?: string };
 			if (src) sticker ??= { src };
+			continue;
+		}
+		// Neither is it a line of the note, but what is written there can be found.
+		if (block.type === "ink") {
+			const text = inkText(block).trim();
+			if (text) lines.push(text);
+			drawn = true;
 			continue;
 		}
 		// The editor knows a timetable only once it was open; notes may come in before.
@@ -49,7 +60,7 @@ export function summarize(document: NoteDocument): Summary | null {
 		if (isPart(block.type)) has.add(block.type);
 		picture ??= pictureOf(block);
 	}
-	if (!shown.length && sticker) shown.push(`[${NAMES.sticker}]`);
+	if (!shown.length && (sticker || drawn)) shown.push(`[${sticker ? NAMES.sticker : NAMES.ink}]`);
 	if (!shown.length) return null;
 	const [title, ...rest] = shown;
 	return {
@@ -93,13 +104,15 @@ function lessonLines(block: Block) {
 
 /** For other apps: the text as it looks, without any marks of Markdown. */
 export function toPlainText(document: NoteDocument) {
-	const blocks = (document as Block[]).filter((block) => !lies(block));
-	const ordinals = listOrdinals(blocks);
+	const blocks = (document as Block[]).filter((block) => !lies(block) && (block.type !== "ink" || inkText(block).trim()));
+	// What was drawn between two items does not begin the list anew.
+	const inText = blocks.filter((block) => block.type !== "ink");
+	const ordinals = new Map(listOrdinals(inText).map((ordinal, i) => [inText[i], ordinal]));
 	return blocks
-		.map((block, i) => {
-			const text = block.type === "timetable" ? lessonLines(block) : plainTextOf(block);
+		.map((block) => {
+			const text = block.type === "timetable" ? lessonLines(block) : block.type === "ink" ? inkText(block) : plainTextOf(block);
 			const { indent = 0, checked } = block.props as { indent?: number; checked?: boolean };
-			const mark = { bulleted: "• ", numbered: `${ordinals[i]}. `, todo: checked ? "☑ " : "☐ " }[block.type];
+			const mark = { bulleted: "• ", numbered: `${ordinals.get(block)}. `, todo: checked ? "☑ " : "☐ " }[block.type];
 			const facts = block.type === "todo" ? factsOf(block) : "";
 			return mark ? "  ".repeat(indent) + mark + text + facts : text || (NAMES[block.type] ? `[${NAMES[block.type]}]` : "");
 		})

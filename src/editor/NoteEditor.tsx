@@ -12,6 +12,7 @@ import "./board";
 import { createAssistant, takeAsked } from "./assistant";
 import { HOSTING_WORDS, hosting } from "./hosting";
 import { noteImages } from "./images";
+import { inkCover } from "./ink";
 import type { PageLook } from "./pages";
 import { MOUSE, PLUGINS, type View } from "./options";
 import { recordsOf } from "./records";
@@ -327,6 +328,7 @@ export function NoteEditor(props: {
 				toolbar={MOUSE ? TOOLS : false}
 				toolbarPlacement={toolbar === "bottom" ? "bottom" : "top"}
 				statusbar={false}
+				cover={inkCover}
 				versions={versions}
 				review={review}
 				sync={props.sync}
