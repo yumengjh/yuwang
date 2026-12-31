@@ -256,6 +256,27 @@ async function walk(address, headers) {
 	await versionSync.sync("n1");
 	const kept = (await versions.list("n1")).find((version) => version.createdBy === "放手");
 	assert.equal(kept.stats.blocks, trip.length + 1);
+	// Formulas and diagrams are blocks here too, and none is written that cannot be drawn.
+	const drawn = await ask(hand, "create_note", {
+		notebook: "b1",
+		markdown: '# 画\n\n由 $x^2$ 得，票价 \\$5。\n\n$$\ny = 2\n$$\n\n```mermaid\npie\n  "甲" : 1\n```',
+		why: "新的",
+	});
+	assert.equal(drawn.error, undefined);
+	const seen = await ask(hand, "read_note", { id: drawn.id });
+	const [, , formula, diagram] = seen.blocks;
+	assert.deepEqual([formula.markdown, diagram.markdown], ["$$\ny = 2\n$$", '```mermaid\npie\n  "甲" : 1\n```']);
+	const wrongly = async (name, args) => (await ask(hand, name, { id: drawn.id, why: "画", ...args })).error;
+	assert.match(await wrongly("set_diagram", { block: diagram.id, code: "flowchart TD\n  A[甲 --> B" }), /Line 2/);
+	assert.match(await wrongly("set_formula", { block: formula.id, tex: "\\foo" }), /\\foo is not known/);
+	assert.match(await wrongly("edit_note", { edits: [{ old: "$x^2$", new: "$x^{2$" }] }), /cannot be shown/);
+	assert.equal((await ask(hand, "set_diagram", { id: drawn.id, block: diagram.id, code: "flowchart TD\n  甲 --> 乙", why: "画" })).status, "applied");
+	assert.equal((await ask(hand, "set_formula", { id: drawn.id, block: formula.id, tex: "y = \\frac{a}{b}", why: "画" })).status, "applied");
+	await library.sync();
+	const [, words, ...pictures] = notes.get(drawn.id).blocks;
+	assert.deepEqual(words.content, [{ text: "由 " }, { text: "x^2", marks: { "x-math": true } }, { text: " 得，票价 $5。" }]);
+	assert.deepEqual(pictures.map(({ props }) => props), [{ tex: "y = \\frac{a}{b}" }, { code: "flowchart TD\n  甲 --> 乙" }]);
+
 	// And the device goes on writing on top of that.
 	notes.get("n1").blocks[2] = text("p", "周六去爬山。");
 	notes.get("n1").props = { ...notes.get("n1").props, updatedAt: Date.now() + 1000 };

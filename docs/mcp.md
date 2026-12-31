@@ -414,7 +414,7 @@ yuwang-server agent log 工作助手
 
 ## 工具
 
-一共 57 个，都是包里通用的；只读的密钥列出 17 个。其中列出、新建、改名、删除本子和移动笔记这 5 个，是因为这里说明了自己有本子才有的（`crates/server/src/agents.rs` 的 `NAMES`）：编辑器本身没有文件夹，包里默认不给。待办的 4 个和贴纸的 4 个也是这样打开的；课程表的 3 个由块自己带来，装上 `script::TIMETABLE` 就有。每个给什么、有什么限制见[包的说明](../vendor/yueditor-mcp/README.md#工具)。`tools/list` 只列这把密钥用得上的，顺序固定。
+一共 59 个，都是包里通用的；只读的密钥列出 17 个。其中列出、新建、改名、删除本子和移动笔记这 5 个，是因为这里说明了自己有本子才有的（`crates/server/src/agents.rs` 的 `NAMES`）：编辑器本身没有文件夹，包里默认不给。待办的 4 个和贴纸的 4 个也是这样打开的；课程表的 3 个、公式和图表各 1 个由块自己带来，装上 `script::TIMETABLE`、`script::MATH`、`script::MERMAID` 就有。每个给什么、有什么限制见[包的说明](../vendor/yueditor-mcp/README.md#工具)。`tools/list` 只列这把密钥用得上的，顺序固定。
 
 | 要做的事 | 查 | 加 | 改 | 去掉、拿回来 |
 | --- | --- | --- | --- | --- |
@@ -424,6 +424,7 @@ yuwang-server agent log 工作助手
 | 待办 | `list_todos` | `add_todos` | `update_todos` | `delete_todos` |
 | 图片、附件 | `list_files`、`get_file` | `add_file` | `crop_picture`，当成块来移动 | 当成块来删 |
 | 课程表 | `read_timetable` | `set_timetable` | `update_timetable` | 用编辑笔记的工具 |
+| 公式、图表 | 读笔记就有源码 | `set_formula`、`set_diagram`，或直接写在 Markdown 里 | 同左 | 用编辑笔记的工具 |
 | 历史版本 | `list_versions`、`compare_versions`，读的工具都能带 `version` | `save_version` | — | `restore_version` |
 | 统计 | `count_notes` | | | |
 | 贴纸 | `list_stickers`、`look_at_stickers` | `add_sticker` | `name_stickers` | 当成块来删 |
@@ -461,6 +462,7 @@ yuwang-server agent log 工作助手
 ### 待办
 
 - 课程表的三个工具是它那种块自己带来的，服务器装上脚本就有，`NAMES` 里不用写：`read_timetable`（整张，或某天、某周的课，不写是哪篇就看全部笔记）、`set_timetable`、`update_timetable`，和助手的一样，规则在编辑器仓库的 `packages/mcp-rs/README.md`。普通的读写也行：在笔记里是一段 ```` ```timetable ```` 的文字，写回去还是课程表。服务器的脚本里要有 `script::TIMETABLE`（`agents.rs`），少了它会被当成代码块。**服务器比 app 旧时也是这样**，所以两个要一起更新。
+- `set_formula` 和 `set_diagram` 也是块自己带来的（`script::MATH`、`script::MERMAID`）。平时不用它们也行：公式在笔记里是 `$…$`、`$$…$$`，图表是 ```` ```mermaid ````。**不管用哪个工具，写进笔记之前都先画一遍**，画不出来就不写，告诉 agent 错在第几行、该是什么；原来就错着的不挡别的修改。检查图表的引擎碰到图时才装上，约 0.15 秒，闲一分钟后收掉。
 - `list_todos` 每次把有待办的笔记打开算一遍，不另外存。分到哪个列表、怎么排序，和「待办」页面用同一份代码（`@yumg/yuetodo`）。
 - 今天是哪天要 agent 说（`today`）：服务器不知道你在哪个时区，不说就按 UTC，凌晨会差一天。
 - 日期、时间、星在 Markdown 里写成 `- [ ] 交报告 ⏰ 2026-12-30 09:30 📅 2026-12-30 ⏫`，读和写都认。**2026-12-26 之前这里写着能用，其实没有**：服务器上只有编辑器的核心，没有待办的插件，agent 看不到日期，它写的日期也只是文字。现在服务器带上了插件。

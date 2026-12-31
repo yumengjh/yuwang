@@ -12,13 +12,26 @@ export const emptyDocument = (): NoteDocument => [
 	{ id: crypto.getRandomValues(new Uint32Array(2)).join("-"), type: "heading", props: { level: 1 }, content: [] },
 ];
 
-const NAMES: Record<string, string> = { image: "图片", table: "表格", attachment: "附件", code: "代码", board: "画板", sticker: "贴纸", timetable: "课程表" };
+const NAMES: Record<string, string> = { image: "图片", table: "表格", attachment: "附件", code: "代码", board: "画板", sticker: "贴纸", timetable: "课程表", math: "公式", mermaid: "图表" };
 const isPart = (type: string): type is NotePart => (NOTE_PARTS as readonly string[]).includes(type);
 
 function pictureOf(block: Block): Picture | undefined {
 	const { src, data } = block.props as { src?: string; data?: object };
 	if (block.type === "image" && src) return { src };
 	if (block.type === "board" && data) return { board: data };
+}
+/** The editor knows the blocks of its plugins only once it was open; notes may come in before. */
+function textOf(block: Block): string {
+	const { tex, code } = block.props as { tex?: unknown; code?: unknown };
+	if (block.type === "timetable") return lessonLines(block);
+	if (block.type === "math") return String(tex ?? "");
+	if (block.type === "mermaid") return String(code ?? "");
+	return plainTextOf(block);
+}
+/** What of it is a line of the note; of the others there is only the name. They are searched for, too. */
+function lineOf({ type }: Block, text: string) {
+	if (type === "timetable" || type === "mermaid") return "";
+	return type === "code" ? text.split("\n")[0] : text.replace(/\s*\n\s*/g, " ");
 }
 /** Lies on the note, and takes no place in its text. */
 const lies = (block: Block) => block.type === "sticker" && (block.props as { place?: string }).place === "free";
@@ -37,12 +50,10 @@ export function summarize(document: NoteDocument): Summary | null {
 			if (src) sticker ??= { src };
 			continue;
 		}
-		// The editor knows a timetable only once it was open; notes may come in before.
-		const text = (block.type === "timetable" ? lessonLines(block) : plainTextOf(block)).trim();
+		const text = textOf(block).trim();
 		if (text) lines.push(text);
 		if (shown.length < 4) {
-			// The courses are no line of the note; they are only searched for.
-			const line = block.type === "timetable" ? "" : block.type === "code" ? text.split("\n")[0] : text.replace(/\s*\n\s*/g, " ");
+			const line = lineOf(block, text);
 			const name = NAMES[block.type];
 			if (line || name) shown.push(line || `[${name}]`);
 		}
@@ -97,7 +108,8 @@ export function toPlainText(document: NoteDocument) {
 	const ordinals = listOrdinals(blocks);
 	return blocks
 		.map((block, i) => {
-			const text = block.type === "timetable" ? lessonLines(block) : plainTextOf(block);
+			// Its source says nothing to someone who only reads.
+			const text = block.type === "mermaid" ? "" : textOf(block);
 			const { indent = 0, checked } = block.props as { indent?: number; checked?: boolean };
 			const mark = { bulleted: "• ", numbered: `${ordinals[i]}. `, todo: checked ? "☑ " : "☐ " }[block.type];
 			const facts = block.type === "todo" ? factsOf(block) : "";
