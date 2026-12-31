@@ -22,6 +22,7 @@ export type Route =
 	| { screen: "stickers" }
 	/** Where the pictures of notes are kept. */
 	| { screen: "pictures" }
+	| { screen: "managePictures" }
 	/** Which note new to-dos go into, or the app opens with. */
 	| { screen: "chooseNote"; use: "todos" | "start" }
 	| { screen: "sync" }
@@ -50,6 +51,7 @@ export const DEPTH: Record<Route["screen"], number> = {
 	settings: 3,
 	stickers: 4,
 	pictures: 4,
+	managePictures: 4,
 	reminders: 4,
 	chooseNote: 4,
 	sync: 4,

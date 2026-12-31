@@ -8,6 +8,7 @@ import { useReminders } from "../data/reminders";
 import { CODE_SIZES, changeSettings, FONT_NAMES, FONTS, loadFont, type Settings, useSettings } from "../data/settings";
 import { loadStickers, useStickers } from "../data/stickers";
 import type { Notebook } from "../data/types";
+import { usePicturePlace } from "../editor/hosting";
 import { inboxOf } from "../editor/todo";
 import { platform } from "../platform";
 import { MOD } from "../platform/keys";
@@ -141,6 +142,7 @@ export function SettingsScreen() {
 	const columns = useColumns();
 	const { theme, toolbar, font, paragraphIndent, textSize, codeSize, textWidth, emoji, defaultNotebook, todoNote, syncServer, syncStickers } =
 		settings;
+	const pictures = usePicturePlace();
 	const stickers = useStickers()?.reduce((n, pack) => n + pack.stickers.length, 0);
 	useEffect(() => void loadStickers().catch(console.error), []);
 	// For the sample below.
@@ -223,7 +225,7 @@ export function SettingsScreen() {
 					</span>
 				</div>
 			</div>
-			<p className="ui-hint">一篇笔记可以有自己的字体：打开它，右上角“⋯”→ 字体。</p>
+			<p className="ui-hint">一篇笔记可以有自己的字体：打开它，右上角“⋯”→ 本篇设置 → 字体。</p>
 			<h2 className="ui-heading">写作</h2>
 			<div className="ui-card">
 				{FADES ? <Switch label="专注模式" of="focusMode" /> : null}
@@ -340,8 +342,16 @@ export function SettingsScreen() {
 			<div className="ui-card">
 				<button type="button" className="ui-row" onClick={() => push({ screen: "pictures" })}>
 					<span className="ui-row-label">图片存放</span>
+					<span className="ui-row-value">{pictures.name ?? "笔记里"}</span>
 					<Icon name="next" size={16} />
 				</button>
+				{pictures.canManage ? (
+					<button type="button" className="ui-row" onClick={() => push({ screen: "managePictures" })}>
+						<span className="ui-row-label">管理图片</span>
+						<span className="ui-row-value">{pictures.count === undefined ? "" : `${pictures.count} 张`}</span>
+						<Icon name="next" size={16} />
+					</button>
+				) : null}
 			</div>
 			<p className="ui-hint">默认和文字一起存在笔记里。也可以传到自己的 GitHub 仓库或 S3，笔记里只留地址。</p>
 			<h2 className="ui-heading">贴纸</h2>
