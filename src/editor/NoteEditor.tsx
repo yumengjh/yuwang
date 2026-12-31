@@ -6,6 +6,7 @@ import type { SyncProvider } from "@yumg/yueditor/sync";
 import "@yumg/yueditor/style.css";
 import { type CSSProperties, type Ref, useEffect, useImperativeHandle, useMemo, useRef } from "react";
 import type { NoteDocument } from "../data/types";
+import { usePanels } from "../app/glass";
 import { GUEST } from "../data/guest";
 import { emojiFont, loadFont, settings as kept, useSettings } from "../data/settings";
 import "./board";
@@ -140,6 +141,7 @@ export function NoteEditor(props: {
 	/** Before a version is restored or deleted. */
 	confirm(message: string): Promise<boolean>;
 }) {
+	const panels = usePanels();
 	const { theme, font: usualFont, paragraphIndent, restingTools, textSize, codeSize, textWidth, pullDown, toolbar, inlineToolbar, focusMode, typewriter, spacing, emoji } =
 		useSettings();
 	const editor = useRef<FolioAPI | null>(null);
@@ -315,6 +317,7 @@ export function NoteEditor(props: {
 				defaultBlocks={props.document as Block[]}
 				theme={theme}
 				skin={floatGlass}
+				onKeyboardPanel={panels}
 				emojiFont={emojiFont(emoji)}
 				loadFont={loadFont}
 				stickers={GUEST ? undefined : noteStickers}

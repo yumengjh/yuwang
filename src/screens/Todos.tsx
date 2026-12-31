@@ -177,6 +177,7 @@ export function Todos() {
 							<IconButton icon="bell" label="提醒" onClick={() => push({ screen: "reminders" })} />
 						) : null}
 						<IconButton
+							menu
 							icon="more"
 							label="列出哪些待办"
 							onClick={(button) => showOverlay(<Listed anchor={from(button)} />)}

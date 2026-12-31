@@ -5,7 +5,7 @@ Mac 和 Windows 的 app：一个 [Tauri](https://tauri.app) 窗口，里面是�
 ## 只做一层薄壳
 
 - 页面不知道自己在电脑版里。差别都在 `src/platform/desktop.ts`，另一头是 `desktop/src`。没有只给电脑版的页面和样式，侧栏、目录、鼠标用的工具栏都是网页版原有的。
-- 选 Tauri，没有选 Electron：用系统自带的网页视图，app 约 14 MB。代价是两个系统的内核不同，Mac 是 WebKit，Windows 是 WebView2，改了页面两边都要看。
+- 选 Tauri，没有选 Electron：用系统自带的网页视图，app 约 27 MB（2026-12-31，多半是表情字体和页面本身）。代价是两个系统的内核不同，Mac 是 WebKit，Windows 是 WebView2，改了页面两边都要看。
 - 比起网页版多的是：断网能打开；笔记不会被浏览器清掉。
 - `desktop/` 不在根目录的 Rust 工作区里，构建同步服务器时不会带上它。
 
@@ -45,7 +45,7 @@ Mac 上关掉窗口只是藏起来。全屏时先退出全屏再藏，否则会�
 
 ## 页面能碰到什么
 
-- 页面只能叫两个命令：`set_theme` 和 `quit`，再加上听 `quit` 事件（`capabilities/main.json`）。不能读写文件，也不能打开别的程序。加新的命令时，尽量让用户在系统面板里选，不要把路径交给页面。
+- 页面只能叫三个命令：`set_theme`、`quit` 和只有 Mac 才有的 `picture`，再加上听 `quit` 事件（`capabilities/main.json`）。不能读写文件，也不能打开别的程序。`picture` 是这个窗口里页面自己的画面（不是屏幕，所以不需要录屏权限），给菜单的液态玻璃折射用，只交给页面，不存也不传。加新的命令时，尽量让用户在系统面板里选，不要把路径交给页面。
 - 窗口只显示自己的页面。别的网址一律交给浏览器，而且只有 `http`、`https`、`mailto`、`tel`。
 
 ## 窗口

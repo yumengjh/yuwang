@@ -3,6 +3,9 @@ import { listen } from "@tauri-apps/api/event";
 import type { Platform } from "./types";
 import { web } from "./web";
 
+/** Windows shows the pages with Edge, whose filters bend them without a picture: src/app/glass.ts. */
+const MAC = navigator.userAgent.includes("Macintosh");
+
 /** A window of its own on a Mac or Windows computer: desktop/src/main.rs is the other side. */
 export const desktop: Platform = {
 	name: "desktop",
@@ -12,6 +15,9 @@ export const desktop: Platform = {
 	/** The window asks where to keep whatever is downloaded, also by the editor. */
 	shareFile: web.shareFile,
 	shareText: web.shareText,
+	picture: MAC
+		? async () => new Blob([await invoke<ArrayBuffer>("picture")], { type: "image/jpeg" })
+		: undefined,
 	onQuit(saved) {
 		void listen("quit", async () => {
 			// What the editor, its versions and a board wait for to hand over their last changes.

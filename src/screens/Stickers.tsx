@@ -214,6 +214,7 @@ export function Stickers() {
 								className="ui-btn"
 								aria-label={`${pack.name}：更多`}
 								title="更多"
+								aria-haspopup="menu"
 								onClick={(e) => packMenu(from(e.currentTarget), pack, packs)}
 							>
 								<Icon name="more" size={20} />
@@ -230,6 +231,7 @@ export function Stickers() {
 									aria-label={sticker.name || "贴纸"}
 									onPointerDown={(e) => onDown(e, sticker)}
 									onContextMenu={(e) => e.preventDefault()}
+									aria-haspopup="menu"
 									onClick={(e) => stickerMenu(from(e.currentTarget), sticker, packs)}
 								>
 									<img src={sticker.src} alt="" draggable={false} />

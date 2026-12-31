@@ -48,7 +48,7 @@ export function Deleted() {
 					chosen ? (
 						choosing.done
 					) : (
-						<IconButton icon="more" label="更多" disabled={!deleted.length} onClick={(button) => menu(from(button))} />
+						<IconButton menu icon="more" label="更多" disabled={!deleted.length} onClick={(button) => menu(from(button))} />
 					)
 				}
 			>

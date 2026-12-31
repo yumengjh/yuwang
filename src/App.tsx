@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useState } from "react";
 import { Columns } from "./app/Columns";
+import { useBending, useClear, useLight } from "./app/glass";
 import { begin, type Route, start } from "./app/router";
 import { useAppShortcuts } from "./app/shortcuts";
 import { Ui } from "./app/Ui";
@@ -74,6 +75,9 @@ function AppShortcuts() {
 export function App() {
 	const { status } = useLibrary();
 	const { theme, glass, emoji, spacing } = useSettings();
+	const liquid = useClear();
+	useBending();
+	useLight();
 	useEffect(() => {
 		document.documentElement.dataset.theme = theme;
 		platform.setTheme(theme);
@@ -82,6 +86,10 @@ export function App() {
 	useEffect(() => {
 		document.documentElement.dataset.glass = glass ? "on" : "off";
 	}, [glass]);
+
+	useEffect(() => {
+		document.documentElement.dataset.liquid = liquid ? "on" : "off";
+	}, [liquid]);
 
 	useEffect(() => {
 		document.documentElement.dataset.spacing = spacing ? "on" : "off";

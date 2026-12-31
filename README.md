@@ -34,7 +34,7 @@
 | 同步 | 可选，端到端加密，要有自己的服务器，见 [docs/server.md](docs/server.md)。自动、手动或暂停，版本历史、贴纸和 AI 助手的内容可以不同步；模型的密钥默认不同步，可以单独打开 |
 | AI 工具 | 让 Claude 这类支持 MCP 的工具读和改笔记、看和加待办、统计篇数和字数。能填密钥的用密钥，claude.ai、ChatGPT 这类在平台上登录、在 app 里点允许。每个有自己的能看的本子、能做什么（只读、先问我、放手）和有效期，看得到它最近做了什么。它要改的先标在笔记里，红绿黄看得出改了什么，一处一处接受或拒绝；也可以让它把一段提几个版本，在那一段上看着选；要删除、移动的先问你。要自己的服务器打开这个功能，默认关闭，见 [docs/server.md](docs/server.md#ai-工具) |
 | 在别的电脑上写 | 手机出一个配对码，公共电脑的浏览器里输入它，就能写这一篇，两边互相看得到；到期自动断开，那台电脑上不留内容。要先打开同步 |
-| 设置 | 主题、毛玻璃、表情样式（iPhone 上可选安卓或系统）、字体（五种，每篇也可以有自己的）、字号、代码字号、段落缩进、中英文间距、排序、下拉收起键盘、收起键盘后留下常用工具、工具栏在上面、下面或隐藏（用鼠标时）、浮动工具栏、字数统计、新笔记和待办存到哪里、打开时显示首页、全部笔记、某个本子或某一篇、正文宽度（电脑上）、默认只读 |
+| 设置 | 主题、毛玻璃、液态玻璃、扫光强度、表情样式（iPhone 上可选安卓或系统）、字体（五种，每篇也可以有自己的）、字号、代码字号、段落缩进、中英文间距、排序、下拉收起键盘、收起键盘后留下常用工具、工具栏在上面、下面或隐藏（用鼠标时）、浮动工具栏、字数统计、新笔记和待办存到哪里、打开时显示首页、全部笔记、某个本子或某一篇、正文宽度（电脑上）、默认只读 |
 | 返回 | 左上角的圆形按钮；iOS 从左边缘滑动；Android 用系统的返回键或手势，在首页按返回会退到后台 |
 
 每个功能在哪里点、有什么限制，以及和备忘录相比还差什么，见 [docs/features.md](docs/features.md)。
@@ -62,7 +62,18 @@ npm run desktop    # 电脑版，开发时用
   - 不想装回来，而且 `ios/` 从上次构建以后没有改过：复制上次构建的 `App.app`，把里面的 `public` 和 `capacitor.config.json` 换成 `cap copy` 之后的，加大 app 和小组件的 `CFBundleVersion`，用原来的权限先签小组件再签 app，然后安装。2026-12-28 这样装过。签名的到期时间跟着旧的包，要延长得换新的描述文件，见下一条。
   - 不装模拟器也能延长签名：在 Xcode → Settings → Accounts 登录 Apple 账号，把 `~/Library/Developer/Xcode/UserData/Provisioning Profiles` 里这个 app 和小组件的两个描述文件移开（没过期的会被一直沿用），再用下一条的命令加 `-allowProvisioningUpdates` 编译一次，就会申请到新的，从当天起 7 天。把它们分别放进旧包和小组件的 `embedded.mobileprovision`，照上一条重新签名、安装。要在 Mac 的窗口里运行。2026-12-28 这样装过。
   - 省流量：加 `-clonedSourcePackagesDirPath <以前构建的 packages> -disableAutomaticPackageResolution -skipPackageUpdates`，否则会从 GitHub 重新下载依赖。这份目录换了位置，要把 `workspace-state.json` 里的路径一起改。打开着的 Xcode 会自己在后台下载东西，登录完就退出。
-  - 不想装回来，但 `ios/` 改过：代码仍然能编译，只有图标和故事板这两步要用模拟器环境。`xcodebuild -target App -sdk iphoneos`（不用 `-scheme`）加 `"EXCLUDED_SOURCE_FILE_NAMES=Assets.xcassets *.storyboard"`、`ASSETCATALOG_COMPILER_APPICON_NAME=` 能编译成功；缺的图标和故事板要从旧的包里补上再签名，这后半步还没有试过。
+  - 不想装回来，但 `ios/` 改过：代码仍然能编译，只有图标和故事板这两步要用模拟器环境，从旧包里拿。2026-12-31 这样装过，前提是图标、故事板、小组件和 `Info.plist` 都没有改：
+    1. 编译，用 `-target`，不用 `-scheme`：
+       ```sh
+       xcodebuild -project ios/App/App.xcodeproj -target App -sdk iphoneos -configuration Debug \
+         -clonedSourcePackagesDirPath build/packages -disableAutomaticPackageResolution -skipPackageUpdates \
+         SYMROOT=$PWD/build/t OBJROOT=$PWD/build/t/obj CODE_SIGNING_ALLOWED=NO ENABLE_DEBUG_DYLIB=NO \
+         "EXCLUDED_SOURCE_FILE_NAMES=Assets.xcassets *.storyboard" ASSETCATALOG_COMPILER_APPICON_NAME= build
+       ```
+    2. 复制上次装过的 `App.app`，换掉三样：编译出来的可执行文件 `App`、`cap copy` 之后的 `public` 和 `capacitor.config.json`。图标、故事板、`Info.plist` 和描述文件都留旧包的。
+    3. 加大 app 和小组件的 `CFBundleVersion`；用 `codesign -d --entitlements` 取出旧包的权限，依次签 `Frameworks`、小组件、app，再安装。签名要在 Mac 的窗口里运行（`open` 一个 `.command`），通过 ssh 签会失败。
+    4. 到期时间仍然跟着旧包的描述文件。
+  - 往 `project.pbxproj` 里加文件时，编号先查有没有用过：重了不会报错，只是新文件不参加编译。
 - **Android** 最低 7.0（API 24），系统 WebView 实测过 95 版，更旧的没有测过。用 Java 21 构建：`scripts/android-build.sh`，安装包在 `android/app/build/outputs/apk/debug/`。
 - **热更新**：手机和电脑在同一个网络时，`LIVE_URL=http://电脑的地址:8900 npx cap copy` 再安装，app 就会打开开发服务器上的页面。这时的笔记和正式版不在一处，因为网址不同。改回来：`npx cap copy` 再安装。
 

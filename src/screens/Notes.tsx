@@ -111,6 +111,7 @@ export function Notes({ notebookId }: { notebookId: string | null }) {
 				chosen ? (
 					<ChoosingBar>
 						<TextButton
+							menu
 							icon="move"
 							label="移动"
 							disabled={!ids.length}
@@ -136,7 +137,7 @@ export function Notes({ notebookId }: { notebookId: string | null }) {
 				onBack={onBack}
 				left={chosen ? choosing.left : undefined}
 				actions={
-					chosen ? choosing.done : <IconButton icon="more" label="更多" onClick={(button) => menu(from(button))} />
+					chosen ? choosing.done : <IconButton menu icon="more" label="更多" onClick={(button) => menu(from(button))} />
 				}
 			>
 				{inside.length ? null : (

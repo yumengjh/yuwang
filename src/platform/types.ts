@@ -56,6 +56,10 @@ export interface Platform {
 	shareText(text: string): Promise<void>;
 	/** Find the subject of a picture: a PNG of the same size, the rest transparent; null without one. */
 	cutout?(image: Blob): Promise<Blob | null>;
+	/** The page as it is on the screen now, for glass that bends it. */
+	picture?(): Promise<Blob>;
+	/** Felt by the finger that goes on to another item of a menu. */
+	tick?(): void;
 	/** Keep `--keyboard` the height of what the keyboard covers, where it covers the page. */
 	followKeyboard?(): void;
 	/** Where the page does not reach the edges of the screen, and is told otherwise. */

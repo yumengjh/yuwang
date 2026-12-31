@@ -454,7 +454,7 @@ function Found(props: {
 									type="button"
 									className="ui-row data-part"
 									disabled={props.busy || same}
-									onClick={(e) => ask(e.currentTarget, part)}
+									aria-haspopup="menu" onClick={(e) => ask(e.currentTarget, part)}
 								>
 									<span className="ui-row-label">
 										{titleOf(part)}

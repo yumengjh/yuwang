@@ -46,6 +46,9 @@ const shareText = (text: string) => ShareFile.shareText({ text });
 /** ios/App/App/CutoutPlugin.swift: what holding a finger on a photo does in Photos. */
 const Cutout = registerPlugin<{ subject(options: { data: string }): Promise<{ data: string }> }>("Cutout");
 
+/** ios/App/App/GlassPlugin.swift: a page cannot see itself. */
+const Glass = registerPlugin<{ picture(): Promise<{ data: string }>; tick(): Promise<void> }>("Glass");
+
 const kept = (what: string) => `${what}只保存在这台设备上，删除 app 会一起删除。`;
 
 /** What a tap on a widget opens: ios/App/Widget/Widgets.swift. The scheme is in Info.plist. */
@@ -67,6 +70,13 @@ const ios: Platform = {
 		if (!answer) return null;
 		const { data } = answer;
 		return (await fetch(`data:image/png;base64,${data}`)).blob();
+	},
+	async picture() {
+		const { data } = await Glass.picture();
+		return (await fetch(`data:image/jpeg;base64,${data}`)).blob();
+	},
+	tick() {
+		void Glass.tick();
 	},
 	shareFile,
 	shareText,

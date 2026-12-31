@@ -5,6 +5,8 @@ mod downloads;
 #[cfg(target_os = "macos")]
 mod menu;
 #[cfg(target_os = "macos")]
+mod picture;
+#[cfg(target_os = "macos")]
 mod quit_event;
 
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -132,7 +134,12 @@ fn main() {
                 .build(),
         )
         .manage(downloads::Waiting::default())
-        .invoke_handler(tauri::generate_handler![set_theme, quit])
+        .invoke_handler(tauri::generate_handler![
+            set_theme,
+            quit,
+            #[cfg(target_os = "macos")]
+            picture::picture
+        ])
         .setup(|app| {
             downloads::clear_old(app.handle());
             Ok(open_window(app.handle())?)

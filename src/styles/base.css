@@ -895,6 +895,25 @@ mark {
 
 /* ------------------------------ settings ------------------------------ */
 
+/* The light along a toolbar, as strong as it is set. */
+.light-sample {
+	flex: none;
+	width: 96px;
+	height: 32px;
+	margin-right: 12px;
+	border-radius: 16px;
+	background:
+		radial-gradient(
+			circle 62px at 50% 50%,
+			var(--ui-light-core),
+			var(--ui-light-core) 8%,
+			var(--ui-light-halo) 40%,
+			transparent
+		),
+		linear-gradient(var(--ui-clear), var(--ui-clear)),
+		var(--ui-paper);
+	box-shadow: var(--ui-lit);
+}
 .stepper {
 	flex: none;
 	display: flex;

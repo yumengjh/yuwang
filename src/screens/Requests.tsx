@@ -272,7 +272,7 @@ export function Requests() {
 		<Screen
 			title="AI 的请求"
 			onBack={onBack}
-			actions={<IconButton icon="more" label="更多" onClick={(button) => menu(from(button))} />}
+			actions={<IconButton menu icon="more" label="更多" onClick={(button) => menu(from(button))} />}
 		>
 			{asked.length ? (
 				<>

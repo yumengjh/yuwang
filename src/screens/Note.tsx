@@ -1,5 +1,5 @@
 import { type CSSProperties, useEffect, useMemo, useRef, useState } from "react";
-import { type Anchor, BottomBar, from, Icon, IconButton, Islands, Menu, type MenuItem, Segments, TextButton, toast } from "@yumg/float-glass/react";
+import { type Anchor, BottomBar, from, Icon, IconButton, Islands, Menu, type MenuItem, TextButton, toast } from "@yumg/float-glass/react";
 import { useRoomForTwo } from "../app/columnCount";
 import { closeOverlay, goBack, isCovered, isOpen, push, showOverlay, swap, useMode, usePage } from "../app/router";
 import { followEdge } from "../app/Stack";
@@ -532,6 +532,15 @@ export function NoteScreen({ noteId, notebookId, fresh, at, show }: Props) {
 			},
 		]);
 	};
+	const viewMenu = (anchor: Anchor) =>
+		showOverlay(
+			<Menu
+				anchor={anchor}
+				label="视图"
+				onBack={() => menu(anchor)}
+				groups={[views.map((each) => ({ label: VIEW_NAMES[each], checked: view === each, run: () => setView(each) }))]}
+			/>,
+		);
 	const elsewhereItem: MenuItem = {
 		label: "在别的电脑上写…",
 		icon: COMPUTER,
@@ -554,8 +563,10 @@ export function NoteScreen({ noteId, notebookId, fresh, at, show }: Props) {
 		if (!note) return showOverlay(<Menu anchor={anchor} label="更多" groups={[[elsewhereItem]]} />);
 		const written = () => editor.current?.document() ?? [];
 		const counted = stats.get();
+		const viewItem: MenuItem = { label: `视图：${VIEW_NAMES[view]}`, icon: "grid", opens: true, run: () => viewMenu(anchor) };
 		const groups: MenuItem[][] = trashed
 			? [
+					[viewItem],
 					[
 						{
 							label: "永久删除…",
@@ -583,6 +594,7 @@ export function NoteScreen({ noteId, notebookId, fresh, at, show }: Props) {
 					],
 					agentItems(anchor),
 					[
+						viewItem,
 						{ label: "本篇设置…", icon: "settings", opens: true, run: () => ownMenu(anchor) },
 						{ label: assistant ? "审阅和标记…" : "审阅…", icon: "scribble", opens: true, run: () => reviewMenu(anchor) },
 						{ label: syncServer ? "导出和公开…" : "导出…", icon: "file", opens: true, run: () => exportMenu(anchor) },
@@ -634,14 +646,6 @@ export function NoteScreen({ noteId, notebookId, fresh, at, show }: Props) {
 				anchor={anchor}
 				label="更多"
 				tiles={trashed ? undefined : tiles}
-				head={
-					<Segments
-						label="视图"
-						value={view}
-						options={views.map((each) => [each, VIEW_NAMES[each]] as const)}
-						onChange={(next) => closeOverlay(() => setView(next))}
-					/>
-				}
 				groups={groups.filter((group) => group.length)}
 				foot={
 					<>
@@ -719,7 +723,7 @@ export function NoteScreen({ noteId, notebookId, fresh, at, show }: Props) {
 					}
 				>
 					{note?.conflictOf && !trashed ? (
-						<TextButton label="冲突副本" onClick={(button) => copyMenu(from(button))} />
+						<TextButton menu label="冲突副本" onClick={(button) => copyMenu(from(button))} />
 					) : null}
 					{other && !gone ? (
 						<IconButton icon="edit" label={`离开${VIEW_NAMES[view]}，回到编辑`} onClick={leaveView} />
@@ -755,7 +759,7 @@ export function NoteScreen({ noteId, notebookId, fresh, at, show }: Props) {
 							onClick={(button) => askElsewhere(from(button), noteId, begin)}
 						/>
 					) : null}
-					<IconButton icon="more" label="更多" disabled={!note && (gone || !syncServer)} onClick={(button) => menu(from(button))} />
+					<IconButton menu icon="more" label="更多" disabled={!note && (gone || !syncServer)} onClick={(button) => menu(from(button))} />
 				</Islands>
 			)}
 			{docks && !history ? <DockedPanel {...panel} open={panelOpen} button={panelButton} /> : null}
