@@ -1,6 +1,6 @@
 import { floatGlass } from "@yumg/float-glass";
 import { toast } from "@yumg/float-glass/react";
-import type { Block, DocumentOutline, EditorChange, FolioAPI, FolioOptions, TextStats } from "@yumg/yueditor/react";
+import type { Block, EditorChange, FolioAPI, FolioOptions, FolioPlugin, TextStats } from "@yumg/yueditor/react";
 import { FolioEditor } from "@yumg/yueditor/react";
 import type { SyncProvider } from "@yumg/yueditor/sync";
 import "@yumg/yueditor/style.css";
@@ -124,8 +124,8 @@ export function NoteEditor(props: {
 	own?: OwnSettings;
 	/** `here`: something was written here, not only on another device. */
 	onSave(document: NoteDocument, here: boolean): Promise<boolean>;
-	/** The headings, and which one is in view: at first, and whenever that changes. */
-	onOutline(outline: DocumentOutline): void;
+	/** Its headings and the other notes, beside the text or in a drawer; keep the object. */
+	outline?: FolioPlugin;
 	/** How the note is shown; the editor's shortcuts change it as well. */
 	view: View;
 	/** The ones there is room for; keep the list. */
@@ -213,7 +213,11 @@ export function NoteEditor(props: {
 	useEffect(() => helper?.setLines(allLines ? "all" : "current"), [helper, allLines]);
 	// On a computer that is not one's own nothing is remembered.
 	const place = useMemo(() => (GUEST ? null : readingPlace(noteId)), [noteId]);
-	const plugins = useMemo(() => [...PLUGINS, ...[place, helper].filter((plugin) => plugin !== null)], [place, helper]);
+	const { outline } = props;
+	const plugins = useMemo(
+		() => [...PLUGINS, ...[outline, place, helper].filter((plugin) => plugin !== null && plugin !== undefined)],
+		[outline, place, helper],
+	);
 	useEffect(() => keepsAgain(noteId), [noteId]);
 	const changed = useRef(false);
 	const came = useRef(0);
@@ -367,7 +371,6 @@ export function NoteEditor(props: {
 					if (props.at) api.scrollToBlock(props.at);
 					unwatch.current?.();
 					const offs = [
-						api.subscribeOutline((outline) => latest.current.onOutline(outline)),
 						api.subscribeStats((stats) => latest.current.onStats(stats)),
 						followSheet(api, (close) => latest.current.onSheet(close)),
 						api.review.subscribe(() =>

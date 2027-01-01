@@ -6,7 +6,7 @@ import { push, type Route, showOverlay, usePage } from "../app/router";
 import { emojiOf } from "../data/emoji";
 import { findAny, findNotebook, useLibrary } from "../data/library";
 import { useReminders } from "../data/reminders";
-import { BORDERS, CODE_SIZES, LEVELS, changeSettings, FONT_NAMES, FONTS, INDENTS, loadFont, needsFiles, READING_PLACES, type Settings, TEXT_SIZES, TEXT_WIDTHS, useSettings, WEIGHTS } from "../data/settings";
+import { BORDERS, CODE_SIZES, LEVELS, changeSettings, FONT_NAMES, FONTS, INDENTS, loadFont, needsFiles, OUTLINES, READING_PLACES, type Settings, SIDES, TEXT_SIZES, TEXT_WIDTHS, useSettings, WEIGHTS } from "../data/settings";
 import { loadStickers, useStickers } from "../data/stickers";
 import type { Notebook } from "../data/types";
 import { usePicturePlace } from "../editor/hosting";
@@ -161,7 +161,7 @@ export function SettingsScreen() {
 	const { onBack } = usePage();
 	const settings = useSettings();
 	const columns = useColumns();
-	const { theme, toolbar, font, readingPlace, headingWeight, tableBorders, paragraphIndent, textSize, codeSize, textWidth, emoji, defaultNotebook, todoNote, syncServer, syncStickers } =
+	const { theme, toolbar, font, readingPlace, headingWeight, tableBorders, paragraphIndent, textSize, codeSize, textWidth, outlineView, drawerSide, emoji, defaultNotebook, todoNote, syncServer, syncStickers } =
 		settings;
 	const pictures = usePicturePlace();
 	const stickers = useStickers()?.reduce((n, pack) => n + pack.stickers.length, 0);
@@ -314,6 +314,32 @@ export function SettingsScreen() {
 			</div>
 			<p className="ui-hint">
 				再打开一篇长笔记，就在上次离开的地方。选「所有设备」时，别的设备后来又读过，会在底部提示一下，点了才过去；要先打开同步。换成别的选项，不该再留的记录会一起清掉。
+			</p>
+			<div className="ui-card ui-apart">
+				{columns > 1 ? (
+					<Row label="正文右边的目录">
+						<Segments
+							label="正文右边的目录"
+							value={outlineView}
+							options={OUTLINES}
+							onChange={(next) => changeSettings({ outlineView: next })}
+						/>
+					</Row>
+				) : null}
+				<Row label="目录和笔记的抽屉">
+					<Segments
+						label="目录和笔记的抽屉"
+						value={drawerSide}
+						options={SIDES}
+						onChange={(next) => changeSettings({ drawerSide: next })}
+					/>
+				</Row>
+			</div>
+			<p className="ui-hint">
+				{columns > 1
+					? "短横：一个标题一根，长的那根是正在看的，鼠标移过去看标题和开头几行，点一下过去。窗口放不下展开的目录时，也是短横。窗口窄时，目录和笔记从侧边滑出来，"
+					: "目录和别的笔记从侧边滑出来，"}
+				按钮跟着放到那一侧。
 			</p>
 			<h2 className="ui-heading">写作</h2>
 			<div className="ui-card">

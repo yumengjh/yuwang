@@ -1,4 +1,4 @@
-import { type CSSProperties, useEffect, useMemo, useRef, useState } from "react";
+import { type CSSProperties, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { type Anchor, BottomBar, from, Icon, IconButton, Islands, Menu, type MenuItem, TextButton, toast } from "@yumg/float-glass/react";
 import { beginLoading } from "@yumg/yueloading";
 import { forgetPlaces } from "@yumg/yueplace";
@@ -44,7 +44,7 @@ import {
 	WEIGHT_NAMES,
 	WEIGHTS,
 } from "../data/settings";
-import type { Note, NoteDocument } from "../data/types";
+import type { NoteDocument } from "../data/types";
 import { emptyDocument, summarize, toPlainText } from "../editor/document";
 import { type EditorHandle, NoteEditor } from "../editor/NoteEditor";
 import { isShared, useSharedHere, useShares, withShare } from "../editor/share";
@@ -61,7 +61,7 @@ import { copy } from "../platform/copy";
 import { withMod } from "../platform/keys";
 import { Counter, createStats, StatsLines } from "./Counter";
 import { restore } from "./Deleted";
-import { createOutline, DockedPanel, focusSearch, notePanel, showPanel, toSearch, usePanelRoom, usePanelShift } from "./NotePanel";
+import { createNotePanel, focusSearch, hasPanelRoom, notePanel, type PanelButton, type PanelHost, WaitingPanel } from "./NotePanel";
 import { ask, askErase, askMoveNotes } from "./overlays";
 import { askPublic, GLOBE } from "./Public";
 import { askElsewhere, COMPUTER } from "./Sharing";
@@ -169,7 +169,7 @@ interface Props {
 
 export function NoteScreen({ noteId, notebookId, fresh, at, show }: Props) {
 	const { notebooks, notes, deleted } = useLibrary();
-	const { readOnly: byDefault, font: usualFont, headingWeight: usualWeight, panelOpen, focusMode, counter, syncServer, todoNote, markOwn, allNotes, allLines, assistant } =
+	const { readOnly: byDefault, font: usualFont, headingWeight: usualWeight, drawerSide, panelOpen, focusMode, counter, syncServer, todoNote, markOwn, allNotes, allLines, assistant } =
 		useSettings();
 	const reminder = reminderOf(useReminders(), noteId);
 	const { leave, onBack } = usePage();
@@ -205,6 +205,9 @@ export function NoteScreen({ noteId, notebookId, fresh, at, show }: Props) {
 	/** Closes the panel that came up from below: the conversation. */
 	const [sheet, setSheet] = useState<(() => void) | null>(null);
 	useMode(sheet !== null, () => sheet?.());
+	/** Closes the drawer with the headings and the other notes. */
+	const [drawer, setDrawer] = useState<(() => void) | null>(null);
+	useMode(drawer !== null, () => drawer?.());
 	/** Beside the text it takes some of the page: the buttons over it make way. */
 	const [side, setSide] = useState(0);
 	// Setting up the editor takes a moment, in which the page could not start to
@@ -226,9 +229,25 @@ export function NoteScreen({ noteId, notebookId, fresh, at, show }: Props) {
 		return () => begun.destroy();
 	}, [failed, gone]);
 	const editor = useRef<EditorHandle>(null);
-	const [outline] = useState(createOutline);
-	const panelRoom = usePanelRoom(page, side);
+	const panelHost = useRef<PanelHost>(null as never);
+	const [panel] = useState(() => createNotePanel(() => panelHost.current));
 	const panelButton = useRef<HTMLButtonElement>(null);
+	/** What that button does now: with room for it the notes stay beside the text. */
+	const [opens, setOpens] = useState<PanelButton | null>(null);
+	const isText = Boolean(document) && !failed && moving && !gone;
+	const [roomy, setRoomy] = useState(false);
+	useLayoutEffect(() => {
+		if (isText) return;
+		// Until there is a text the editor does not say.
+		setOpens(null);
+		const el = page.current;
+		if (!el) return;
+		const look = () => setRoomy(hasPanelRoom(el));
+		look();
+		const observer = new ResizeObserver(look);
+		observer.observe(el);
+		return () => observer.disconnect();
+	}, [isText, page]);
 	const [stats] = useState(createStats);
 	// How it is shown is for now: opened again, a note is there to be written.
 	const [view, setView] = useState<View>("wysiwyg");
@@ -248,29 +267,26 @@ export function NoteScreen({ noteId, notebookId, fresh, at, show }: Props) {
 		window.addEventListener("keydown", onKey);
 		return () => window.removeEventListener("keydown", onKey);
 	}, [view]);
-	// Beside the text there is no room left, and in its source nothing to go to.
-	const docks = panelRoom && !other;
-	const docked = docks && panelOpen && !history;
-	const panel = {
+	const inBook = note?.notebookId ?? notebookId;
+	panelHost.current = {
 		noteId,
-		notebookId: note?.notebookId ?? notebookId,
-		outline: other || gone ? null : outline,
-		onGo: (id: string) => editor.current?.goTo(id),
-		onOpen: (next: Note) => next.id !== noteId && swap({ screen: "note", noteId: next.id, notebookId: next.notebookId }),
-		onWrite: () => swap({ screen: "note", noteId: newId(), notebookId: panel.notebookId, fresh: true }),
+		notebookId: inBook,
+		onOpen: (next) => next.id !== noteId && swap({ screen: "note", noteId: next.id, notebookId: next.notebookId }),
+		onWrite: () => swap({ screen: "note", noteId: newId(), notebookId: inBook, fresh: true }),
+		onDrawer: (close) => setDrawer(() => close),
+		onButton: setOpens,
 	};
 	const togglePanel = () => {
-		if (!docked) toSearch(false);
-		if (docks) changeSettings({ panelOpen: !panelOpen });
-		else if (panelButton.current) showPanel(panelButton.current, panel);
+		const api = editor.current?.api();
+		if (api && opens) panel.toggle(api, panelButton.current);
+		else if (roomy) changeSettings({ panelOpen: !panelOpen });
 	};
 	const searchPanel = () => {
-		toSearch(true);
-		if (!docks) panelButton.current && showPanel(panelButton.current, panel);
-		else if (!panelOpen) changeSettings({ panelOpen: true });
+		const api = editor.current?.api();
+		if (api && opens) panel.show(api, "notes", panelButton.current);
+		else if (roomy) changeSettings({ panelOpen: true });
 		focusSearch();
 	};
-	usePanelShift(page, docked);
 	useEffect(() => {
 		if (history) return;
 		const mine = { toggle: togglePanel, search: searchPanel };
@@ -824,11 +840,31 @@ export function NoteScreen({ noteId, notebookId, fresh, at, show }: Props) {
 		);
 	};
 
+	/** On the side where it opens something. */
+	const { kind, open: isPanelOpen } = opens ?? { kind: roomy ? "panel" : "drawer", open: roomy && panelOpen };
+	const atRight = kind === "drawer" && drawerSide === "right";
+	const panelName = kind === "panel" ? "笔记" : "目录和笔记";
+	// Where there is no text, there is nothing that it could be over.
+	const toPanel = (gone || failed) && !roomy ? null : (
+		<button
+			ref={panelButton}
+			type="button"
+			className="ui-btn"
+			aria-label={panelName}
+			title={panelName}
+			aria-expanded={isPanelOpen}
+			// Text being written keeps its caret, where this stays beside it.
+			onMouseDown={(e) => e.preventDefault()}
+			onClick={togglePanel}
+		>
+			<Icon name={kind === "panel" ? "sidebar" : "outline"} />
+		</button>
+	);
+
 	return (
 		<div
 			className="ui-screen"
 			ref={page}
-			data-panel={docked || undefined}
 			style={side ? ({ "--note-side": `${side}px` } as CSSProperties) : undefined}
 		>
 			{gone ? (
@@ -854,7 +890,7 @@ export function NoteScreen({ noteId, notebookId, fresh, at, show }: Props) {
 					own={note && ownOf(note)}
 					readOnly={readOnly}
 					onSave={save}
-					onOutline={outline.set}
+					outline={panel}
 					view={view}
 					views={views}
 					onView={setView}
@@ -872,22 +908,11 @@ export function NoteScreen({ noteId, notebookId, fresh, at, show }: Props) {
 					left={
 						<>
 							{onBack ? <IconButton icon="back" label="返回" onClick={onBack} /> : null}
-							<button
-								ref={panelButton}
-								type="button"
-								className="ui-btn"
-								aria-label="目录和笔记"
-								title="目录和笔记"
-								aria-expanded={docked || undefined}
-								// Text being written keeps its caret, where this stays beside it.
-								onMouseDown={(e) => e.preventDefault()}
-								onClick={togglePanel}
-							>
-								<Icon name="outline" />
-							</button>
+							{atRight ? null : toPanel}
 						</>
 					}
 				>
+					{atRight ? toPanel : null}
 					{note?.conflictOf && !trashed ? (
 						<TextButton menu label="冲突副本" onClick={(button) => copyMenu(from(button))} />
 					) : null}
@@ -928,7 +953,14 @@ export function NoteScreen({ noteId, notebookId, fresh, at, show }: Props) {
 					<IconButton menu icon="more" label="更多" disabled={!note && (gone || !syncServer)} onClick={(button) => menu(from(button))} />
 				</Islands>
 			)}
-			{docks && !history ? <DockedPanel {...panel} open={panelOpen} button={panelButton} /> : null}
+			{opens || !roomy || !panelOpen ? null : (
+				<WaitingPanel
+					noteId={noteId}
+					notebookId={inBook}
+					onOpen={panelHost.current.onOpen}
+					onWrite={panelHost.current.onWrite}
+				/>
+			)}
 			{MOUSE && counter && !trashed && !history && !gone ? <Counter stats={stats} /> : null}
 			{trashed && note?.deletedAt && !history ? (
 				<BottomBar>

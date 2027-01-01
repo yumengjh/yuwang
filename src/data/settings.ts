@@ -51,6 +51,15 @@ export const READING_PLACES = [
 	["device", "这台设备"],
 	["all", "所有设备"],
 ] as const;
+export const OUTLINES = [
+	["list", "展开"],
+	["dashes", "短横"],
+	["off", "关闭"],
+] as const;
+export const SIDES = [
+	["left", "左侧"],
+	["right", "右侧"],
+] as const;
 
 export interface Settings {
 	theme: "auto" | "light" | "dark";
@@ -109,9 +118,13 @@ export interface Settings {
 	codeSize: number;
 	/** Where pages stand side by side: easy to read, or all the width there is. */
 	textWidth: "standard" | "full";
-	/** Where there is room beside the text of a note, its headings and the other notes stay there. */
+	/** The headings of a note beside its text, where there is room: all of them, a dash for each, or none. */
+	outlineView: (typeof OUTLINES)[number][0];
+	/** Where the headings and the other notes come out without that room. Their button is on that side. */
+	drawerSide: (typeof SIDES)[number][0];
+	/** Where there is room beside the text of a note, the other notes stay there. */
 	panelOpen: boolean;
-	/** Which of the two was chosen there last. */
+	/** Which of the two was chosen in the drawer last. */
 	panelTab: "outline" | "notes";
 	sort: "updated" | "created" | "title";
 	/** Headings such as "昨天" between the notes. */
@@ -188,6 +201,8 @@ const defaults: Settings = {
 	textSize: "medium",
 	codeSize: 13,
 	textWidth: "standard",
+	outlineView: "list",
+	drawerSide: "left",
 	panelOpen: false,
 	panelTab: "outline",
 	sort: "updated",
@@ -278,6 +293,8 @@ const CHOICES: { [K in keyof Settings]?: readonly Settings[K][] } = {
 	clear: LEVELS,
 	light: LEVELS,
 	textWidth: ["standard", "full"],
+	outlineView: OUTLINES.map(([view]) => view),
+	drawerSide: SIDES.map(([side]) => side),
 	sort: ["updated", "created", "title"],
 	view: ["list", "gallery"],
 	startPage: ["home", "notes", "notebook", "note"],

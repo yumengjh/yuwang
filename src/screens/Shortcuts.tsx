@@ -10,7 +10,7 @@ const APP = {
 	items: [
 		{ keys: `${MOD} ${ALT} N`, label: "写新笔记" },
 		{ keys: `${MOD} ⇧ F`, label: "搜索所有笔记" },
-		{ keys: `${MOD} \\`, label: "笔记里的目录，和换一篇" },
+		{ keys: `${MOD} \\`, label: "打开、收起旁边的笔记；窗口窄时是目录和笔记" },
 		{ keys: `${MOD} ⇧ L`, label: "切换深色和浅色" },
 		{ keys: `${MOD} ,`, label: "设置" },
 	],

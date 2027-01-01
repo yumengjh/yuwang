@@ -34,6 +34,7 @@
     "@yumg/yueloading": "file:vendor/yumg-yueloading.tgz",
     "@yumg/yuemath": "file:vendor/yumg-yuemath.tgz",
     "@yumg/yuemermaid": "file:vendor/yumg-yuemermaid.tgz",
+    "@yumg/yueoutline": "file:vendor/yumg-yueoutline.tgz",
     "@yumg/yuepaper": "file:vendor/yumg-yuepaper.tgz",
     "@yumg/yueplace": "file:vendor/yumg-yueplace.tgz",
     "@yumg/yuetimetable": "file:vendor/yumg-yuetimetable.tgz",

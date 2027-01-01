@@ -13,7 +13,7 @@
 
 - **只存在你的设备上。** 没有账号，也不收集任何东西。想让几台设备的笔记一样，可以用自己的服务器同步，默认关闭；内容在设备上加密后才上传。
 - **打开就能写。** 几个本子、一堆笔记，写的时候键盘上方有一排工具，边写边存。
-- **一份代码，手机、电脑和网页都能用。** 界面是网页（React + TypeScript），用 [Capacitor](https://capacitorjs.com) 装进手机，用 [Tauri](https://tauri.app) 装进电脑；平板和电脑上笔记占满窗口，目录和别的笔记在左上角一点就到；编辑器是 [`@yumg/yueditor`](https://github.com/yumengjh/editor-start)。
+- **一份代码，手机、电脑和网页都能用。** 界面是网页（React + TypeScript），用 [Capacitor](https://capacitorjs.com) 装进手机，用 [Tauri](https://tauri.app) 装进电脑；平板和电脑上笔记占满窗口，目录在正文右边，别的笔记在左上角一点就到；编辑器是 [`@yumg/yueditor`](https://github.com/yumengjh/editor-start)。
 
 > 这是个人项目，还在开发，没有上架应用商店，要自己编译安装。没有备份，**删除 app 会一起删掉笔记**，重要的内容请先导出 Markdown。
 
@@ -129,7 +129,7 @@ src/
     stickers.ts    把贴纸接进表情面板，打开制作贴纸的页面
     timetable.ts   课程表插件（@yumg/yuetimetable），交给助手整理，首页那一行写什么，从整页改笔记里的课程表
     hosting.ts     图床插件（@yumg/yueimages），图片传到自己的 GitHub 或 S3
-    options.ts     每篇笔记都有的插件；公式（@yumg/yuemath）和图表（@yumg/yuemermaid）没有别的要接，就写在这里；页面背景（@yumg/yuepaper）有哪几种、续读（@yumg/yueplace）也在这里
+    options.ts     每篇笔记都有的插件；公式（@yumg/yuemath）和图表（@yumg/yuemermaid）没有别的要接，就写在这里；页面背景（@yumg/yuepaper）有哪几种、续读（@yumg/yueplace）也在这里。目录（@yumg/yueoutline）每篇一个，在 screens/NotePanel.tsx
     todo.ts        待办插件（@yumg/yuetodo），从「待办」页面改笔记里的待办、添加新的
     versions.ts    版本历史存在哪里，第一个版本，随笔记一起删除
     records.ts     修改记录存在哪里、怎样同步，随笔记一起删除

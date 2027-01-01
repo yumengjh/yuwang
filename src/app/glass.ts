@@ -32,7 +32,8 @@ export function useClearness() {
 
 /** On a computer whose browser can, the toolbar too: it bends the page itself, no picture is needed. */
 export const BENDS = canBend() && matchMedia("(pointer: fine)").matches;
-const GLASS = ".ui-glass, .fo-format-toolbar, .fo-topbar-group, .fo-corner, .fo-inline-toolbar, .fo-menu";
+/* The panel that waits for the text looks as the one it waits for, which is not bent. */
+const GLASS = ".ui-glass:not(.panel-waits), .fo-format-toolbar, .fo-topbar-group, .fo-corner, .fo-inline-toolbar, .fo-menu";
 
 /** Once, in the app. */
 export function useBending() {

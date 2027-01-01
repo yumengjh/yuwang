@@ -115,11 +115,14 @@ let afterClose: (() => void) | null = null;
 let dragged = false;
 /** Going back from a page takes a moment; nothing may be added meanwhile. */
 let goingBack = false;
+/** What lies over the pages is closing, which takes the history a moment too. */
+let closing = false;
 
 window.addEventListener("popstate", (e) => {
 	const entry = (e.state as Entry | null) ?? { stack: [{ screen: "home" }], at: 0 };
 	const { overlay, stack, at } = place.get();
 	goingBack = false;
+	closing = false;
 	// Safari and Chrome move the page along with the finger themselves.
 	const moved = dragged || e.hasUAVisualTransition;
 	place.set({ stack: entry.stack, overlay: entry.overlay ? overlay : null, dragged: moved, at: entry.at });
@@ -336,11 +339,18 @@ export function closeOverlay(then?: () => void) {
 		return;
 	}
 	afterClose = then ?? null;
+	closing = true;
 	history.back();
 }
 
 /** After what is closing already has left the history: going on sooner, one would be taken back. */
 export function whenClosed(then: () => void) {
 	if (place.get().overlay) afterClose = then;
+	else then();
+}
+
+/** The same where something else may lie over the page still, and stays: that is not waited for. */
+export function onceClosed(then: () => void) {
+	if (closing) afterClose = then;
 	else then();
 }

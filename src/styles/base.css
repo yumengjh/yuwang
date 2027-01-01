@@ -130,46 +130,37 @@ body {
 	z-index: 0;
 }
 
-/* At the left of a note: its headings, and the other notes. A popover, which
-   stays beside the text where there is room. */
-.note-panel {
+/* The other notes, to go to one: beside the text, or in the drawer with the
+   headings. The box, its head and the headings are @yumg/yueoutline's. */
+/* As that box is, to the pixel: it is in its place until there is a text. */
+.panel-waits {
+	position: absolute;
 	z-index: 3;
-	top: calc(68px + var(--ui-safe-top));
+	top: calc(76px + var(--ui-safe-top));
+	bottom: 28px;
 	left: calc(12px + var(--ui-safe-left));
 	display: flex;
 	flex-direction: column;
+	box-sizing: border-box;
 	width: 256px;
-	max-height: calc(100% - 82px - var(--ui-safe-top));
+	padding: 4px 6px 6px;
 	overflow: hidden;
 }
-.note-over {
-	display: flex;
-	flex-direction: column;
-	width: min(340px, calc(100vw - 16px));
-	/* Not over the buttons it comes from, nor under the keyboard. */
-	--taken: calc(76px + var(--ui-safe-top) + var(--keyboard, 0px));
-	max-height: calc(100vh - var(--taken));
-	max-height: calc(100dvh - var(--taken));
+.ui-glass.panel-waits {
+	border-radius: 22px;
 }
 .panel-head {
 	flex: none;
 	display: flex;
 	align-items: center;
-	gap: 4px;
-	min-height: 52px;
-	padding: 4px 6px 4px 10px;
+	min-height: 44px;
+	padding-left: 12px;
 }
-.panel-head > .ui-segments,
 .panel-head > strong {
 	flex: 1;
-}
-.panel-head > strong {
-	padding: 0 6px;
-	font-size: 17px;
-	font-weight: var(--ui-strong);
-}
-.panel-head > .ui-btn {
-	flex: none;
+	color: var(--ui-soft);
+	font-size: 13px;
+	font-weight: 600;
 }
 .panel-notes {
 	flex: 1;
@@ -225,22 +216,12 @@ body {
 	font-size: 13px;
 	line-height: 18px;
 }
-/* The title of the note, above its headings. */
-li[data-first] > .panel-row {
-	font-weight: var(--ui-strong);
-}
-.panel-fold {
+.panel-book > svg {
 	flex: none;
-	display: grid;
-	place-items: center;
-	width: 34px;
-	border-radius: 13px;
 	color: var(--ui-soft);
-}
-:is(.panel-fold, .panel-book) > svg {
 	transition: transform 0.2s;
 }
-:is(.panel-fold, .panel-book)[aria-expanded="true"] > svg {
+.panel-book[aria-expanded="true"] > svg {
 	transform: rotate(90deg);
 }
 .panel-list li[aria-current] {
@@ -250,11 +231,11 @@ li[data-first] > .panel-row {
 	color: var(--ui-accent);
 }
 @media (hover: hover) {
-	:is(.panel-row, .panel-fold):hover {
+	.panel-row:hover {
 		background: var(--ui-fill);
 	}
 }
-:is(.panel-row, .panel-fold):active {
+.panel-row:active {
 	background: var(--ui-press);
 }
 .panel-row:focus-visible {
@@ -312,10 +293,6 @@ li[data-first] > .panel-row {
 	font-weight: 400;
 	font-variant-numeric: tabular-nums;
 }
-.panel-book > svg {
-	flex: none;
-	color: var(--ui-soft);
-}
 /* From where the names of the notebooks begin. */
 .panel-row[data-in] {
 	padding-inline-start: 38px;
@@ -337,22 +314,20 @@ li[data-first] > .panel-row {
 section > .panel-none {
 	padding-inline-start: 38px;
 }
-/* Over the page, as other menus: high enough for a finger. */
-.note-over .panel-list li,
-.note-over :is(.panel-row, .panel-fold) {
+/* In the drawer it is high enough for a finger. */
+.yol-drawer .panel-list li,
+.yol-drawer .panel-row {
 	border-radius: 16px;
 }
-.note-over .panel-row {
+.yol-drawer .panel-row {
 	min-height: 44px;
 	padding-block: 11px;
 	font-size: 16px;
 	line-height: 22px;
 }
-.note-over .panel-fold {
-	width: 48px;
-}
-.note-over .panel-search > input {
+.yol-drawer .panel-search > input {
 	height: 44px;
+	border-radius: 16px;
 	/* Smaller, and iOS would zoom in. */
 	font-size: 16px;
 }
@@ -365,13 +340,11 @@ section > .panel-none {
 		white-space: normal;
 		overflow-wrap: anywhere;
 	}
-	.note-panel :is(.panel-row, .panel-fold) {
+	.yol-panel .panel-row {
 		min-height: 44px;
-	}
-	.note-panel .panel-row {
 		padding-block: 12px;
 	}
-	.note-panel .panel-search > input {
+	.yol-panel .panel-search > input {
 		font-size: 16px;
 	}
 }

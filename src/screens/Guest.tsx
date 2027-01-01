@@ -92,7 +92,6 @@ function Writing({ guest }: { guest: Guest }) {
 				document={guest.document}
 				readOnly={!guest.writes}
 				onSave={async () => true}
-				onOutline={() => {}}
 				view="wysiwyg"
 				views={VIEWS}
 				onView={() => {}}

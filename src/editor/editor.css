@@ -34,15 +34,6 @@
 .note-editor[data-text-width="full"] .folio {
 	--page-w: 100%;
 }
-/* The panel at the left (base.css): the text stays in the middle where that
-   leaves 320px, for the panel and for what comes up beside a paragraph, and moves
-   over by what is missing. (page - 736px) / 2 + margin / 2 = 320px. */
-[data-panel] > .note-editor .fo-stage {
-	margin-left: clamp(0px, calc(1376px - 100%), 276px);
-}
-[data-panel] > .note-editor[data-text-width="full"] .fo-stage {
-	margin-left: 276px;
-}
 .note-editor .folio[data-skin] .fo-workspace {
 	font-size: var(--note-text);
 }

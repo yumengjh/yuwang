@@ -5,6 +5,7 @@ import { mathPlugin } from "@yumg/yuemath";
 import "@yumg/yuemath/style.css";
 import { mermaidPlugin } from "@yumg/yuemermaid";
 import "@yumg/yuemermaid/style.css";
+import "@yumg/yueoutline/style.css";
 import { type Paper, paperOf, paperPlugin, setPaper } from "@yumg/yuepaper";
 import "@yumg/yuepaper/style.css";
 import { placePlugin } from "@yumg/yueplace";
