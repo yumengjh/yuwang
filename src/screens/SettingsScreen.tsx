@@ -5,7 +5,7 @@ import { push, type Route, showOverlay, usePage } from "../app/router";
 import { emojiOf } from "../data/emoji";
 import { findNotebook, useLibrary } from "../data/library";
 import { useReminders } from "../data/reminders";
-import { CODE_SIZES, LIGHTS, changeSettings, FONT_NAMES, FONTS, loadFont, type Settings, useSettings } from "../data/settings";
+import { CODE_SIZES, LEVELS, changeSettings, FONT_NAMES, FONTS, loadFont, type Settings, useSettings } from "../data/settings";
 import { loadStickers, useStickers } from "../data/stickers";
 import type { Notebook } from "../data/types";
 import { usePicturePlace } from "../editor/hosting";
@@ -181,19 +181,36 @@ export function SettingsScreen() {
 				<Switch label="毛玻璃" of="glass" />
 				{settings.glass ? <Switch label="液态玻璃" of="liquidGlass" /> : null}
 				{settings.glass && settings.liquidGlass ? (
-					<Stepper
-						label="扫光强度"
-						value={settings.light}
-						values={LIGHTS}
-						unit="%"
-						sample={<i className="light-sample" aria-hidden="true" />}
-						onChange={(light) => changeSettings({ light })}
-					/>
+					<>
+						<Stepper
+							label="通透度"
+							value={settings.clear}
+							values={LEVELS}
+							unit="%"
+							sample={
+								<i className="clear-sample" aria-hidden="true">
+									<i>
+										<Icon name="edit" size={18} />
+										<Icon name="more" size={18} />
+									</i>
+								</i>
+							}
+							onChange={(clear) => changeSettings({ clear })}
+						/>
+						<Stepper
+							label="扫光强度"
+							value={settings.light}
+							values={LEVELS}
+							unit="%"
+							sample={<i className="light-sample" aria-hidden="true" />}
+							onChange={(light) => changeSettings({ light })}
+						/>
+					</>
 				) : null}
 			</div>
 			<p className="ui-hint">
 				关闭毛玻璃后，浮在内容上的按钮和菜单用实色，不再透出后面的内容。
-				{settings.glass ? `液态玻璃主要看笔记右上角的“⋯”菜单和工具栏：更透，边缘发亮${BENDS ? "，边上会折射后面的内容" : platform.picture ? "，菜单边上会折射后面的内容" : ""}。后面有图片或颜色时最明显。${settings.liquidGlass ? "扫光是跟着鼠标或手指走的那道光，菜单和工具栏一起变。" : ""}` : ""}
+				{settings.glass ? `液态玻璃主要看笔记右上角的“⋯”菜单和工具栏：更透，边缘发亮${BENDS ? "，边上会折射后面的内容" : platform.picture ? "，菜单边上会折射后面的内容" : ""}。后面有图片或颜色时最明显。${settings.liquidGlass ? "通透度越高，后面的内容看得越清楚，按钮和菜单一起变。扫光是跟着鼠标或手指走的那道光，菜单和工具栏一起变。" : ""}` : ""}
 			</p>
 			<h2 className="ui-heading">正文</h2>
 			<div className="ui-card">

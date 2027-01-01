@@ -22,6 +22,14 @@ export function useClear() {
 /** Glass that bends the page too, where the system can show it. */
 export const useLiquid = () => (useClear() ? LIQUID : undefined);
 
+/** How much is seen through it. Once, in the app. */
+export function useClearness() {
+	const { clear } = useSettings();
+	useEffect(() => {
+		document.documentElement.style.setProperty("--ui-clear-level", String(clear / 100));
+	}, [clear]);
+}
+
 /** On a computer whose browser can, the toolbar too: it bends the page itself, no picture is needed. */
 export const BENDS = canBend() && matchMedia("(pointer: fine)").matches;
 const GLASS = ".ui-glass, .fo-format-toolbar, .fo-topbar-group, .fo-corner, .fo-inline-toolbar, .fo-menu";

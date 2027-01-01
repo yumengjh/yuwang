@@ -895,6 +895,29 @@ mark {
 
 /* ------------------------------ settings ------------------------------ */
 
+/* Two tools on glass over something with colors, as clear as it is set. */
+.clear-sample {
+	flex: none;
+	display: grid;
+	place-items: center;
+	width: 96px;
+	height: 40px;
+	margin-right: 12px;
+	border-radius: 12px;
+	background: linear-gradient(115deg, #ffb27a 0 34%, #5b5ea6 34% 62%, #2e3f78 62%);
+}
+.clear-sample > i {
+	display: flex;
+	align-items: center;
+	justify-content: space-evenly;
+	width: 80px;
+	height: 30px;
+	border-radius: 15px;
+	background: var(--ui-clear);
+	-webkit-backdrop-filter: var(--ui-clear-blur);
+	backdrop-filter: var(--ui-clear-blur);
+	box-shadow: var(--ui-lit);
+}
 /* The light along a toolbar, as strong as it is set. */
 .light-sample {
 	flex: none;

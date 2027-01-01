@@ -21,7 +21,9 @@ export interface Settings {
 	glass: boolean;
 	/** Menus bend what lies behind them; only with `glass`, and where the system gives a picture of the page. */
 	liquidGlass: boolean;
-	/** Of the light under the mouse or the finger on that glass, in percent: one of `LIGHTS`. */
+	/** How much is seen through that glass, in percent: one of `LEVELS`. */
+	clear: number;
+	/** Of the light under the mouse or the finger on that glass, in percent: one of `LEVELS`. */
 	light: number;
 	/** Pulling the toolbar down puts the keyboard away. */
 	pullDown: boolean;
@@ -100,7 +102,7 @@ export interface Settings {
 
 /** From the app's first name; it stays, or the settings would be lost. */
 const KEY = "yuwanglu:settings";
-export const LIGHTS: readonly number[] = [50, 75, 100, 125, 150, 175, 200];
+export const LEVELS: readonly number[] = [50, 75, 100, 125, 150, 175, 200];
 export const CODE_SIZES: readonly number[] = [10, 11, 12, 13, 14, 15, 16, 17, 18];
 
 const defaults: Settings = {
@@ -108,6 +110,7 @@ const defaults: Settings = {
 	noticeText: false,
 	glass: true,
 	liquidGlass: false,
+	clear: 100,
 	light: 100,
 	pullDown: true,
 	toolbar: "top",
@@ -213,7 +216,8 @@ const CHOICES: { [K in keyof Settings]?: readonly Settings[K][] } = {
 	emoji: ["android", "system"],
 	textSize: ["small", "medium", "large"],
 	codeSize: CODE_SIZES,
-	light: LIGHTS,
+	clear: LEVELS,
+	light: LEVELS,
 	textWidth: ["standard", "full"],
 	sort: ["updated", "created", "title"],
 	view: ["list", "gallery"],

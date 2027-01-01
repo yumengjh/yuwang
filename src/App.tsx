@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useState } from "react";
 import { Columns } from "./app/Columns";
-import { useBending, useClear, useLight } from "./app/glass";
+import { useBending, useClear, useClearness, useLight } from "./app/glass";
 import { begin, type Route, start } from "./app/router";
 import { useAppShortcuts } from "./app/shortcuts";
 import { Ui } from "./app/Ui";
@@ -77,6 +77,7 @@ export function App() {
 	const { theme, glass, emoji, spacing } = useSettings();
 	const liquid = useClear();
 	useBending();
+	useClearness();
 	useLight();
 	useEffect(() => {
 		document.documentElement.dataset.theme = theme;
