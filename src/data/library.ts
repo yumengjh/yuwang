@@ -7,7 +7,7 @@ import { forgetKept } from "../editor/storage";
 import { forgetVersions } from "../editor/versions";
 import { daysLeft } from "./dates";
 import { repository } from "./repository";
-import { settings } from "./settings";
+import { type OwnSettings, settings } from "./settings";
 import { createStore } from "./store";
 import { onOtherTab, tellTabs, type Written } from "./tabs";
 import type { Note, Notebook, NoteDocument } from "./types";
@@ -313,8 +313,9 @@ export function saveNote(
 /** What devices tell each other about a note. All the rest is made from its text. */
 export type SyncedNote = Pick<
 	Note,
-	"notebookId" | "createdAt" | "updatedAt" | "pinned" | "readOnly" | "font" | "hideDone" | "noTodos" | "inbox" | "conflictOf" | "deletedAt"
->;
+	"notebookId" | "createdAt" | "updatedAt" | "pinned" | "readOnly" | "font" | "headingWeight" | "hideDone" | "noTodos" | "inbox" | "conflictOf" | "deletedAt"
+> &
+	OwnSettings;
 
 /** Add or replace a note; its text only if that changed too. */
 export async function receiveNote(id: string, synced: SyncedNote, document?: NoteDocument) {
@@ -434,6 +435,11 @@ export const setReadOnly = (id: string, readOnly: boolean) =>
 
 /** The font of a note; none: the one of the setting, also when that changes. */
 export const setFont = (id: string, font?: string) => void changeNotes([id], () => ({ font }));
+
+/** The same for how heavy its headings are. */
+export const setHeadingWeight = (id: string, headingWeight?: number) => void changeNotes([id], () => ({ headingWeight }));
+/** What else it has of its own; undefined: as the settings say. */
+export const setOwn = (id: string, own: OwnSettings) => void changeNotes([id], () => own);
 
 /** Put the finished to-dos of a note away, or show them. */
 export const hideDone = (id: string, hide: boolean) => void changeNotes([id], () => ({ hideDone: hide || undefined }));

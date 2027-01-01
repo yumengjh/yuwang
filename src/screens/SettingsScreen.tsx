@@ -1,14 +1,16 @@
 import { type ReactNode, useEffect } from "react";
 import { type Anchor, from, Icon, Menu, Screen, Segments } from "@yumg/float-glass/react";
+import { forgetPlaces } from "@yumg/yueplace";
 import { useColumns } from "../app/columnCount";
 import { push, type Route, showOverlay, usePage } from "../app/router";
 import { emojiOf } from "../data/emoji";
-import { findNotebook, useLibrary } from "../data/library";
+import { findAny, findNotebook, useLibrary } from "../data/library";
 import { useReminders } from "../data/reminders";
-import { CODE_SIZES, LEVELS, changeSettings, FONT_NAMES, FONTS, loadFont, type Settings, useSettings } from "../data/settings";
+import { BORDERS, CODE_SIZES, LEVELS, changeSettings, FONT_NAMES, FONTS, INDENTS, loadFont, needsFiles, READING_PLACES, type Settings, TEXT_SIZES, TEXT_WIDTHS, useSettings, WEIGHTS } from "../data/settings";
 import { loadStickers, useStickers } from "../data/stickers";
 import type { Notebook } from "../data/types";
 import { usePicturePlace } from "../editor/hosting";
+import { storage } from "../editor/storage";
 import { inboxOf } from "../editor/todo";
 import { BENDS } from "../app/glass";
 import { platform } from "../platform";
@@ -104,6 +106,21 @@ const pickFont = (anchor: Anchor, current: Settings["font"]) =>
 		/>,
 	);
 
+const pickBorders = (anchor: Anchor, current: Settings["tableBorders"]) =>
+	showOverlay(
+		<Menu
+			anchor={anchor}
+			label="新表格的边框"
+			groups={[
+				BORDERS.map(([name, label]) => ({
+					label,
+					checked: name === current,
+					run: () => changeSettings({ tableBorders: name }),
+				})),
+			]}
+		/>,
+	);
+
 const pickStart = (anchor: Anchor, current: Route, notebooks: Notebook[]) => {
 	const list = current.screen === "notes" ? current.notebookId : undefined;
 	showOverlay(
@@ -144,14 +161,14 @@ export function SettingsScreen() {
 	const { onBack } = usePage();
 	const settings = useSettings();
 	const columns = useColumns();
-	const { theme, toolbar, font, paragraphIndent, textSize, codeSize, textWidth, emoji, defaultNotebook, todoNote, syncServer, syncStickers } =
+	const { theme, toolbar, font, readingPlace, headingWeight, tableBorders, paragraphIndent, textSize, codeSize, textWidth, emoji, defaultNotebook, todoNote, syncServer, syncStickers } =
 		settings;
 	const pictures = usePicturePlace();
 	const stickers = useStickers()?.reduce((n, pack) => n + pack.stickers.length, 0);
 	useEffect(() => void loadStickers().catch(console.error), []);
 	// For the sample below.
 	useEffect(() => {
-		if (font !== "sans") loadFont().catch(console.error);
+		if (needsFiles(font)) loadFont().catch(console.error);
 	}, [font]);
 	const rings = activeReminders(useReminders());
 	const home = startingNotebook(notebooks, defaultNotebook);
@@ -219,11 +236,19 @@ export function SettingsScreen() {
 					<span className="ui-row-value">{FONT_NAMES.get(font)}</span>
 					<Icon name="next" size={16} />
 				</button>
+				<Row label="标题字重">
+					<Segments
+						label="标题字重"
+						value={String(headingWeight)}
+						options={WEIGHTS.map(([weight, name]) => [String(weight), name] as const)}
+						onChange={(next) => changeSettings({ headingWeight: Number(next) })}
+					/>
+				</Row>
 				<Row label="字号">
 					<Segments
 						label="字号"
 						value={textSize}
-						options={[["small", "小"], ["medium", "标准"], ["large", "大"]] as const}
+						options={TEXT_SIZES}
 						onChange={(next) => changeSettings({ textSize: next })}
 					/>
 				</Row>
@@ -239,7 +264,7 @@ export function SettingsScreen() {
 						<Segments
 							label="正文宽度"
 							value={textWidth}
-							options={[["standard", "标准"], ["full", "铺满"]] as const}
+							options={TEXT_WIDTHS}
 							onChange={(next) => changeSettings({ textWidth: next })}
 						/>
 					</Row>
@@ -248,19 +273,48 @@ export function SettingsScreen() {
 					<Segments
 						label="段落缩进"
 						value={paragraphIndent}
-						options={[["first", "首行"], ["all", "整段"]] as const}
+						options={INDENTS}
 						onChange={(next) => changeSettings({ paragraphIndent: next })}
 					/>
 				</Row>
 				{SPACES ? <Switch label="中英文间距" of="spacing" /> : null}
+				<button
+					type="button"
+					className="ui-row"
+					aria-haspopup="menu"
+					onClick={(e) => pickBorders(from(e.currentTarget), tableBorders)}
+				>
+					<span className="ui-row-label">新表格的边框</span>
+					<span className="ui-row-value">{new Map<string, string>(BORDERS).get(tableBorders)}</span>
+					<Icon name="next" size={16} />
+				</button>
 				<div className="ui-row">
 					<span className="sample" data-font={font} data-text-size={textSize}>
+						<b style={{ fontWeight: headingWeight }}>鱼忘 Fish 2027</b>
 						鱼的记忆只有7秒，所以要用App写下来。
 						<code style={{ fontSize: codeSize }}>const seconds = 7;</code>
 					</span>
 				</div>
 			</div>
-			<p className="ui-hint">一篇笔记可以有自己的字体：打开它，右上角“⋯”→ 本篇设置 → 字体。</p>
+			<p className="ui-hint">苹方：中文、英文和数字都用苹方，和语雀一样；Windows 上是微软雅黑。一篇笔记可以有自己的字体、标题字重、字号、宽度、缩进、新表格的边框，和要不要记住读到哪里：打开它，右上角“⋯”→ 本篇设置。表格的边框只管以后新插入的，已有的在表格的工具条里改。</p>
+			<h2 className="ui-heading">阅读</h2>
+			<div className="ui-card">
+				<Row label="记住读到哪里">
+					<Segments
+						label="记住读到哪里"
+						value={readingPlace}
+						options={READING_PLACES}
+						onChange={(next) => {
+							changeSettings({ readingPlace: next });
+							// Not of the notes that have a choice of their own.
+							void forgetPlaces(storage, next, (doc) => findAny(doc)?.readingPlace === undefined).catch(console.error);
+						}}
+					/>
+				</Row>
+			</div>
+			<p className="ui-hint">
+				再打开一篇长笔记，就在上次离开的地方。选「所有设备」时，别的设备后来又读过，会在底部提示一下，点了才过去；要先打开同步。换成别的选项，不该再留的记录会一起清掉。
+			</p>
 			<h2 className="ui-heading">写作</h2>
 			<div className="ui-card">
 				{FADES ? <Switch label="专注模式" of="focusMode" /> : null}

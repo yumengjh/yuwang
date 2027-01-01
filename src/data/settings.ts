@@ -5,6 +5,7 @@ import { createStore } from "./store";
 /** The editor's, by the names it has for them. */
 export const FONTS = [
 	["sans", "系统"],
+	["pingfang", "苹方"],
 	["serif", "宋体"],
 	["fangsong", "仿宋"],
 	["kai", "楷体"],
@@ -12,6 +13,44 @@ export const FONTS = [
 ] as const;
 export type Font = (typeof FONTS)[number][0];
 export const FONT_NAMES = new Map<string, string>(FONTS);
+/** The device has nothing like them, or not on a phone: their files are needed. */
+export const needsFiles = (font: string) => font !== "sans" && font !== "pingfang";
+
+/** Of headings; the editor's `TEXT_WEIGHTS`. */
+export const WEIGHTS = [
+	[300, "细"],
+	[400, "常规"],
+	[500, "中等"],
+	[700, "粗"],
+] as const;
+export const WEIGHT_NAMES = new Map<number, string>(WEIGHTS);
+/** Of tables that are put in from now on. */
+export const BORDERS = [
+	["all", "全部边框"],
+	["inner", "仅内边框"],
+	["outer", "仅外边框"],
+	["none", "无边框"],
+] as const;
+
+/** With "follow" first, they are also what a note can have of its own. */
+export const TEXT_SIZES = [
+	["small", "小"],
+	["medium", "标准"],
+	["large", "大"],
+] as const;
+export const TEXT_WIDTHS = [
+	["standard", "标准"],
+	["full", "铺满"],
+] as const;
+export const INDENTS = [
+	["first", "首行"],
+	["all", "整段"],
+] as const;
+export const READING_PLACES = [
+	["off", "关闭"],
+	["device", "这台设备"],
+	["all", "所有设备"],
+] as const;
 
 export interface Settings {
 	theme: "auto" | "light" | "dark";
@@ -53,6 +92,12 @@ export interface Settings {
 	spacing: boolean;
 	/** Of the text; a note can have its own, see `Note.font`. */
 	font: Font;
+	/** How heavy headings are: one of `WEIGHTS`. */
+	headingWeight: number;
+	/** The lines of a table that is put in: one of `BORDERS`. */
+	tableBorders: (typeof BORDERS)[number][0];
+	/** Whether a note opens where it was left, and whether the other devices are told. */
+	readingPlace: "off" | "device" | "all";
 	/** What Tab does to a paragraph: its first line moves in, or all of it. */
 	paragraphIndent: "first" | "all";
 	/** With a finger: a few tools stay at the bottom while there is no keyboard. */
@@ -102,6 +147,14 @@ export interface Settings {
 
 /** From the app's first name; it stays, or the settings would be lost. */
 const KEY = "yuwanglu:settings";
+/** What a note can have otherwise than the settings say, by the same names. Missing in a note: as they say. */
+const OWN = ["textSize", "textWidth", "paragraphIndent", "tableBorders", "readingPlace"] as const;
+export type OwnSettings = { [K in (typeof OWN)[number]]?: Settings[K] };
+export const ownOf = (of: OwnSettings): OwnSettings => Object.fromEntries(OWN.flatMap((name) => (of[name] === undefined ? [] : [[name, of[name]]])));
+/** From a file, which can come from anybody. */
+export const takeOwn = (said: Record<string, unknown>) =>
+	ownOf(Object.fromEntries(OWN.map((name) => [name, (CHOICES[name] as readonly unknown[]).includes(said[name]) ? said[name] : undefined])) as OwnSettings);
+
 export const LEVELS: readonly number[] = [50, 75, 100, 125, 150, 175, 200];
 export const CODE_SIZES: readonly number[] = [10, 11, 12, 13, 14, 15, 16, 17, 18];
 
@@ -126,6 +179,9 @@ const defaults: Settings = {
 	typewriter: false,
 	spacing: true,
 	font: "sans",
+	headingWeight: 700,
+	tableBorders: "all",
+	readingPlace: "all",
 	paragraphIndent: "first",
 	restingTools: true,
 	emoji: "android",
@@ -212,6 +268,9 @@ const CHOICES: { [K in keyof Settings]?: readonly Settings[K][] } = {
 	theme: ["auto", "light", "dark"],
 	toolbar: ["top", "bottom", "none"],
 	font: FONTS.map(([name]) => name),
+	headingWeight: WEIGHTS.map(([weight]) => weight),
+	tableBorders: BORDERS.map(([name]) => name),
+	readingPlace: ["off", "device", "all"],
 	paragraphIndent: ["first", "all"],
 	emoji: ["android", "system"],
 	textSize: ["small", "medium", "large"],

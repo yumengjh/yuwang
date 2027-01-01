@@ -11,6 +11,7 @@ import {
 	saveCopy,
 } from "../data/library";
 import { repository } from "../data/repository";
+import { ownOf } from "../data/settings";
 import type { Notebook, NoteDocument } from "../data/types";
 
 /** The page of an open note. */
@@ -51,7 +52,7 @@ const host: LibraryHost = {
 		return [
 			...notebooks.map(({ id, ...props }) => ({ id, type: "notebook", props: filled(props) })),
 			...[...notes, ...deleted].map(
-				({ id, notebookId, createdAt, updatedAt, pinned, readOnly, font, hideDone, noTodos, inbox, conflictOf, deletedAt }) => ({
+				({ id, notebookId, createdAt, updatedAt, pinned, readOnly, font, headingWeight, hideDone, noTodos, inbox, conflictOf, deletedAt, ...rest }) => ({
 					id,
 					type: "note",
 					props: filled({
@@ -61,6 +62,8 @@ const host: LibraryHost = {
 						pinned,
 						readOnly,
 						font,
+						headingWeight,
+						...ownOf(rest),
 						hideDone,
 						noTodos,
 						inbox,

@@ -980,6 +980,13 @@ mark {
 	font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 }
 /* As the editor has them (its render.css): what the device has goes first. */
+.sample > b {
+	display: block;
+	font-size: 1.3em;
+}
+.sample[data-font="pingfang"] {
+	font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+}
 .sample[data-font="serif"] {
 	font-family: "Iowan Old Style", Georgia, "Songti SC", "Noto Serif CJK SC", "Yue Song", serif;
 }

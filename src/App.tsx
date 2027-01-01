@@ -1,7 +1,8 @@
 import { useEffect, useLayoutEffect, useState } from "react";
 import { Columns } from "./app/Columns";
 import { useBending, useClear, useClearness, useLight } from "./app/glass";
-import { begin, type Route, start } from "./app/router";
+import { takeFirstLoading } from "./app/loading";
+import { begin, type Route, stackOf, start } from "./app/router";
 import { useAppShortcuts } from "./app/shortcuts";
 import { Ui } from "./app/Ui";
 import { getLibrary, loadLibrary, useLibrary } from "./data/library";
@@ -119,6 +120,13 @@ export function App() {
 		// The first page says how many there are.
 		void loadRequests().catch(console.error);
 	}, [ready]);
+
+	const isDrawn = begun || status === "failed";
+	useEffect(() => {
+		// A note sees to it itself: there it goes on until the text is there.
+		const top = stackOf().at(-1);
+		if (isDrawn && !(begun && top?.screen === "note")) takeFirstLoading()?.ready(document.getElementById("root") as HTMLElement);
+	}, [isDrawn, begun]);
 
 	if (status === "loading" || (ready && !begun)) return null;
 	if (status === "failed")

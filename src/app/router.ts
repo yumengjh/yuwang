@@ -170,6 +170,9 @@ function enter(stack: Route[], jump: boolean) {
 	place.set({ stack, overlay: null, dragged: false, at });
 }
 
+/** The pages that are open, the last one in front. */
+export const stackOf = () => place.get().stack;
+
 /**
  * As the app opens: this page over the first one, where going back leads. Not
  * after the system dropped the page, or it was loaded again: then it goes on

@@ -7,15 +7,16 @@ import "@yumg/yueditor/style.css";
 import { type CSSProperties, type Ref, useEffect, useImperativeHandle, useMemo, useRef } from "react";
 import type { NoteDocument } from "../data/types";
 import { usePanels } from "../app/glass";
+import { useColumns } from "../app/columnCount";
 import { GUEST } from "../data/guest";
-import { emojiFont, loadFont, settings as kept, useSettings } from "../data/settings";
+import { emojiFont, loadFont, type OwnSettings, settings as kept, useSettings } from "../data/settings";
 import "./board";
 import { createAssistant, takeAsked } from "./assistant";
 import { HOSTING_WORDS, hosting } from "./hosting";
 import { noteImages } from "./images";
 import { inkCover } from "./ink";
 import type { PageLook } from "./pages";
-import { MOUSE, PLUGINS, type View } from "./options";
+import { VIRTUAL, MOUSE, PLUGINS, readingPlace, type View } from "./options";
 import { recordsOf } from "./records";
 import { followRequests } from "./reviewing";
 import { comesFromGuest } from "./share";
@@ -117,6 +118,10 @@ export function NoteEditor(props: {
 	hideDone?: boolean;
 	/** Its own font, else that of the settings. */
 	font?: string;
+	/** How heavy its headings are, else as the settings say. */
+	headingWeight?: number;
+	/** What else it has of its own; the rest is as the settings say. */
+	own?: OwnSettings;
 	/** `here`: something was written here, not only on another device. */
 	onSave(document: NoteDocument, here: boolean): Promise<boolean>;
 	/** The headings, and which one is in view: at first, and whenever that changes. */
@@ -142,8 +147,10 @@ export function NoteEditor(props: {
 	confirm(message: string): Promise<boolean>;
 }) {
 	const panels = usePanels();
-	const { theme, font: usualFont, paragraphIndent, restingTools, textSize, codeSize, textWidth, pullDown, toolbar, inlineToolbar, focusMode, typewriter, spacing, emoji } =
-		useSettings();
+	const usual = useSettings();
+	const columns = useColumns();
+	const { theme, font: usualFont, headingWeight: usualWeight, restingTools, codeSize, pullDown, toolbar, inlineToolbar, focusMode, typewriter, spacing, emoji } = usual;
+	const { tableBorders, paragraphIndent, textSize, textWidth } = { ...usual, ...props.own };
 	const editor = useRef<FolioAPI | null>(null);
 	const onSave = useRef(props.onSave);
 	onSave.current = props.onSave;
@@ -204,7 +211,9 @@ export function NoteEditor(props: {
 	const marking = useRef(helper);
 	marking.current = helper;
 	useEffect(() => helper?.setLines(allLines ? "all" : "current"), [helper, allLines]);
-	const plugins = useMemo(() => (helper ? [...PLUGINS, helper] : PLUGINS), [helper]);
+	// On a computer that is not one's own nothing is remembered.
+	const place = useMemo(() => (GUEST ? null : readingPlace(noteId)), [noteId]);
+	const plugins = useMemo(() => [...PLUGINS, ...[place, helper].filter((plugin) => plugin !== null)], [place, helper]);
 	useEffect(() => keepsAgain(noteId), [noteId]);
 	const changed = useRef(false);
 	const came = useRef(0);
@@ -219,8 +228,10 @@ export function NoteEditor(props: {
 	};
 
 	const looks = useRef<PageLook>(null as never);
+	const headingWeight = props.headingWeight ?? usualWeight;
 	looks.current = {
 		font: props.font ?? usualFont,
+		...(headingWeight === 700 ? null : { headingWeight }),
 		paragraphIndent,
 		spacing,
 		textSize: TEXT_SIZES[textSize],
@@ -268,6 +279,8 @@ export function NoteEditor(props: {
 	const settings = useMemo(
 		() => ({
 			font,
+			headingWeight,
+			tableBorders,
 			paragraphIndent,
 			outline: false,
 			width: "narrow" as const,
@@ -277,7 +290,7 @@ export function NoteEditor(props: {
 			typewriter,
 			spacing,
 		}),
-		[font, paragraphIndent, toolbar, inlineToolbar, focusMode, typewriter, spacing],
+		[font, headingWeight, tableBorders, paragraphIndent, toolbar, inlineToolbar, focusMode, typewriter, spacing],
 	);
 	// The editor takes them as it opens, and later only like this.
 	useEffect(() => editor.current?.setSettings(settings), [settings]);
@@ -307,7 +320,7 @@ export function NoteEditor(props: {
 			className="note-editor"
 			data-text-size={textSize}
 			style={{ "--fo-code-size": `${codeSize}px` } as CSSProperties}
-			data-text-width={textWidth}
+			data-text-width={columns > 1 ? textWidth : undefined}
 			data-tools={settings.toolbar ? toolbar : undefined}
 		>
 			<FolioEditor
@@ -323,6 +336,7 @@ export function NoteEditor(props: {
 				stickers={GUEST ? undefined : noteStickers}
 				images={noteImages}
 				plugins={plugins}
+				virtualize={VIRTUAL}
 				storage={storage}
 				onThemeChange={ignore}
 				settings={settings}

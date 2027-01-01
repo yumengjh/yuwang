@@ -1,6 +1,9 @@
 import { type CSSProperties, useEffect, useMemo, useRef, useState } from "react";
 import { type Anchor, BottomBar, from, Icon, IconButton, Islands, Menu, type MenuItem, TextButton, toast } from "@yumg/float-glass/react";
-import { useRoomForTwo } from "../app/columnCount";
+import { beginLoading } from "@yumg/yueloading";
+import { forgetPlaces } from "@yumg/yueplace";
+import { columnCount, useRoomForTwo } from "../app/columnCount";
+import { LOADING, takeFirstLoading } from "../app/loading";
 import { closeOverlay, goBack, isCovered, isOpen, push, showOverlay, swap, useMode, usePage } from "../app/router";
 import { followEdge } from "../app/Stack";
 import { daysLeft, longDate } from "../data/dates";
@@ -9,6 +12,8 @@ import {
 	eraseNotes,
 	findAny,
 	hideDone,
+	setHeadingWeight,
+	setOwn,
 	isReadOnly,
 	keepCopy,
 	newId,
@@ -22,7 +27,23 @@ import {
 	writtenElsewhere,
 } from "../data/library";
 import { useReminders, whenWords } from "../data/reminders";
-import { changeSettings, FONT_NAMES, FONTS, useSettings } from "../data/settings";
+import {
+	BORDERS,
+	changeSettings,
+	FONT_NAMES,
+	FONTS,
+	INDENTS,
+	type OwnSettings,
+	ownOf,
+	READING_PLACES,
+	type Settings,
+	settings,
+	TEXT_SIZES,
+	TEXT_WIDTHS,
+	useSettings,
+	WEIGHT_NAMES,
+	WEIGHTS,
+} from "../data/settings";
 import type { Note, NoteDocument } from "../data/types";
 import { emptyDocument, summarize, toPlainText } from "../editor/document";
 import { type EditorHandle, NoteEditor } from "../editor/NoteEditor";
@@ -32,7 +53,7 @@ import { isAsked } from "../editor/assistant";
 import { requestsAbout, setsOf, useAsksAbout } from "../editor/requests";
 import { type OpenDocument, type OpenNote, openNotes, useRunningSync } from "../editor/sync";
 import { hasRecords, loadRecords } from "../editor/records";
-import { forgetKept } from "../editor/storage";
+import { forgetKept, storage } from "../editor/storage";
 import { inboxOf } from "../editor/todo";
 import { MOUSE, PAPERS, paperIn, setPaper, VIEWS, type View } from "../editor/options";
 import { platform } from "../platform";
@@ -69,6 +90,43 @@ const LETTERS = (
 		aria-hidden="true"
 	>
 		<path d="M3 18 8 6l5 12M4.7 14h6.6M20.5 11.5V18M20.5 14.75a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
+	</svg>
+);
+/** A small and a large one: the size of the text. */
+const SIZES = (
+	<svg width={24} height={24} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+		<path d="M3 18l3.2-8 3.2 8M4.1 15.4h4.2M11.5 18 16.2 6 21 18M13.1 14h6.3" />
+	</svg>
+);
+/** Arrows to both sides: how wide it is. */
+const WIDTH = (
+	<svg width={24} height={24} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+		<path d="M3.5 5v14M20.5 5v14M7 12h10M9.5 9.5 7 12l2.5 2.5M14.5 9.5 17 12l-2.5 2.5" />
+	</svg>
+);
+/** A paragraph of which the first line begins further in. */
+const INDENT = (
+	<svg width={24} height={24} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+		<path d="M10 7h10M4 12h16M4 17h12" />
+	</svg>
+);
+const TABLE = (
+	<svg width={24} height={24} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+		<path d="M4 5.5h16v13H4zM4 10h16M4 14.3h16M12 5.5v13" />
+	</svg>
+);
+/** A ribbon in a page: where one was. */
+const RIBBON = (
+	<svg width={24} height={24} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+		<path d="M7 4.5h10v15l-5-4-5 4z" />
+	</svg>
+);
+/** Three strokes, each heavier: how heavy headings are. As on the toolbar. */
+const STROKES = (
+	<svg width={24} height={24} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeLinecap="round" aria-hidden="true">
+		<path d="M5 5v14" strokeWidth={1.3} />
+		<path d="M11 5v14" strokeWidth={2.6} />
+		<path d="M18.2 5v14" strokeWidth={4.6} />
 	</svg>
 );
 
@@ -111,7 +169,7 @@ interface Props {
 
 export function NoteScreen({ noteId, notebookId, fresh, at, show }: Props) {
 	const { notebooks, notes, deleted } = useLibrary();
-	const { readOnly: byDefault, font: usualFont, panelOpen, focusMode, counter, syncServer, todoNote, markOwn, allNotes, allLines, assistant } =
+	const { readOnly: byDefault, font: usualFont, headingWeight: usualWeight, panelOpen, focusMode, counter, syncServer, todoNote, markOwn, allNotes, allLines, assistant } =
 		useSettings();
 	const reminder = reminderOf(useReminders(), noteId);
 	const { leave, onBack } = usePage();
@@ -158,6 +216,15 @@ export function NoteScreen({ noteId, notebookId, fresh, at, show }: Props) {
 		});
 		return () => cancelAnimationFrame(frame);
 	}, []);
+	// The caret that writes two lines, where the text takes longer than a moment.
+	// The editor sees to its end when it comes: see LOADING in editor/options.ts.
+	const failed = document === "failed";
+	useEffect(() => {
+		if (failed || gone || !page.current) return;
+		const top = page.current.querySelector(".ui-top-left")?.getBoundingClientRect().bottom ?? 0;
+		const begun = takeFirstLoading() ?? beginLoading(page.current, { ...LOADING, top: top + 28 });
+		return () => begun.destroy();
+	}, [failed, gone]);
 	const editor = useRef<EditorHandle>(null);
 	const [outline] = useState(createOutline);
 	const panelRoom = usePanelRoom(page, side);
@@ -420,6 +487,61 @@ export function NoteScreen({ noteId, notebookId, fresh, at, show }: Props) {
 				]}
 			/>,
 		);
+	const weightMenu = (anchor: Anchor) =>
+		showOverlay(
+			<Menu
+				anchor={anchor}
+				label="标题字重"
+				onBack={() => ownMenu(anchor)}
+				groups={[
+					[
+						{
+							label: `跟随设置（${WEIGHT_NAMES.get(usualWeight)}）`,
+							checked: !note?.headingWeight,
+							run: () => setHeadingWeight(noteId),
+						},
+					],
+					WEIGHTS.map(([weight, label]) => ({
+						label,
+						checked: note?.headingWeight === weight,
+						run: () => setHeadingWeight(noteId, weight),
+					})),
+				]}
+			/>,
+		);
+	/** One of the settings, for this note alone. */
+	const ownItem = <K extends keyof OwnSettings>(
+		anchor: Anchor,
+		name: K,
+		label: string,
+		icon: MenuItem["icon"],
+		choices: readonly (readonly [Settings[K], string])[],
+		changed?: (now: Settings[K]) => void,
+	): MenuItem => {
+		const names = new Map<unknown, string>(choices);
+		const own: unknown = note?.[name];
+		const choose = (value?: Settings[K]) => {
+			setOwn(noteId, { [name]: value });
+			changed?.(value ?? settings.get()[name]);
+		};
+		return {
+			label: own === undefined ? `${label}…` : `${label}：${names.get(own)}`,
+			icon,
+			opens: true,
+			run: () =>
+				showOverlay(
+					<Menu
+						anchor={anchor}
+						label={label}
+						onBack={() => ownMenu(anchor)}
+						groups={[
+							[{ label: `跟随设置（${names.get(settings.get()[name])}）`, checked: own === undefined, run: () => choose() }],
+							choices.map(([value, text]) => ({ label: text, checked: own === value, run: () => choose(value) })),
+						]}
+					/>,
+				),
+		};
+	};
 	const paperMenu = (anchor: Anchor) => {
 		const api = editor.current?.api();
 		if (!api) return;
@@ -450,6 +572,16 @@ export function NoteScreen({ noteId, notebookId, fresh, at, show }: Props) {
 							opens: true,
 							run: () => fontMenu(anchor),
 						},
+						{
+							label: note?.headingWeight ? `标题字重：${WEIGHT_NAMES.get(note.headingWeight) ?? "粗"}` : "标题字重…",
+							icon: STROKES,
+							opens: true,
+							run: () => weightMenu(anchor),
+						},
+						ownItem(anchor, "textSize", "字号", SIZES, TEXT_SIZES),
+						// On a phone there is only one.
+						...(columnCount() > 1 ? [ownItem(anchor, "textWidth", "宽度", WIDTH, TEXT_WIDTHS)] : []),
+						ownItem(anchor, "paragraphIndent", "段落缩进", INDENT, INDENTS),
 						...(readOnly
 							? []
 							: [
@@ -460,6 +592,12 @@ export function NoteScreen({ noteId, notebookId, fresh, at, show }: Props) {
 										run: () => paperMenu(anchor),
 									},
 								]),
+					],
+					[
+						ownItem(anchor, "readingPlace", "记住读到哪里", RIBBON, READING_PLACES, (now) => {
+							void forgetPlaces(storage, now, (doc) => doc === noteId).catch(console.error);
+						}),
+						...(readOnly ? [] : [ownItem(anchor, "tableBorders", "新表格的边框", TABLE, BORDERS)]),
 						...(readOnly ? [] : [{ label: "图片存放…", icon: "image" as const, opens: true, run: () => editor.current?.pictures() }]),
 						...(note?.tasks?.length
 							? [
@@ -712,6 +850,8 @@ export function NoteScreen({ noteId, notebookId, fresh, at, show }: Props) {
 					show={trashed ? undefined : show}
 					hideDone={note?.hideDone}
 					font={note?.font}
+					headingWeight={note?.headingWeight}
+					own={note && ownOf(note)}
 					readOnly={readOnly}
 					onSave={save}
 					onOutline={outline.set}

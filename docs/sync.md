@@ -18,6 +18,7 @@
 | 点进 AI 的修改里写了、还没决定的 | `kept` 表，`review/held` | 库 `kept`；60 天以后清掉 |
 | 说明、记忆、技能、助手的选项 | `kept` 表，`agent/settings` | 库 `agent` |
 | 模型的连接和密钥、外面服务的令牌 | `kept` 表，带 `secret` | 库 `keys`，**默认不同步** |
+| 读到哪里，每台设备一条 | `kept` 表，`place/read`；这台设备的另有一份在 `localStorage`，打开前就要读到 | 库 `kept` |
 | 以后别的插件的 | `kept` 表 | 库 `kept` |
 | 面板多宽、停在哪边 | 浏览器的 `localStorage` | 不同步，每台设备不一样 |
 

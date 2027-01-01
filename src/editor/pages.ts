@@ -100,6 +100,8 @@ const sha256 = async (bytes: Bytes) =>
 /** How the page is to look: `Look` of yueditor-render. */
 export interface PageLook {
 	font: string;
+	/** Only where it is not the usual, or every page would seem to have changed. */
+	headingWeight?: number;
 	paragraphIndent: "first" | "all";
 	spacing: boolean;
 	textSize: number;

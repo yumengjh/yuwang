@@ -129,7 +129,7 @@ src/
     stickers.ts    把贴纸接进表情面板，打开制作贴纸的页面
     timetable.ts   课程表插件（@yumg/yuetimetable），交给助手整理，首页那一行写什么，从整页改笔记里的课程表
     hosting.ts     图床插件（@yumg/yueimages），图片传到自己的 GitHub 或 S3
-    options.ts     每篇笔记都有的插件；公式（@yumg/yuemath）和图表（@yumg/yuemermaid）没有别的要接，就写在这里；页面背景（@yumg/yuepaper）有哪几种也在这里
+    options.ts     每篇笔记都有的插件；公式（@yumg/yuemath）和图表（@yumg/yuemermaid）没有别的要接，就写在这里；页面背景（@yumg/yuepaper）有哪几种、续读（@yumg/yueplace）也在这里
     todo.ts        待办插件（@yumg/yuetodo），从「待办」页面改笔记里的待办、添加新的
     versions.ts    版本历史存在哪里，第一个版本，随笔记一起删除
     records.ts     修改记录存在哪里、怎样同步，随笔记一起删除

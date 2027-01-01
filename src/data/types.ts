@@ -1,5 +1,6 @@
 import type { Timetable } from "@yumg/yuetimetable/lessons";
 import type { Task } from "@yumg/yuetodo/tasks";
+import type { OwnSettings } from "./settings";
 
 export interface Notebook {
 	id: string;
@@ -23,7 +24,7 @@ export interface NoteTable {
 }
 
 /** What lists and the search need. The document is kept apart, and read when a note opens. */
-export interface Note {
+export interface Note extends OwnSettings {
 	id: string;
 	notebookId: string;
 	title: string;
@@ -49,6 +50,8 @@ export interface Note {
 	pinned?: boolean;
 	/** The font of its text. Missing: as the setting says. */
 	font?: string;
+	/** How heavy its headings are. Missing: as the setting says. */
+	headingWeight?: number;
 	/** Opens to read, or to write. Missing: as the setting says. */
 	readOnly?: boolean;
 	/** What this device had of that note when another one had changed the same. */

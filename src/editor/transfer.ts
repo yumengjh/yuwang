@@ -1,4 +1,5 @@
 import { createAgent } from "@yumg/yueagent";
+import { placePlugin } from "@yumg/yueplace";
 import { type Block, createTranslator, type FolioPlugin } from "@yumg/yueditor/react";
 import {
 	type Archive,
@@ -27,7 +28,7 @@ import {
 } from "../data/library";
 import { deleteReminder, type Reminder, reminders, saveReminder } from "../data/reminders";
 import { repository } from "../data/repository";
-import { FONT_NAMES, portableSettings, settings, takeSettings } from "../data/settings";
+import { FONT_NAMES, ownOf, portableSettings, settings, takeOwn, takeSettings, WEIGHT_NAMES } from "../data/settings";
 import { everySticker, loadStickers, placeStickers } from "../data/stickers";
 import type { Note, Notebook, NoteDocument, Sticker, StickerPack } from "../data/types";
 import { platform } from "../platform";
@@ -87,7 +88,7 @@ let known: { plugins: FolioPlugin[]; t: (key: string) => string } | null = null;
 /** Also with the assistant switched off: what it keeps is there all the same. */
 function names() {
 	if (known) return known;
-	const plugins = [createAgent({}) as unknown as FolioPlugin, hosting as unknown as FolioPlugin];
+	const plugins = [createAgent({}) as unknown as FolioPlugin, hosting as unknown as FolioPlugin, placePlugin() as unknown as FolioPlugin];
 	const messages = { ...HOSTING_WORDS, transfer: { text: "笔记" }, agent: { data: { options: "设置和外部工具" } } };
 	known = { plugins, t: createTranslator({ locale: "zh", messages, plugins }) };
 	return known;
@@ -245,9 +246,9 @@ const outgoing = () => {
 			notebooks: getLibrary().notebooks,
 			notes: Object.fromEntries(
 				getLibrary().notes.map(
-					({ id, notebookId, createdAt, updatedAt, pinned, readOnly, font, hideDone, noTodos, inbox, conflictOf }) => [
+					({ id, notebookId, createdAt, updatedAt, pinned, readOnly, font, headingWeight, hideDone, noTodos, inbox, conflictOf, ...rest }) => [
 						id,
-						{ notebookId, createdAt, updatedAt, pinned, readOnly, font, hideDone, noTodos, inbox, conflictOf } satisfies SyncedNote,
+						{ notebookId, createdAt, updatedAt, pinned, readOnly, font, headingWeight, hideDone, noTodos, inbox, conflictOf, ...ownOf(rest) } satisfies SyncedNote,
 					],
 				),
 			),
@@ -321,6 +322,8 @@ export function openData(archive: Archive) {
 			pinned: flag(said.pinned),
 			readOnly: typeof said.readOnly === "boolean" ? said.readOnly : undefined,
 			font: FONT_NAMES.has(text(said.font) ?? "") ? text(said.font) : undefined,
+			headingWeight: WEIGHT_NAMES.has(said.headingWeight as number) ? (said.headingWeight as number) : undefined,
+			...takeOwn(said),
 			hideDone: flag(said.hideDone),
 			noTodos: flag(said.noTodos),
 			inbox: flag(said.inbox),

@@ -30,8 +30,8 @@
 .note-editor .folio {
 	height: 100%;
 }
-/* As wide as its page; not on a phone. */
-.columns .note-editor[data-text-width="full"] .folio {
+/* As wide as its page. A phone has no such choice, and no attribute. */
+.note-editor[data-text-width="full"] .folio {
 	--page-w: 100%;
 }
 /* The panel at the left (base.css): the text stays in the middle where that
