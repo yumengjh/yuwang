@@ -44,7 +44,7 @@ npm run desktop:build                     # 做成安装包：Mac 是 .dmg，Win
 
 也可以在 GitHub 上构建，各个系统的一次都做好，见[发版](release.md)。设计和测法见 [`desktop.md`](desktop.md)。
 
-- **Mac** 最低 13。**Windows** 10 和 11，还没有实际运行过。页面用系统自带的网页视图显示，Mac 上是 WebKit，Windows 上是 WebView2。
+- **Mac** 最低 13。**Windows** 10 和 11，只在发版时自动装上、打开过。页面用系统自带的网页视图显示，Mac 上是 WebKit，Windows 上是 WebView2。
 - 没有用开发者账号签名。自己构建的可以直接打开；从别处下载的，Mac 要在「系统设置 → 隐私与安全性」里允许，Windows 会提醒一次。
 - 笔记存在这台电脑上，和浏览器里的不是同一份，开发时（`npm run desktop`）看到的也是另一份。覆盖安装不会丢。
 

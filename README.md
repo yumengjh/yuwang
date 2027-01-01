@@ -5,11 +5,12 @@
 <p align="center"><b><a href="https://bw.yumg.cn/">打开网页版</a></b> · <b><a href="https://github.com/yumengjh/yuwang/releases/latest">下载安装包</a></b></p>
 
 <p align="center">
-<img src="docs/images/home.png" width="23%" alt="首页：几个本子和搜索框">
-<img src="docs/images/list.png" width="23%" alt="笔记列表，按日期分组，右边有缩略图">
-<img src="docs/images/note.png" width="23%" alt="一篇笔记，有待办、列表和贴纸">
-<img src="docs/images/cut.png" width="23%" alt="制作贴纸：点一下背景把它去掉">
+<img src="docs/images/home.png" width="23%" alt="首页：全部笔记、待办、下一节课，下面是几个本子">
+<img src="docs/images/note.png" width="23%" alt="一篇笔记：文字上用笔画了圈，有图片、待办和两张贴纸">
+<img src="docs/images/todo.png" width="23%" alt="待办：所有笔记里的待办列在一页，有日期和星标">
+<img src="docs/images/class.png" width="23%" alt="课程表：一周的课，今天的一列亮着，红线是现在的时间">
 </p>
+<p align="center"><img src="docs/images/desktop.png" width="95%" alt="电脑上的同一篇笔记：上面一排工具，右边是目录"></p>
 
 都说鱼的记忆只有七秒，所以要写下来。名字是“遗忘”的谐音。
 
