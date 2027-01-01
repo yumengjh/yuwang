@@ -1,9 +1,10 @@
 <p align="center"><img src="public/icon.svg" width="96" alt=""></p>
 <h1 align="center">鱼忘</h1>
-<p align="center">像 iPhone 备忘录一样简单的笔记本，iPhone、安卓、电脑和浏览器都能用。<br>没有账号，笔记只存在你自己的设备上。</p>
+<p align="center"><b>AI 改笔记像审代码：每处改动用红绿标出，你接受才算数。</b><br>没有账号，笔记只存在你自己的设备上。iPhone、安卓、电脑和浏览器都能用。</p>
 
 <p align="center"><b><a href="https://bw.yumg.cn/">打开网页版</a></b> · <b><a href="https://github.com/yumengjh/yuwang/releases/latest">下载安装包</a></b></p>
 
+<p align="center"><img src="docs/images/ai.png" width="95%" alt="一篇上线计划，AI 的改动标在原处：改了日期和表格里的一格，加了一条待办，右边写着每一处的理由，下面是拒绝和接受"></p>
 <p align="center">
 <img src="docs/images/home.png" width="23%" alt="首页：全部笔记、待办、下一节课，下面是几个本子">
 <img src="docs/images/note.png" width="23%" alt="一篇笔记：文字上用笔画了圈，有图片、待办和两张贴纸">
@@ -14,9 +15,10 @@
 
 都说鱼的记忆只有七秒，所以要写下来。名字是“遗忘”的谐音。
 
-- **打开就能写。** 几个本子、一堆笔记，键盘上方有一排工具，边写边存。
+- **AI 改了什么，看得清清楚楚。** 文字标到字，表格标到格，写着为什么改；要一起改的绑在一起决定。没接受之前，笔记一个字都不变。用你自己的模型密钥，也可以整个关掉。
+- **Claude、ChatGPT 也能来改。** 每个工具能看哪些本子、能不能直接改、用到什么时候，都由你定；默认每一处先问你。这一项要有自己的服务器。
+- **打开就能写。** 像 iPhone 的备忘录：几个本子、一堆笔记，键盘上方有一排工具，边写边存。
 - **不只是文字。** 待办、表格、图片、手写、画板、公式、流程图、课程表，还能把照片抠成贴纸，贴在字上。
-- **AI 改了什么，看得清清楚楚。** 改动用红绿黄标在原处，一处一处接受才算数。用你自己的模型密钥，也可以整个关掉。
 - **不收集任何东西。** 想让几台设备的笔记一样，可以用自己的服务器同步，默认关闭；内容在设备上加密后才上传。
 - **开源，MIT 许可证。** 一份 React + TypeScript 的界面，用 [Capacitor](https://capacitorjs.com) 装进手机，用 [Tauri](https://tauri.app) 装进电脑；编辑器是同一个作者的 [Folio](https://github.com/yumengjh/editor-start)。
 
