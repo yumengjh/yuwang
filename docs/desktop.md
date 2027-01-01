@@ -1,6 +1,6 @@
 # 电脑版的设计
 
-Mac 和 Windows 的 app：一个 [Tauri](https://tauri.app) 窗口，里面是和手机、网页同一份页面。能做什么见 [`features.md`](features.md#电脑版)，怎么构建见 [README](../README.md#电脑版)，这里写为什么这样做、改的时候要小心什么。
+Mac 和 Windows 的 app：一个 [Tauri](https://tauri.app) 窗口，里面是和手机、网页同一份页面。能做什么见 [`features.md`](features.md#电脑版)，怎么构建见 [`install.md`](install.md#电脑版)，这里写为什么这样做、改的时候要小心什么。
 
 ## 只做一层薄壳
 

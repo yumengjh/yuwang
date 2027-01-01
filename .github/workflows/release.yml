@@ -1,0 +1,181 @@
+# The installers for every system, and a release with them. Only when asked for:
+# Actions → 发版 → Run workflow. The version is the one in package.json. How: docs/release.md
+name: 发版
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: 发布到 Releases（不勾就只构建，安装包在这次运行的页面下面）
+        type: boolean
+        default: false
+      notes:
+        description: 这一版改了什么（写在发布说明最前面，可以不填）
+        type: string
+        default: ""
+permissions:
+  contents: read
+concurrency:
+  group: release
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.read.outputs.version }}
+      build: ${{ steps.read.outputs.build }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: read
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(node -p 'require("./package.json").version')
+          # 1.2.3 is 10203: phones only replace an app with one that has a higher number.
+          build=$(node -p 'const [a, b, c] = process.argv[1].split(".").map(Number); a * 10000 + b * 100 + c' "$version")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "build=$build" >> "$GITHUB_OUTPUT"
+          if [ "${{ inputs.publish }}" = true ] && gh release view "v$version" >/dev/null 2>&1; then
+            echo "::error::v$version 已经发过了。先改 package.json 里的 version，推上去再发。"
+            exit 1
+          fi
+
+  android:
+    needs: version
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - run: npm install --no-audit --no-fund
+      - run: npm run build
+      - run: npx cap sync android
+      - name: Build and sign
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
+          YUWANG_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          [ -n "$KEYSTORE" ] || { echo "::error::没有设置 ANDROID_KEYSTORE，见 docs/release.md"; exit 1; }
+          export YUWANG_KEYSTORE="$RUNNER_TEMP/release.p12"
+          echo "$KEYSTORE" | base64 -d > "$YUWANG_KEYSTORE"
+          # Android has these emoji itself, as in scripts/android-build.sh.
+          rm -f android/app/src/main/assets/public/assets/emoji-*.woff2
+          (cd android && ./gradlew assembleRelease --console=plain)
+          rm "$YUWANG_KEYSTORE"
+          apk=yuwang-${{ needs.version.outputs.version }}-android.apk
+          cp android/app/build/outputs/apk/release/app-release.apk "$apk"
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$tools/apksigner" verify --print-certs "$apk"
+          "$tools/aapt2" dump badging "$apk" | head -3
+      - uses: actions/upload-artifact@v4
+        with: { name: android, path: "*.apk", if-no-files-found: error }
+
+  # Not signed: whoever installs it signs it with an account of their own.
+  ios:
+    needs: version
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - run: npm install --no-audit --no-fund
+      - run: npm run build
+      - run: npx cap sync ios
+      - name: Build
+        run: |
+          xcodebuild -version
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release \
+            -destination "generic/platform=iOS" -derivedDataPath build/ios \
+            MARKETING_VERSION=${{ needs.version.outputs.version }} CURRENT_PROJECT_VERSION=${{ needs.version.outputs.build }} \
+            CODE_SIGNING_ALLOWED=NO build | tail -40
+          mkdir Payload
+          cp -R build/ios/Build/Products/Release-iphoneos/App.app Payload/
+          ls Payload/App.app Payload/App.app/PlugIns
+          test -f Payload/App.app/public/index.html
+          zip -qry yuwang-${{ needs.version.outputs.version }}-ios-unsigned.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with: { name: ios, path: "*.ipa", if-no-files-found: error }
+
+  desktop:
+    needs: version
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, name: windows, args: "" }
+          - { os: macos-latest, name: mac, args: "--target universal-apple-darwin --bundles dmg" }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    defaults:
+      run: { shell: bash }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - if: runner.os == 'macOS'
+        run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
+      - run: npm install --no-audit --no-fund
+      - run: npm run desktop:build -- ${{ matrix.args }}
+      # GitHub drops letters that are not ASCII from the names of files in a release.
+      - name: Name the installer
+        run: |
+          if [ "$RUNNER_OS" = Windows ]; then cp desktop/target/release/bundle/nsis/*.exe "yuwang-${{ needs.version.outputs.version }}-windows-x64.exe"
+          else cp desktop/target/universal-apple-darwin/release/bundle/dmg/*.dmg "yuwang-${{ needs.version.outputs.version }}-mac.dmg"; fi
+      - name: Install it and open it (Mac)
+        if: runner.os == 'macOS'
+        run: |
+          hdiutil attach yuwang-*-mac.dmg -mountpoint /tmp/dmg -nobrowse -quiet
+          cp -R /tmp/dmg/*.app /Applications/
+          codesign --verify --deep --strict /Applications/鱼忘.app
+          lipo -archs /Applications/鱼忘.app/Contents/MacOS/yuwang
+          open /Applications/鱼忘.app
+          sleep 20
+          screencapture -x opened.png || true
+          pgrep -x yuwang
+      - name: Install it and open it (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Start-Process (Get-Item yuwang-*-windows-x64.exe) -ArgumentList /S -Wait
+          $exe = Get-ChildItem "$env:LOCALAPPDATA" -Recurse -Filter yuwang.exe -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (!$exe) { throw "Not installed" }
+          $exe.FullName
+          Start-Process $exe.FullName
+          Start-Sleep 25
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $size = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $image = New-Object System.Drawing.Bitmap $size.Width, $size.Height
+          [System.Drawing.Graphics]::FromImage($image).CopyFromScreen(0, 0, 0, 0, $image.Size)
+          $image.Save("$pwd\opened.png")
+          Get-Process yuwang -ErrorAction Stop | Format-Table Id, MainWindowTitle, Responding
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.name }}
+          path: |
+            yuwang-*.exe
+            yuwang-*.dmg
+          if-no-files-found: error
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: "opened-${{ matrix.name }}", path: opened.png, if-no-files-found: ignore }
+
+  release:
+    if: inputs.publish
+    needs: [version, android, ios, desktop]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: files, merge-multiple: true }
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          NOTES: ${{ inputs.notes }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          { [ -z "$NOTES" ] || printf '%s\n\n' "$NOTES"; sed "s/VERSION/$VERSION/g" .github/release-notes.md; } > notes.md
+          ls -l files
+          gh release create "v$VERSION" files/yuwang-* --target "$GITHUB_SHA" --title "鱼忘 $VERSION" --notes-file notes.md
